@@ -144,3 +144,4 @@ function clearPair(leftId: string): void {
     </div>
   </div>
 </template>
+

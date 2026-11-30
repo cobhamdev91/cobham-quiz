@@ -5,10 +5,12 @@ import { ArrowLeft, Eye, FileJson, Rocket, Save, Trash2 } from 'lucide-vue-next'
 import QuestionListSidebar from './QuestionListSidebar.vue'
 import QuestionEditorForm from './QuestionEditorForm.vue'
 import TopicManagerPanel from './TopicManagerPanel.vue'
+import QuizImportExportModal from './QuizImportExportModal.vue'
+import QuizPreviewModal from './QuizPreviewModal.vue'
 import { useQuizStore } from '@/shared/stores/quizStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
-import type { EditorQuestionItem, QuestionInput, QuizVisibility, TopicInput } from '@/shared/types/api'
+import type { EditorQuestionItem, EditorQuizDetail, QuestionInput, QuizVisibility, TopicInput } from '@/shared/types/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -171,6 +173,14 @@ async function handleDeleteQuiz(): Promise<void> {
   await router.push('/')
 }
 
+async function handleImportedQuiz(imported: EditorQuizDetail): Promise<void> {
+  activeQuizId.value = imported.id
+  selectedQuestionId.value = imported.questions[0]?.id ?? null
+  syncMetaFromEditor()
+  noticeMessage.value = t('builder.savedNotice')
+  await router.replace(`/quizzes/${imported.id}/edit`)
+}
+
 watch(
   () => route.params.id,
   (newId) => {
@@ -189,6 +199,9 @@ onMounted(() => {
     void loadExistingQuiz(activeQuizId.value)
   } else {
     syncMetaFromEditor()
+    if (route.query.import === '1') {
+      showImportExportModal.value = true
+    }
   }
 })
 </script>
@@ -380,5 +393,21 @@ onMounted(() => {
         </div>
       </div>
     </template>
+
+    <QuizImportExportModal
+      :open="showImportExportModal"
+      :quiz-id="activeQuizId"
+      :quiz-title="editorQuiz?.title"
+      @close="showImportExportModal = false"
+      @imported="handleImportedQuiz"
+    />
+
+    <QuizPreviewModal
+      v-if="activeQuizId"
+      :open="showPreviewModal"
+      :quiz-id="activeQuizId"
+      :questions="editorQuiz?.questions ?? []"
+      @close="showPreviewModal = false"
+    />
   </div>
 </template>

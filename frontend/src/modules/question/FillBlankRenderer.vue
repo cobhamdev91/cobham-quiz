@@ -79,3 +79,4 @@ function updateBlank(blankId: string, event: Event): void {
     </div>
   </div>
 </template>
+

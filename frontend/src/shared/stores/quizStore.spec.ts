@@ -117,3 +117,4 @@ describe('quizStore', () => {
     expect(quizStore.errorMessage).not.toBe('ERR_QUESTION_INVALID')
   })
 })
+

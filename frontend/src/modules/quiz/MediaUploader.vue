@@ -98,3 +98,4 @@ function removeMedia(idx: number): void {
     </div>
   </div>
 </template>
+

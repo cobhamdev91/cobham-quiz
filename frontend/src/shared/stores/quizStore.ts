@@ -341,3 +341,4 @@ export const useQuizStore = defineStore('quiz', () => {
     uploadMedia,
   }
 })
+

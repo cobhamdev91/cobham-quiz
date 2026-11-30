@@ -80,3 +80,4 @@ function toggleOption(optionId: string): void {
     </div>
   </fieldset>
 </template>
+

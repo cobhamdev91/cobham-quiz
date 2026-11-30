@@ -1,3 +1,4 @@
+import { defineComponent, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import QuestionRenderer from './QuestionRenderer.vue'
@@ -101,23 +102,21 @@ describe('QuestionRenderer', () => {
         blanks: [{ id: 'blank_1' }, { id: 'blank_2' }],
       },
     })
-    let model: QuestionSubmission = { blanks: {} }
-    const wrapper = mount(QuestionRenderer, {
-      props: {
-        question: q,
-        modelValue: model,
-        'onUpdate:modelValue': (val: QuestionSubmission) => {
-          model = val
-          void wrapper.setProps({ modelValue: val })
-        },
+    const Host = defineComponent({
+      components: { QuestionRenderer },
+      setup() {
+        const model = ref<QuestionSubmission>({ blanks: {} })
+        return { q, model }
       },
+      template: '<QuestionRenderer :question="q" v-model="model" />',
     })
+    const wrapper = mount(Host)
 
     const b1 = wrapper.find('input[data-blank-id="blank_1"]')
     const b2 = wrapper.find('input[data-blank-id="blank_2"]')
     await b1.setValue('Spot')
     await b2.setValue('Forward')
-    expect(model).toEqual({ blanks: { blank_1: 'Spot', blank_2: 'Forward' } })
+    expect(wrapper.vm.model).toEqual({ blanks: { blank_1: 'Spot', blank_2: 'Forward' } })
   })
 
   it('renders matching click-to-pair and emits { pairs }', async () => {

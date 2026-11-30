@@ -6,6 +6,7 @@ import {
   BookOpen,
   Compass,
   Copy,
+  FileJson,
   Layers,
   Lock,
   Pencil,
@@ -143,6 +144,14 @@ onMounted(() => {
             >
               <Plus class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('home.createQuizBtn') }}</span>
+            </RouterLink>
+            <RouterLink
+              v-if="canCreateQuiz"
+              to="/quizzes/new?import=1"
+              class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
+            >
+              <FileJson class="h-4 w-4 text-teal-700" aria-hidden="true" />
+              <span>{{ t('builder.importExportBtn') }}</span>
             </RouterLink>
             <RouterLink
               v-if="systemStore.capabilities.allowGuestJoin && !authStore.isAuthenticated"

@@ -72,3 +72,4 @@ function selectOption(optionId: string): void {
     </div>
   </fieldset>
 </template>
+
