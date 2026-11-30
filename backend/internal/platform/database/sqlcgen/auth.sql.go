@@ -65,32 +65,32 @@ const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     id, email, username, password_hash, role, status, created_at, updated_at
 ) VALUES (
-    $1, lower($2), $3, $4, $5, $6, $7, $8
+    $1, lower($8::text), $2, $3, $4, $5, $6, $7
 )
 RETURNING id, email, username, password_hash, role, status, created_at, updated_at
 `
 
 type CreateUserParams struct {
 	ID           uuid.UUID `json:"id"`
-	Lower        string    `json:"lower"`
 	Username     string    `json:"username"`
 	PasswordHash string    `json:"password_hash"`
 	Role         string    `json:"role"`
 	Status       string    `json:"status"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
+	Email        string    `json:"email"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
 	row := q.db.QueryRow(ctx, createUser,
 		arg.ID,
-		arg.Lower,
 		arg.Username,
 		arg.PasswordHash,
 		arg.Role,
 		arg.Status,
 		arg.CreatedAt,
 		arg.UpdatedAt,
+		arg.Email,
 	)
 	var i User
 	err := row.Scan(
@@ -127,11 +127,11 @@ func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash string) (
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, email, username, password_hash, role, status, created_at, updated_at FROM users
-WHERE lower(email) = lower($1) LIMIT 1
+WHERE lower(email) = lower($1::text) LIMIT 1
 `
 
-func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByEmail, lower)
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -148,12 +148,12 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (User, error
 
 const getUserByEmailOrUsername = `-- name: GetUserByEmailOrUsername :one
 SELECT id, email, username, password_hash, role, status, created_at, updated_at FROM users
-WHERE lower(email) = lower($1) OR lower(username) = lower($1)
+WHERE lower(email) = lower($1::text) OR lower(username) = lower($1::text)
 LIMIT 1
 `
 
-func (q *Queries) GetUserByEmailOrUsername(ctx context.Context, lower string) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByEmailOrUsername, lower)
+func (q *Queries) GetUserByEmailOrUsername(ctx context.Context, identifier string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmailOrUsername, identifier)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -191,11 +191,11 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 
 const getUserByUsername = `-- name: GetUserByUsername :one
 SELECT id, email, username, password_hash, role, status, created_at, updated_at FROM users
-WHERE lower(username) = lower($1) LIMIT 1
+WHERE lower(username) = lower($1::text) LIMIT 1
 `
 
-func (q *Queries) GetUserByUsername(ctx context.Context, lower string) (User, error) {
-	row := q.db.QueryRow(ctx, getUserByUsername, lower)
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByUsername, username)
 	var i User
 	err := row.Scan(
 		&i.ID,
