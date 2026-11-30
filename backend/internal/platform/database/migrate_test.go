@@ -2,21 +2,15 @@ package database_test
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
 )
 
 func TestMigrationsUpDownUp(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping database migration roundtrip test")
-	}
+	pool, dsn := testdb.Setup(t, false)
 
-	if err := database.RunMigrations(dsn, "down"); err != nil {
-		t.Fatalf("initial clean down migration: %v", err)
-	}
 	if err := database.RunMigrations(dsn, "up"); err != nil {
 		t.Fatalf("first up migration: %v", err)
 	}
@@ -28,12 +22,6 @@ func TestMigrationsUpDownUp(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	pool, err := database.NewPool(ctx, dsn)
-	if err != nil {
-		t.Fatalf("connect pool: %v", err)
-	}
-	defer pool.Close()
-
 	expectedTables := []string{
 		"users",
 		"refresh_tokens",
@@ -73,4 +61,3 @@ func TestMigrationsUpDownUp(t *testing.T) {
 		}
 	}
 }
-

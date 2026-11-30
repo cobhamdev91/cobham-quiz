@@ -3,35 +3,17 @@ package seed_test
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"testing"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/seed"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 )
 
 func TestSeedRun_Idempotent(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping seed DB test")
-	}
-
-	if err := database.RunMigrations(dsn, "up"); err != nil {
-		t.Fatalf("run migrations: %v", err)
-	}
-
+	pool, _ := testdb.Setup(t, true)
 	ctx := context.Background()
-	pool, err := database.NewPool(ctx, dsn)
-	if err != nil {
-		t.Fatalf("new pool: %v", err)
-	}
-	defer pool.Close()
-
-	if _, err := pool.Exec(ctx, "TRUNCATE TABLE questions, quiz_topics, quizzes, quiz_categories, system_settings CASCADE"); err != nil {
-		t.Fatalf("truncate seed tables: %v", err)
-	}
-
 	q := database.NewQueries(pool)
 
 	r1, err := seed.Run(ctx, q)

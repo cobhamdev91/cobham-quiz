@@ -2,11 +2,11 @@ package auth_test
 
 import (
 	"context"
-	"os"
 	"testing"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/auth"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
 )
 
 func TestHashAndVerifyPassword(t *testing.T) {
@@ -29,26 +29,8 @@ func TestHashAndVerifyPassword(t *testing.T) {
 }
 
 func TestEnsureBootstrapAdmin_Idempotent(t *testing.T) {
-	dsn := os.Getenv("TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("TEST_DATABASE_URL not set; skipping bootstrap admin DB test")
-	}
-
-	if err := database.RunMigrations(dsn, "up"); err != nil {
-		t.Fatalf("run migrations: %v", err)
-	}
-
+	pool, _ := testdb.Setup(t, true)
 	ctx := context.Background()
-	pool, err := database.NewPool(ctx, dsn)
-	if err != nil {
-		t.Fatalf("new pool: %v", err)
-	}
-	defer pool.Close()
-
-	if _, err := pool.Exec(ctx, "TRUNCATE TABLE users CASCADE"); err != nil {
-		t.Fatalf("truncate users: %v", err)
-	}
-
 	q := database.NewQueries(pool)
 
 	if err := auth.EnsureBootstrapAdmin(ctx, q, "admin@cobham.local", "admin", "ChangeMe123!"); err != nil {
