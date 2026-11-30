@@ -3,6 +3,7 @@ module github.com/cobhamdev91/cobham-quiz/backend
 go 1.27
 
 require (
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
