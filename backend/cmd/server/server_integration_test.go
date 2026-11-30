@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -215,5 +216,124 @@ func TestUpdateAccessPolicy_LiveEnforcement(t *testing.T) {
 	}
 	if len(auditPayload.Logs) == 0 || auditPayload.Logs[0].TargetID != contracts.SystemSettingAccessPolicyKey {
 		t.Fatalf("expected latest audit log targeting access_policy, got %+v", auditPayload.Logs)
+	}
+}
+
+func TestRateLimitMiddleware_LANClassroomNATAndPublicXFF(t *testing.T) {
+	handler, _, _ := setupIntegrationServer(t)
+
+	// 20 distinct unauthenticated login attempts behind the same classroom LAN NAT IP must NOT hit 429.
+	for i := range 20 {
+		body, _ := json.Marshal(map[string]string{
+			"identifier": fmt.Sprintf("student-%d", i),
+			"password":   "WrongPass123!",
+		})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "192.168.1.55:43210"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests {
+			t.Fatalf("classroom LAN NAT attempt %d was falsely rate-limited with 429", i)
+		}
+	}
+
+	// Forged random Bearer headers must NOT bypass IP cap or get treated as distinct subjects.
+	pool, _ := testdb.Setup(t, true)
+	clk := clock.NewFixed(time.Date(2026, 11, 30, 16, 0, 0, 0, time.UTC))
+	pubCfg := config.Config{
+		NetworkMode:            config.NetworkModePublic,
+		JWTSecret:              "public-test-secret-key-at-least-32-bytes-long",
+		JWTAccessTTL:           15 * time.Minute,
+		JWTRefreshTTL:          7 * 24 * time.Hour,
+		CookieSecure:           true,
+		AllowPrivateLANOrigins: false,
+		PublicBaseURL:          "https://quiz.cobham.dev",
+		AllowedOrigins:         []string{"https://quiz.cobham.dev"},
+		LogLevel:               "error",
+	}
+	pubRouter := server.NewRouter(pubCfg, logger.New("error"), pool, nil, clk)
+
+	// Spoofing X-Forwarded-For from an untrusted external RemoteAddr must NOT bypass public IP threshold (60/min).
+	hit429 := false
+	for i := range 65 {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", bytes.NewReader([]byte(`{"identifier":"x","password":"y"}`)))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Forwarded-For", fmt.Sprintf("198.51.100.%d", i+1))
+		req.Header.Set("Authorization", fmt.Sprintf("Bearer forged-%d", i))
+		req.RemoteAddr = "203.0.113.99:55555"
+		rec := httptest.NewRecorder()
+		pubRouter.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests {
+			hit429 = true
+			break
+		}
+	}
+	if !hit429 {
+		t.Fatalf("expected public rate limit to enforce per real RemoteAddr despite rotating spoofed XFF/Bearer headers")
+	}
+}
+
+func TestAdminAuthorizationAndSessionLifecycle(t *testing.T) {
+	handler, _, clk := setupIntegrationServer(t)
+
+	regRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"email":    "member@cobham.local",
+		"username": "member1",
+		"password": "Password123!",
+	}, "")
+	if regRec.Code != http.StatusCreated {
+		t.Fatalf("register failed (%d): %s", regRec.Code, regRec.Body.String())
+	}
+	memberToken, memberCookies, memberID := loginAs(t, handler, "member1", "Password123!")
+
+	// Non-admin must receive 403 ERR_FORBIDDEN on /admin/*
+	for _, tc := range []struct {
+		method string
+		path   string
+	}{
+		{http.MethodGet, "/api/v1/admin/settings"},
+		{http.MethodGet, "/api/v1/admin/users"},
+		{http.MethodGet, "/api/v1/admin/audit-logs"},
+	} {
+		rec := doJSONRequest(t, handler, tc.method, tc.path, nil, memberToken)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s %s expected 403 for non-admin, got %d", tc.method, tc.path, rec.Code)
+		}
+	}
+
+	adminToken, _, _ := loginAs(t, handler, "admin@cobham.local", "AdminPass123!")
+
+	// Admin revokes member sessions -> active access & refresh fail immediately.
+	revRec := doJSONRequest(t, handler, http.MethodDelete, "/api/v1/admin/users/"+memberID+"/sessions", nil, adminToken)
+	if revRec.Code != http.StatusNoContent {
+		t.Fatalf("revoke sessions failed (%d): %s", revRec.Code, revRec.Body.String())
+	}
+	meRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/auth/me", nil, memberToken)
+	if meRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 after session revoke, got %d", meRec.Code)
+	}
+	refRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/refresh", nil, "", memberCookies...)
+	if refRec.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on refresh after session revoke, got %d", refRec.Code)
+	}
+
+	// Admin resets password; advance clock 1ms so new login is issued after revocation watermark.
+	clk.Advance(time.Millisecond)
+	resetRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/admin/users/"+memberID+"/reset-password", map[string]string{
+		"password": "NewPassword456!",
+	}, adminToken)
+	if resetRec.Code != http.StatusNoContent {
+		t.Fatalf("reset password failed (%d): %s", resetRec.Code, resetRec.Body.String())
+	}
+
+	_, newCookies, _ := loginAs(t, handler, "member1", "NewPassword456!")
+	logoutRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/logout", nil, "", newCookies...)
+	if logoutRec.Code != http.StatusNoContent {
+		t.Fatalf("logout failed (%d): %s", logoutRec.Code, logoutRec.Body.String())
+	}
+	postLogoutRefresh := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/refresh", nil, "", newCookies...)
+	if postLogoutRefresh.Code != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on refresh after logout, got %d", postLogoutRefresh.Code)
 	}
 }

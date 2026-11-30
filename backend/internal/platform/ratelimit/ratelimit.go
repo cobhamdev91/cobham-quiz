@@ -18,17 +18,24 @@ type Limiter interface {
 
 // BucketPolicy defines per-subject and per-IP sliding-window thresholds for a bucket.
 type BucketPolicy struct {
-	Window          time.Duration
-	MaxPerSubject   int
-	MaxPerIP        int
+	Window        time.Duration
+	MaxPerSubject int
+	MaxPerIP      int
 }
 
-// MemoryLimiter implements an in-memory, clock-driven sliding-window rate limiter.
+type rateEntry struct {
+	window     time.Duration
+	timestamps []time.Time
+}
+
+// MemoryLimiter implements an in-memory, clock-driven sliding-window rate limiter with bounded eviction.
 type MemoryLimiter struct {
-	mu       sync.Mutex
-	clk      clock.Clock
-	policies map[string]BucketPolicy
-	entries  map[string][]time.Time
+	mu        sync.Mutex
+	clk       clock.Clock
+	policies  map[string]BucketPolicy
+	entries   map[string]rateEntry
+	lastSweep time.Time
+	opCount   int
 }
 
 // NewMemoryLimiter constructs a MemoryLimiter tuned for the active network mode ("lan" or "public").
@@ -60,7 +67,8 @@ func NewMemoryLimiter(clk clock.Clock, networkMode string) *MemoryLimiter {
 				MaxPerIP:      apiIPMax,
 			},
 		},
-		entries: make(map[string][]time.Time),
+		entries:   make(map[string]rateEntry),
+		lastSweep: clk.Now(),
 	}
 }
 
@@ -75,6 +83,11 @@ func (l *MemoryLimiter) Allow(_ context.Context, subjectKey string, ip string, b
 	}
 
 	now := l.clk.Now()
+	l.opCount++
+	if l.opCount%100 == 0 || now.Sub(l.lastSweep) >= policy.Window {
+		l.sweepExpiredLocked(now)
+	}
+
 	cutoff := now.Add(-policy.Window)
 
 	var (
@@ -86,30 +99,50 @@ func (l *MemoryLimiter) Allow(_ context.Context, subjectKey string, ip string, b
 
 	if subjectKey != "" && policy.MaxPerSubject > 0 {
 		subjBucketKey = "subj:" + bucket + ":" + subjectKey
-		subjValid = pruneWindow(l.entries[subjBucketKey], cutoff)
+		subjValid = pruneWindow(l.entries[subjBucketKey].timestamps, cutoff)
 		if len(subjValid) >= policy.MaxPerSubject {
-			l.entries[subjBucketKey] = subjValid
+			l.entries[subjBucketKey] = rateEntry{window: policy.Window, timestamps: subjValid}
 			return false, nil
 		}
 	}
 
 	if ip != "" && policy.MaxPerIP > 0 {
 		ipBucketKey = "ip:" + bucket + ":" + ip
-		ipValid = pruneWindow(l.entries[ipBucketKey], cutoff)
+		ipValid = pruneWindow(l.entries[ipBucketKey].timestamps, cutoff)
 		if len(ipValid) >= policy.MaxPerIP {
-			l.entries[ipBucketKey] = ipValid
+			l.entries[ipBucketKey] = rateEntry{window: policy.Window, timestamps: ipValid}
 			return false, nil
 		}
 	}
 
 	if subjBucketKey != "" {
-		l.entries[subjBucketKey] = append(subjValid, now)
+		l.entries[subjBucketKey] = rateEntry{window: policy.Window, timestamps: append(subjValid, now)}
 	}
 	if ipBucketKey != "" {
-		l.entries[ipBucketKey] = append(ipValid, now)
+		l.entries[ipBucketKey] = rateEntry{window: policy.Window, timestamps: append(ipValid, now)}
 	}
 
 	return true, nil
+}
+
+// EntryCount returns the number of active tracked buckets in memory (intended for diagnostics and tests).
+func (l *MemoryLimiter) EntryCount() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return len(l.entries)
+}
+
+func (l *MemoryLimiter) sweepExpiredLocked(now time.Time) {
+	for k, entry := range l.entries {
+		cutoff := now.Add(-entry.window)
+		valid := pruneWindow(entry.timestamps, cutoff)
+		if len(valid) == 0 {
+			delete(l.entries, k)
+		} else {
+			l.entries[k] = rateEntry{window: entry.window, timestamps: valid}
+		}
+	}
+	l.lastSweep = now
 }
 
 func pruneWindow(timestamps []time.Time, cutoff time.Time) []time.Time {
@@ -119,6 +152,9 @@ func pruneWindow(timestamps []time.Time, cutoff time.Time) []time.Time {
 	}
 	if idx == 0 {
 		return timestamps
+	}
+	if idx == len(timestamps) {
+		return nil
 	}
 	remaining := make([]time.Time, len(timestamps)-idx)
 	copy(remaining, timestamps[idx:])

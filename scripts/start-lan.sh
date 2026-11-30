@@ -21,13 +21,13 @@ detect_lan_ip() {
   if [ -z "$candidate" ] && command -v hostname >/dev/null 2>&1; then
     for ip in $(hostname -I 2>/dev/null || true); do
       case "$ip" in
-        127.*|172.17.*|169.254.*|*:*) continue ;;
+        127.*|172.1[7-9].*|172.2[0-9].*|172.3[0-1].*|169.254.*|*:*) continue ;;
         *) candidate="$ip"; break ;;
       esac
     done
   fi
   case "$candidate" in
-    127.*|172.17.*|169.254.*|"") echo "" ;;
+    127.*|172.1[7-9].*|172.2[0-9].*|172.3[0-1].*|169.254.*|"") echo "" ;;
     *) echo "$candidate" ;;
   esac
 }

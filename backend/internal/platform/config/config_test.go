@@ -44,6 +44,7 @@ func TestLoadFromEnv_NetworkModeDefaults(t *testing.T) {
 		t.Setenv("COOKIE_SECURE", "")
 		t.Setenv("PUBLIC_BASE_URL", "https://quiz.cobham.dev")
 		t.Setenv("ALLOWED_ORIGINS", "https://quiz.cobham.dev,https://admin.cobham.dev")
+		t.Setenv("JWT_SECRET", "prod-secret-key-at-least-32-characters-long")
 
 		cfg, err := config.LoadFromEnv()
 		if err != nil {
@@ -60,6 +61,22 @@ func TestLoadFromEnv_NetworkModeDefaults(t *testing.T) {
 		}
 		if len(cfg.AllowedOrigins) != 2 {
 			t.Fatalf("expected 2 allowed origins, got %d", len(cfg.AllowedOrigins))
+		}
+	})
+
+	t.Run("public mode rejects weak or default jwt secret", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "public")
+		t.Setenv("PUBLIC_BASE_URL", "https://quiz.cobham.dev")
+		t.Setenv("ALLOWED_ORIGINS", "https://quiz.cobham.dev")
+		t.Setenv("JWT_SECRET", "")
+
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Fatalf("expected error when JWT_SECRET is unset/default in public mode")
+		}
+
+		t.Setenv("JWT_SECRET", "short-secret")
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Fatalf("expected error when JWT_SECRET is shorter than 32 bytes in public mode")
 		}
 	})
 }

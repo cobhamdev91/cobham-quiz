@@ -136,7 +136,16 @@ paths:
   /auth/refresh:
     post:
       tags: [Auth]
-      summary: Rotate refresh cookie and issue a fresh access JWT
+      summary: Atomically rotate refresh token (from HttpOnly cookie or optional JSON fallback) and issue a fresh access JWT
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
       responses:
         "200":
           description: Fresh token pair issued
@@ -268,7 +277,7 @@ paths:
   /admin/users:
     get:
       tags: [Admin]
-      summary: List accounts with optional search, role, and status filters
+      summary: List accounts with optional search, role, status, and pagination filters
       security:
         - bearerAuth: []
       parameters:
@@ -286,6 +295,17 @@ paths:
           schema:
             type: string
             enum: [active, pending, disabled]
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
       responses:
         "200":
           description: Paginated users list
@@ -353,6 +373,14 @@ paths:
       responses:
         "200":
           description: Updated user
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: "#/components/schemas/AdminUser"
         "409":
           description: Last admin protection triggered (ERR_CANNOT_DEMOTE_LAST_ADMIN)
           content:
@@ -414,14 +442,38 @@ paths:
       responses:
         "200":
           description: Category list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [categories]
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Category"
     post:
       tags: [Admin]
       summary: Create a quiz category
       security:
         - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryCreateRequest"
       responses:
         "201":
           description: Category created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [category]
+                properties:
+                  category:
+                    $ref: "#/components/schemas/Category"
 
   /admin/categories/{id}:
     patch:
@@ -436,9 +488,23 @@ paths:
           schema:
             type: string
             format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryUpdateRequest"
       responses:
         "200":
           description: Category updated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [category]
+                properties:
+                  category:
+                    $ref: "#/components/schemas/Category"
     delete:
       tags: [Admin]
       summary: Delete an unused quiz category
@@ -456,6 +522,10 @@ paths:
           description: Category deleted
         "409":
           description: Category referenced by existing quizzes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /admin/audit-logs:
     get:
@@ -463,9 +533,31 @@ paths:
       summary: List admin governance audit trail entries
       security:
         - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
       responses:
         "200":
           description: Audit logs list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [logs]
+                properties:
+                  logs:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLogItem"
 
 components:
   securitySchemes:
@@ -587,6 +679,41 @@ components:
           type: integer
         isActive:
           type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CategoryCreateRequest:
+      type: object
+      required: [slug, name, isActive]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        orderIndex:
+          type: integer
+        isActive:
+          type: boolean
+
+    CategoryUpdateRequest:
+      type: object
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        orderIndex:
+          type: integer
+        isActive:
+          type: boolean
 
     RegisterRequest:
       type: object
@@ -611,6 +738,32 @@ components:
           type: string
         password:
           type: string
+
+    UserDTO:
+      type: object
+      required: [id, email, username, role, status, capabilities, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        role:
+          type: string
+          enum: [player, creator, admin]
+        status:
+          type: string
+          enum: [active, pending, disabled]
+        capabilities:
+          type: object
+          additionalProperties:
+            type: boolean
+        createdAt:
+          type: string
+          format: date-time
 
     Principal:
       type: object
@@ -648,7 +801,7 @@ components:
         accessToken:
           type: string
         user:
-          type: object
+          $ref: "#/components/schemas/UserDTO"
 
     AdminUser:
       type: object
@@ -695,3 +848,27 @@ components:
           type: string
           enum: [active, pending, disabled]
 
+    AuditLogItem:
+      type: object
+      required: [id, actorUsername, actorEmail, action, targetId, payload, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        actorUsername:
+          type: string
+        actorEmail:
+          type: string
+        action:
+          type: string
+        targetId:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time

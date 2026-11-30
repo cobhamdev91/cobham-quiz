@@ -213,5 +213,70 @@ describe('AdminDashboardView', () => {
     await flushPromises()
     expect(wrapper.text()).toContain(t('ERR_CANNOT_DEMOTE_LAST_ADMIN'))
   })
+
+  it('supports creating with orderIndex and renaming/reordering categories', async () => {
+    const categories = [
+      {
+        id: 'cat-1',
+        slug: 'study',
+        name: 'Học tập',
+        description: 'Ôn thi',
+        orderIndex: 1,
+        isActive: true,
+      },
+    ]
+    const calls: Array<{ url: string; method: string; body?: unknown }> = []
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        const method = init?.method ?? 'GET'
+        const parsedBody = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ url, method, body: parsedBody })
+
+        if (url === '/api/v1/admin/settings') {
+          return jsonResponse({
+            access_policy: {
+              registration_mode: 'open',
+              default_registered_role: 'player',
+              allow_guest_join: true,
+              allow_anonymous_solo: true,
+              role_capabilities: {
+                player: { can_create_quiz: false, can_host_room: true, can_play_public_solo: true },
+                creator: { can_create_quiz: true, can_host_room: true, can_play_public_solo: true },
+              },
+            },
+          })
+        }
+        if (url.startsWith('/api/v1/admin/users')) return jsonResponse({ users: [], total: 0 })
+        if (url === '/api/v1/admin/categories' && method === 'GET') return jsonResponse({ categories })
+        if (url === '/api/v1/admin/categories/cat-1' && method === 'PATCH') {
+          Object.assign(categories[0], parsedBody)
+          return jsonResponse({ category: categories[0] })
+        }
+        if (url.startsWith('/api/v1/admin/audit-logs')) return jsonResponse({ logs: [] })
+        return jsonResponse({}, 404)
+      }),
+    )
+
+    const wrapper = mount(AdminDashboardView)
+    await flushPromises()
+
+    await wrapper.get('[data-testid="tab-categories"]').trigger('click')
+    await flushPromises()
+
+    await wrapper.get('[data-testid="edit-category-cat-1"]').trigger('click')
+    await wrapper.get('[data-testid="edit-category-name-cat-1"]').setValue('Học tập & Nghiên cứu')
+    await wrapper.get('[data-testid="edit-category-order-cat-1"]').setValue('5')
+    await wrapper.get('[data-testid="save-category-cat-1"]').trigger('click')
+    await flushPromises()
+
+    const patchCall = calls.find((c) => c.url === '/api/v1/admin/categories/cat-1' && c.method === 'PATCH')
+    expect(patchCall?.body).toMatchObject({
+      name: 'Học tập & Nghiên cứu',
+      orderIndex: 5,
+    })
+  })
 })
 

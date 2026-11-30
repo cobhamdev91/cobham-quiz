@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"sync"
 	"testing"
 	"time"
 
@@ -191,4 +192,68 @@ func TestGuestJoin_RespectsPolicy(t *testing.T) {
 	if _, err := json.Marshal(res.Principal); err != nil {
 		t.Fatalf("marshal guest principal: %v", err)
 	}
+}
+
+func TestRefresh_ConcurrentRotationSingleUse(t *testing.T) {
+	ctx := context.Background()
+	svc, _, _, _ := newTestAuthService(t, contracts.DefaultAccessPolicy(), config.NetworkModeLAN)
+
+	reg, err := svc.Register(ctx, auth.RegisterInput{
+		Email:    "race@cobham.local",
+		Username: "raceuser",
+		Password: "Password123!",
+	})
+	if err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+
+	const workers = 6
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	results := make(chan error, workers)
+
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			_, err := svc.Refresh(ctx, reg.RefreshToken)
+			results <- err
+		}()
+	}
+	close(start)
+	wg.Wait()
+	close(results)
+
+	successCount := 0
+	for err := range results {
+		if err == nil {
+			successCount++
+		} else {
+			assertAppErrorCode(t, err, http.StatusUnauthorized, apperr.ErrUnauthorized)
+		}
+	}
+	if successCount != 1 {
+		t.Fatalf("expected exactly 1 refresh rotation to succeed, got %d", successCount)
+	}
+}
+
+func TestRegister_CaseInsensitiveUsernameConflict(t *testing.T) {
+	ctx := context.Background()
+	svc, _, _, _ := newTestAuthService(t, contracts.DefaultAccessPolicy(), config.NetworkModeLAN)
+
+	if _, err := svc.Register(ctx, auth.RegisterInput{
+		Email:    "first@cobham.local",
+		Username: "MinhAnh",
+		Password: "Password123!",
+	}); err != nil {
+		t.Fatalf("first register failed: %v", err)
+	}
+
+	_, err := svc.Register(ctx, auth.RegisterInput{
+		Email:    "second@cobham.local",
+		Username: "minhanh",
+		Password: "Password123!",
+	})
+	assertAppErrorCode(t, err, http.StatusConflict, apperr.ErrConflict)
 }

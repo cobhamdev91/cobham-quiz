@@ -15,6 +15,8 @@ const (
 	NetworkModeLAN = "lan"
 	// NetworkModePublic configures the server for public HTTPS deployments.
 	NetworkModePublic = "public"
+
+	defaultDevJWTSecret = "dev-insecure-jwt-secret-change-in-prod"
 )
 
 // Config holds the validated application configuration loaded from environment variables.
@@ -93,6 +95,7 @@ func LoadFromEnv() (Config, error) {
 
 	allowedOrigins := splitCSV(os.Getenv("ALLOWED_ORIGINS"))
 	publicBaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/")
+	jwtSecret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
 
 	if isPublic {
 		if publicBaseURL == "" {
@@ -101,6 +104,11 @@ func LoadFromEnv() (Config, error) {
 		if len(allowedOrigins) == 0 {
 			return Config{}, errors.New("ALLOWED_ORIGINS is required when APP_NETWORK_MODE=public")
 		}
+		if jwtSecret == "" || jwtSecret == defaultDevJWTSecret || len(jwtSecret) < 32 {
+			return Config{}, errors.New("JWT_SECRET must be at least 32 bytes and non-default when APP_NETWORK_MODE=public")
+		}
+	} else if jwtSecret == "" {
+		jwtSecret = defaultDevJWTSecret
 	}
 
 	cfg := Config{
@@ -113,7 +121,7 @@ func LoadFromEnv() (Config, error) {
 		MinIOSecretKey:         getenvDefault("MINIO_SECRET_KEY", "cobhamminio123"),
 		MinIOBucket:            getenvDefault("MINIO_BUCKET", "cobham-media"),
 		MinIOUseSSL:            useSSL,
-		JWTSecret:              getenvDefault("JWT_SECRET", "dev-insecure-jwt-secret-change-in-prod"),
+		JWTSecret:              jwtSecret,
 		JWTAccessTTL:           accessTTL,
 		JWTRefreshTTL:          refreshTTL,
 		CookieSecure:           cookieSecure,

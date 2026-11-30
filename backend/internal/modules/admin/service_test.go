@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -110,6 +111,69 @@ func TestUpdateUser_LastAdminProtection(t *testing.T) {
 		Status: &disableStatus,
 	})
 	assertAppErr(t, err, http.StatusConflict, apperr.ErrCannotDemoteLastAdmin)
+
+	// Create second active admin; racing two admins demoting each other must leave 1 active admin.
+	admin2, err := adminSvc.CreateUser(ctx, adminID, admin.CreateUserInput{
+		Email:    "admin2@cobham.local",
+		Username: "admin2",
+		Password: "Password123!",
+		Role:     contracts.RoleAdmin,
+		Status:   contracts.StatusActive,
+	})
+	if err != nil {
+		t.Fatalf("CreateUser admin2 failed: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for _, pair := range [][2]uuid.UUID{{adminID, admin2.ID}, {admin2.ID, adminID}} {
+		wg.Add(1)
+		go func(actor, target uuid.UUID) {
+			defer wg.Done()
+			<-start
+			_, uErr := adminSvc.UpdateUser(ctx, actor, target, admin.UpdateUserInput{Role: &demoteRole})
+			errs <- uErr
+		}(pair[0], pair[1])
+	}
+	close(start)
+	wg.Wait()
+	close(errs)
+
+	succeeded := 0
+	for uErr := range errs {
+		if uErr == nil {
+			succeeded++
+		} else {
+			assertAppErr(t, uErr, http.StatusConflict, apperr.ErrCannotDemoteLastAdmin)
+		}
+	}
+	if succeeded != 1 {
+		t.Fatalf("expected exactly 1 concurrent cross-admin demotion to succeed, got %d", succeeded)
+	}
+}
+
+func TestDeleteCategory_InUseConflict(t *testing.T) {
+	adminSvc, _, _, _, _, _, adminID := setupAdminTestEnv(t)
+	ctx := context.Background()
+
+	cats, err := adminSvc.ListCategories(ctx)
+	if err != nil {
+		t.Fatalf("ListCategories: %v", err)
+	}
+	var studyID uuid.UUID
+	for _, c := range cats {
+		if c.Slug == "study" {
+			studyID = c.ID
+			break
+		}
+	}
+	if studyID == uuid.Nil {
+		t.Fatalf("expected seeded 'study' category")
+	}
+
+	err = adminSvc.DeleteCategory(ctx, adminID, studyID)
+	assertAppErr(t, err, http.StatusConflict, apperr.ErrConflict)
 }
 
 func TestAdminCategoryCRUD(t *testing.T) {

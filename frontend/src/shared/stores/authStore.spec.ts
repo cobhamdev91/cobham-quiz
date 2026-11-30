@@ -90,5 +90,35 @@ describe('authStore', () => {
     expect(authStore.errorMessage).toBe(t('ERR_ACCOUNT_PENDING_APPROVAL'))
     expect(authStore.errorMessage).toContain('chờ')
   })
+
+  it('maps guestJoin Principal user_id to user.id', async () => {
+    const authStore = useAuthStore()
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            accessToken: 'guest-jwt',
+            user: {
+              user_id: 'guest-uuid-42',
+              role: 'guest',
+              is_guest: true,
+              guest_name: 'Minh Anh',
+              room_code: 'ABCD12',
+              capabilities: { can_play_public_solo: true },
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    )
+
+    const ok = await authStore.guestJoin('Minh Anh', 'ABCD12')
+    expect(ok).toBe(true)
+    expect(authStore.isGuest).toBe(true)
+    expect(authStore.user?.id).toBe('guest-uuid-42')
+    expect(authStore.user?.guestName).toBe('Minh Anh')
+  })
 })
 

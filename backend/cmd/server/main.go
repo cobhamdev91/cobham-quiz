@@ -65,11 +65,10 @@ func NewRouter(
 
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
-	r.Use(middleware.RealIP)
 	r.Use(middleware.Recoverer)
 	r.Use(requestLoggerMiddleware(log, clk))
 	r.Use(corsMiddleware(cfg))
-	r.Use(rateLimitMiddleware(limiter))
+	r.Use(rateLimitMiddleware(limiter, cfg, authSvc))
 
 	r.Route("/api/v1", func(api chi.Router) {
 		sysHandler.RegisterRoutes(api)
@@ -257,7 +256,7 @@ func isOriginAllowed(origin string, cfg config.Config) bool {
 	return false
 }
 
-func rateLimitMiddleware(limiter ratelimit.Limiter) func(http.Handler) http.Handler {
+func rateLimitMiddleware(limiter ratelimit.Limiter, cfg config.Config, authSvc *auth.Service) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Path == "/api/v1/healthz" {
@@ -268,14 +267,8 @@ func rateLimitMiddleware(limiter ratelimit.Limiter) func(http.Handler) http.Hand
 			if strings.HasPrefix(r.URL.Path, "/api/v1/auth/") {
 				bucket = "auth"
 			}
-			ip, _, err := net.SplitHostPort(r.RemoteAddr)
-			if err != nil {
-				ip = r.RemoteAddr
-			}
-			subjectKey := r.Header.Get("Authorization")
-			if subjectKey == "" {
-				subjectKey = ip + ":" + r.URL.Path
-			}
+			ip := resolveClientIP(r, cfg)
+			subjectKey := authSvc.VerifiedSubjectFromAuthHeader(r.Header.Get("Authorization"))
 			allowed, err := limiter.Allow(r.Context(), subjectKey, ip, bucket)
 			if err != nil {
 				httpx.WriteError(w, apperr.Internal(err))
@@ -288,4 +281,28 @@ func rateLimitMiddleware(limiter ratelimit.Limiter) func(http.Handler) http.Hand
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+func resolveClientIP(r *http.Request, _ config.Config) string {
+	remoteHost, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err != nil {
+		remoteHost = strings.TrimSpace(r.RemoteAddr)
+	}
+	remoteIP := net.ParseIP(remoteHost)
+	if remoteIP != nil && (remoteIP.IsLoopback() || remoteIP.IsPrivate()) {
+		if xRealIP := strings.TrimSpace(r.Header.Get("X-Real-IP")); xRealIP != "" {
+			if parsed := net.ParseIP(xRealIP); parsed != nil {
+				return parsed.String()
+			}
+		}
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				if parsed := net.ParseIP(strings.TrimSpace(parts[i])); parsed != nil {
+					return parsed.String()
+				}
+			}
+		}
+	}
+	return remoteHost
 }

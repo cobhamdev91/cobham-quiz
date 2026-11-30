@@ -51,6 +51,8 @@ func TestNetworkInfo_LANBridgeFallbackWarning(t *testing.T) {
 		return []net.IP{
 			net.ParseIP("127.0.0.1"),
 			net.ParseIP("172.17.0.2"),
+			net.ParseIP("172.18.0.5"),
+			net.ParseIP("172.24.0.3"),
 		}, nil
 	}
 	svc := system.NewService(cfg, nil, nil, nil, fakeAddrs)

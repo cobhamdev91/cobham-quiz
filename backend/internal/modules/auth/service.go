@@ -66,6 +66,19 @@ func (s *Service) Config() config.Config {
 	return s.cfg
 }
 
+// VerifiedSubjectFromAuthHeader returns a stable subject key only when header carries a valid signed JWT.
+func (s *Service) VerifiedSubjectFromAuthHeader(header string) string {
+	raw, ok := extractBearerToken(header)
+	if !ok {
+		return ""
+	}
+	_, uid, err := s.jwt.parseAccessToken(raw)
+	if err != nil {
+		return ""
+	}
+	return "user:" + uid.String()
+}
+
 // Register creates a new user account subject to the live AccessPolicy registration_mode.
 func (s *Service) Register(ctx context.Context, in RegisterInput) (AuthResult, error) {
 	policy, err := s.currentPolicy(ctx)
@@ -218,10 +231,13 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthResu
 		return AuthResult{}, apperr.Unauthorized(apperr.ErrUnauthorized)
 	}
 
-	if err := s.q.RevokeRefreshTokenByHash(ctx, sqlcgen.RevokeRefreshTokenByHashParams{
+	if _, err := s.q.ConsumeRefreshTokenByHash(ctx, sqlcgen.ConsumeRefreshTokenByHashParams{
 		TokenHash: tokenHash,
 		RevokedAt: &now,
 	}); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return AuthResult{}, apperr.Unauthorized(apperr.ErrUnauthorized)
+		}
 		return AuthResult{}, apperr.Internal(err)
 	}
 

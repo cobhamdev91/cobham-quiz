@@ -44,6 +44,14 @@ UPDATE refresh_tokens
 SET revoked_at = $2
 WHERE token_hash = $1 AND revoked_at IS NULL;
 
+-- name: ConsumeRefreshTokenByHash :one
+UPDATE refresh_tokens
+SET revoked_at = $2
+WHERE token_hash = $1
+  AND revoked_at IS NULL
+  AND expires_at > $2
+RETURNING *;
+
 -- name: RevokeAllUserRefreshTokens :exec
 UPDATE refresh_tokens
 SET revoked_at = $2

@@ -7,7 +7,8 @@ interface AuthPayloadWire {
   pendingApproval?: boolean
   accessToken?: string
   user: {
-    id: string
+    id?: string
+    user_id?: string
     email?: string
     username?: string
     role: SessionRole
@@ -24,7 +25,7 @@ interface AuthPayloadWire {
 
 function mapUserFromWire(raw: AuthPayloadWire['user']): AuthUser {
   return {
-    id: raw.id,
+    id: raw.user_id ?? raw.id ?? '',
     email: raw.email,
     username: raw.username,
     role: raw.role,
@@ -206,10 +207,7 @@ export const useAuthStore = defineStore('auth', () => {
    */
   async function fetchMe(): Promise<AuthUser | null> {
     const raw = await apiClient.get<AuthPayloadWire['user']>('/auth/me')
-    const mapped = mapUserFromWire({
-      ...raw,
-      id: (raw as unknown as { user_id?: string }).user_id ?? raw.id,
-    })
+    const mapped = mapUserFromWire(raw)
     user.value = mapped
     return mapped
   }

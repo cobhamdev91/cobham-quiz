@@ -219,8 +219,8 @@ func isUsableLANIPv4(ip net.IP) bool {
 	if v4.IsLoopback() || v4.IsLinkLocalUnicast() || v4.IsMulticast() || v4.IsUnspecified() {
 		return false
 	}
-	// Exclude Docker's default 172.17.0.0/16 bridge network inside containers.
-	if v4[0] == 172 && v4[1] == 17 {
+	// Exclude Docker default (172.17.0.0/16) and Compose custom bridge pools (172.18.0.0/16 - 172.31.0.0/16).
+	if v4[0] == 172 && v4[1] >= 17 && v4[1] <= 31 {
 		return false
 	}
 	return v4.IsPrivate()

@@ -12,6 +12,34 @@ import (
 	"github.com/google/uuid"
 )
 
+const consumeRefreshTokenByHash = `-- name: ConsumeRefreshTokenByHash :one
+UPDATE refresh_tokens
+SET revoked_at = $2
+WHERE token_hash = $1
+  AND revoked_at IS NULL
+  AND expires_at > $2
+RETURNING id, user_id, token_hash, expires_at, revoked_at, created_at
+`
+
+type ConsumeRefreshTokenByHashParams struct {
+	TokenHash string     `json:"token_hash"`
+	RevokedAt *time.Time `json:"revoked_at"`
+}
+
+func (q *Queries) ConsumeRefreshTokenByHash(ctx context.Context, arg ConsumeRefreshTokenByHashParams) (RefreshToken, error) {
+	row := q.db.QueryRow(ctx, consumeRefreshTokenByHash, arg.TokenHash, arg.RevokedAt)
+	var i RefreshToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const countActiveAdmins = `-- name: CountActiveAdmins :one
 SELECT COUNT(*) FROM users
 WHERE role = 'admin' AND status = 'active'
