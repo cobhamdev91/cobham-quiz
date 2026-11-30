@@ -1,0 +1,65 @@
+package config_test
+
+import (
+	"testing"
+
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
+)
+
+func TestLoadFromEnv_NetworkModeDefaults(t *testing.T) {
+	t.Run("lan mode defaults", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "lan")
+		t.Setenv("COOKIE_SECURE", "")
+		t.Setenv("PUBLIC_BASE_URL", "")
+		t.Setenv("ALLOWED_ORIGINS", "")
+
+		cfg, err := config.LoadFromEnv()
+		if err != nil {
+			t.Fatalf("unexpected error in lan mode: %v", err)
+		}
+		if cfg.NetworkMode != config.NetworkModeLAN {
+			t.Fatalf("expected NetworkMode %q, got %q", config.NetworkModeLAN, cfg.NetworkMode)
+		}
+		if cfg.CookieSecure {
+			t.Fatalf("expected CookieSecure=false in lan mode")
+		}
+		if !cfg.AllowPrivateLANOrigins {
+			t.Fatalf("expected AllowPrivateLANOrigins=true in lan mode")
+		}
+	})
+
+	t.Run("public mode requires base url and allowed origins", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "public")
+		t.Setenv("COOKIE_SECURE", "")
+		t.Setenv("PUBLIC_BASE_URL", "")
+		t.Setenv("ALLOWED_ORIGINS", "")
+
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Fatalf("expected error when PUBLIC_BASE_URL and ALLOWED_ORIGINS are missing in public mode")
+		}
+	})
+
+	t.Run("public mode defaults when required vars set", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "public")
+		t.Setenv("COOKIE_SECURE", "")
+		t.Setenv("PUBLIC_BASE_URL", "https://quiz.cobham.dev")
+		t.Setenv("ALLOWED_ORIGINS", "https://quiz.cobham.dev,https://admin.cobham.dev")
+
+		cfg, err := config.LoadFromEnv()
+		if err != nil {
+			t.Fatalf("unexpected error in valid public mode: %v", err)
+		}
+		if cfg.NetworkMode != config.NetworkModePublic {
+			t.Fatalf("expected NetworkMode %q, got %q", config.NetworkModePublic, cfg.NetworkMode)
+		}
+		if !cfg.CookieSecure {
+			t.Fatalf("expected CookieSecure=true in public mode")
+		}
+		if cfg.AllowPrivateLANOrigins {
+			t.Fatalf("expected AllowPrivateLANOrigins=false in public mode")
+		}
+		if len(cfg.AllowedOrigins) != 2 {
+			t.Fatalf("expected 2 allowed origins, got %d", len(cfg.AllowedOrigins))
+		}
+	})
+}
