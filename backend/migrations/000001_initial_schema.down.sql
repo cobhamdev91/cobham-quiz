@@ -1,0 +1,21 @@
+DROP TABLE IF EXISTS game_results;
+DROP TABLE IF EXISTS score_events;
+DROP TABLE IF EXISTS player_answers;
+DROP TABLE IF EXISTS session_players;
+DROP TABLE IF EXISTS session_questions;
+DROP TABLE IF EXISTS game_sessions;
+DROP TABLE IF EXISTS team_members;
+DROP TABLE IF EXISTS teams;
+DROP TABLE IF EXISTS room_members;
+DROP TABLE IF EXISTS rooms;
+DROP TABLE IF EXISTS user_question_progress;
+DROP TABLE IF EXISTS media_assets;
+DROP TABLE IF EXISTS questions;
+DROP TABLE IF EXISTS quiz_topics;
+DROP TABLE IF EXISTS quizzes;
+DROP TABLE IF EXISTS quiz_categories;
+DROP TABLE IF EXISTS admin_audit_logs;
+DROP TABLE IF EXISTS system_settings;
+DROP TABLE IF EXISTS refresh_tokens;
+DROP TABLE IF EXISTS users;
+
