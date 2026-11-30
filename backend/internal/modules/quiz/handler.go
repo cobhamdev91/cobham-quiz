@@ -43,22 +43,23 @@ func (h *Handler) RegisterRoutes(r chi.Router, mw contracts.RouteAuth) {
 			cr.Post("/quizzes", h.CreateQuiz)
 			cr.Post("/quizzes/import", h.ImportQuiz)
 			cr.Post("/quizzes/{id}/duplicate", h.DuplicateQuiz)
+
+			cr.Patch("/quizzes/{id}", h.UpdateQuiz)
+			cr.Delete("/quizzes/{id}", h.DeleteQuiz)
+			cr.Post("/quizzes/{id}/publish", h.PublishQuiz)
+			cr.Post("/quizzes/{id}/preview-evaluate", h.EvaluatePreview)
+
+			cr.Post("/quizzes/{id}/topics", h.CreateTopic)
+			cr.Patch("/quizzes/{id}/topics/{topicId}", h.UpdateTopic)
+			cr.Delete("/quizzes/{id}/topics/{topicId}", h.DeleteTopic)
+
+			cr.Post("/quizzes/{id}/questions", h.CreateQuestion)
+			cr.Put("/quizzes/{id}/questions/reorder", h.ReorderQuestions)
+			cr.Patch("/questions/{id}", h.UpdateQuestion)
+			cr.Delete("/questions/{id}", h.DeleteQuestion)
 		})
 
-		ar.Patch("/quizzes/{id}", h.UpdateQuiz)
-		ar.Delete("/quizzes/{id}", h.DeleteQuiz)
-		ar.Post("/quizzes/{id}/publish", h.PublishQuiz)
 		ar.Get("/quizzes/{id}/export", h.ExportQuiz)
-		ar.Post("/quizzes/{id}/preview-evaluate", h.EvaluatePreview)
-
-		ar.Post("/quizzes/{id}/topics", h.CreateTopic)
-		ar.Patch("/quizzes/{id}/topics/{topicId}", h.UpdateTopic)
-		ar.Delete("/quizzes/{id}/topics/{topicId}", h.DeleteTopic)
-
-		ar.Post("/quizzes/{id}/questions", h.CreateQuestion)
-		ar.Put("/quizzes/{id}/questions/reorder", h.ReorderQuestions)
-		ar.Patch("/questions/{id}", h.UpdateQuestion)
-		ar.Delete("/questions/{id}", h.DeleteQuestion)
 	})
 }
 

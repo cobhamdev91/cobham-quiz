@@ -55,8 +55,8 @@ const draft = reactive({
 
   // single_choice & multiple_choice
   options: [
-    { id: 'a', text: 'Phương án A' },
-    { id: 'b', text: 'Phương án B' },
+    { id: 'a', text: t('builder.defaultOptionA') },
+    { id: 'b', text: t('builder.defaultOptionB') },
   ] as ChoiceOption[],
   correctOptionId: 'a',
   correctOptionIds: ['a'] as string[],
@@ -72,19 +72,20 @@ const draft = reactive({
   matchMode: 'exact' as 'exact' | 'contains',
 
   // fill_blank
-  template: 'Ví dụ: {{blank_1}}',
+  template: t('builder.defaultFillTemplate'),
   blankIds: ['blank_1'] as string[],
   blankAnswersText: { blank_1: '' } as Record<string, string>,
   blankCaseSensitive: { blank_1: false } as Record<string, boolean>,
+  blankTrimWhitespace: { blank_1: true } as Record<string, boolean>,
 
   // matching
   leftItems: [
-    { id: 'l1', text: 'Vế trái 1' },
-    { id: 'l2', text: 'Vế trái 2' },
+    { id: 'l1', text: t('builder.defaultLeft1') },
+    { id: 'l2', text: t('builder.defaultLeft2') },
   ] as MatchingItem[],
   rightItems: [
-    { id: 'r1', text: 'Vế phải 1' },
-    { id: 'r2', text: 'Vế phải 2' },
+    { id: 'r1', text: t('builder.defaultRight1') },
+    { id: 'r2', text: t('builder.defaultRight2') },
   ] as MatchingItem[],
   pairs: { l1: 'r1', l2: 'r2' } as Record<string, string>,
 })
@@ -114,8 +115,8 @@ function resetDraft(q: EditorQuestionItem | null): void {
     draft.timeLimit = 30
     draft.partialCredit = false
     draft.options = [
-      { id: 'a', text: 'Phương án A' },
-      { id: 'b', text: 'Phương án B' },
+      { id: 'a', text: t('builder.defaultOptionA') },
+      { id: 'b', text: t('builder.defaultOptionB') },
     ]
     draft.correctOptionId = 'a'
     draft.correctOptionIds = ['a']
@@ -125,17 +126,18 @@ function resetDraft(q: EditorQuestionItem | null): void {
     draft.caseSensitive = false
     draft.trimWhitespace = true
     draft.matchMode = 'exact'
-    draft.template = 'Ví dụ: {{blank_1}}'
+    draft.template = t('builder.defaultFillTemplate')
     draft.blankIds = ['blank_1']
     draft.blankAnswersText = { blank_1: '' }
     draft.blankCaseSensitive = { blank_1: false }
+    draft.blankTrimWhitespace = { blank_1: true }
     draft.leftItems = [
-      { id: 'l1', text: 'Vế trái 1' },
-      { id: 'l2', text: 'Vế trái 2' },
+      { id: 'l1', text: t('builder.defaultLeft1') },
+      { id: 'l2', text: t('builder.defaultLeft2') },
     ]
     draft.rightItems = [
-      { id: 'r1', text: 'Vế phải 1' },
-      { id: 'r2', text: 'Vế phải 2' },
+      { id: 'r1', text: t('builder.defaultRight1') },
+      { id: 'r2', text: t('builder.defaultRight2') },
     ]
     draft.pairs = { l1: 'r1', l2: 'r2' }
     return
@@ -185,12 +187,15 @@ function resetDraft(q: EditorQuestionItem | null): void {
     draft.blankIds = extractBlankIds(draft.template)
     const ansText: Record<string, string> = {}
     const csMap: Record<string, boolean> = {}
+    const trimMap: Record<string, boolean> = {}
     for (const bid of draft.blankIds) {
       ansText[bid] = (a[bid]?.acceptedAnswers ?? []).join('\n')
       csMap[bid] = Boolean(a[bid]?.caseSensitive)
+      trimMap[bid] = a[bid]?.trimWhitespace ?? true
     }
     draft.blankAnswersText = ansText
     draft.blankCaseSensitive = csMap
+    draft.blankTrimWhitespace = trimMap
   } else if (q.type === 'matching') {
     const c = q.content as MatchingContent
     const a = q.answerSchema as { pairs?: Record<string, string> }
@@ -221,6 +226,9 @@ watch(
       }
       if (!(id in draft.blankCaseSensitive)) {
         draft.blankCaseSensitive[id] = false
+      }
+      if (!(id in draft.blankTrimWhitespace)) {
+        draft.blankTrimWhitespace[id] = true
       }
     }
   },
@@ -270,11 +278,9 @@ function addRightItem(): void {
   draft.rightItems.push({ id, text: '' })
 }
 
-function splitLines(raw: string): string[] {
-  return raw
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
+function splitLines(raw: string, trimEach = true): string[] {
+  const lines = raw.split('\n')
+  return trimEach ? lines.map((line) => line.trim()).filter(Boolean) : lines.filter((line) => line.length > 0)
 }
 
 function handleSubmit(): void {
@@ -308,7 +314,7 @@ function handleSubmit(): void {
       placeholder: draft.placeholder || undefined,
     }
     answerSchema = {
-      acceptedAnswers: splitLines(draft.shortAcceptedText),
+      acceptedAnswers: splitLines(draft.shortAcceptedText, draft.trimWhitespace),
       caseSensitive: draft.caseSensitive,
       trimWhitespace: draft.trimWhitespace,
       matchMode: draft.matchMode,
@@ -317,9 +323,9 @@ function handleSubmit(): void {
     const blanks: Record<string, FillBlankAnswerEntry> = {}
     for (const id of draft.blankIds) {
       blanks[id] = {
-        acceptedAnswers: splitLines(draft.blankAnswersText[id] ?? ''),
+        acceptedAnswers: splitLines(draft.blankAnswersText[id] ?? '', draft.blankTrimWhitespace[id] ?? true),
         caseSensitive: Boolean(draft.blankCaseSensitive[id]),
-        trimWhitespace: true,
+        trimWhitespace: draft.blankTrimWhitespace[id] ?? true,
       }
     }
     content = {

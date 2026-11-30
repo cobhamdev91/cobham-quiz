@@ -55,6 +55,9 @@ func validateMatchingItems(items []MatchingItem, field string, minCount int) (ma
 		if id == "" {
 			return nil, invalidQuestion(field+".id", "required")
 		}
+		if id != item.ID {
+			return nil, invalidQuestion(field+".id", "leading_trailing_whitespace")
+		}
 		if _, dup := ids[id]; dup {
 			return nil, invalidQuestion(field+".id", "duplicate")
 		}
@@ -133,16 +136,29 @@ func (h *MatchingHandler) BuildPublicPayload(contentRaw json.RawMessage, shuffle
 	return out, nil
 }
 
-func buildMatchingCanonicalKey(pairs map[string]string) string {
-	keys := make([]string, 0, len(pairs))
-	for leftID := range pairs {
-		keys = append(keys, strings.TrimSpace(leftID))
+func normalizeMatchingPairs(pairs map[string]string) map[string]string {
+	normPairs := make(map[string]string, len(pairs))
+	for rawLeft, rawRight := range pairs {
+		leftID := strings.TrimSpace(rawLeft)
+		rightID := strings.TrimSpace(rawRight)
+		if leftID == "" {
+			continue
+		}
+		normPairs[leftID] = rightID
+	}
+	return normPairs
+}
+
+func buildMatchingCanonicalKey(normPairs map[string]string) string {
+	keys := make([]string, 0, len(normPairs))
+	for leftID := range normPairs {
+		keys = append(keys, leftID)
 	}
 	sort.Strings(keys)
 
 	parts := make([]string, 0, len(keys))
 	for _, leftID := range keys {
-		parts = append(parts, leftID+"="+strings.TrimSpace(pairs[leftID]))
+		parts = append(parts, leftID+"="+normPairs[leftID])
 	}
 	return strings.Join(parts, "|")
 }
@@ -161,13 +177,14 @@ func (h *MatchingHandler) Evaluate(answerRaw json.RawMessage, settings contracts
 	if err := decodeJSONStrict(submissionRaw, &sub, "submission"); err != nil {
 		return contracts.EvaluationResult{}, err
 	}
-	if len(sub.Pairs) == 0 {
+	normSub := normalizeMatchingPairs(sub.Pairs)
+	if len(normSub) == 0 {
 		return contracts.EvaluationResult{}, invalidQuestion("submission.pairs", "required")
 	}
 
 	correctCount := 0
 	for leftID, expectedRight := range answer.Pairs {
-		if strings.TrimSpace(sub.Pairs[leftID]) == strings.TrimSpace(expectedRight) {
+		if normSub[strings.TrimSpace(leftID)] == strings.TrimSpace(expectedRight) {
 			correctCount++
 		}
 	}
@@ -184,7 +201,7 @@ func (h *MatchingHandler) Evaluate(answerRaw json.RawMessage, settings contracts
 	return contracts.EvaluationResult{
 		IsCorrect:        exact,
 		CorrectnessRatio: ratio,
-		CanonicalKey:     buildMatchingCanonicalKey(sub.Pairs),
+		CanonicalKey:     buildMatchingCanonicalKey(normSub),
 	}, nil
 }
 
@@ -194,8 +211,9 @@ func (h *MatchingHandler) CanonicalKey(submissionRaw json.RawMessage) (string, e
 	if err := decodeJSONStrict(submissionRaw, &sub, "submission"); err != nil {
 		return "", err
 	}
-	if len(sub.Pairs) == 0 {
+	normSub := normalizeMatchingPairs(sub.Pairs)
+	if len(normSub) == 0 {
 		return "", invalidQuestion("submission.pairs", "required")
 	}
-	return buildMatchingCanonicalKey(sub.Pairs), nil
+	return buildMatchingCanonicalKey(normSub), nil
 }

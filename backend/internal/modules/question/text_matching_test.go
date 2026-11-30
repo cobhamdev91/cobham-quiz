@@ -289,4 +289,12 @@ func TestMatchingHandler_DistractorsAndShuffle(t *testing.T) {
 	if fullRes.CanonicalKey != "l1=r1|l2=r2|l3=r3" {
 		t.Fatalf("unexpected canonical key %q", fullRes.CanonicalKey)
 	}
+
+	keyWithSpaces, err := reg.CanonicalKey(contracts.QuestionTypeMatching, json.RawMessage(`{"pairs":{" l1 ":" r1 ","l2":"r2","l3":"r3"}}`))
+	if err != nil {
+		t.Fatalf("CanonicalKey spaces failed: %v", err)
+	}
+	if keyWithSpaces != "l1=r1|l2=r2|l3=r3" {
+		t.Fatalf("expected trimmed matching canonical key l1=r1|l2=r2|l3=r3, got %q", keyWithSpaces)
+	}
 }

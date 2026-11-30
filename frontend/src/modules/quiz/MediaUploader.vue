@@ -36,6 +36,8 @@ async function onFileSelected(event: Event): Promise<void> {
         alt: file.name,
       },
     ])
+  } catch {
+    // Error is formatted cleanly into quizStore.errorMessage and rendered in parent alert banner
   } finally {
     uploading.value = false
     if (fileInput.value) {

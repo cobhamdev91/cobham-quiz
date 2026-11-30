@@ -231,5 +231,81 @@ describe('QuizBuilderView', () => {
     await wrapper.find('[data-test="publish-quiz-btn"]').trigger('click')
     await flushPromises()
     expect(publishCalled).toBe(true)
+
+    // Navigating back to /quizzes/new resets title instead of retaining previous quiz metadata.
+    await router.push('/quizzes/new')
+    await flushPromises()
+    expect((wrapper.find('[data-test="quiz-title-input"]').element as HTMLInputElement).value).toBe('')
+  })
+
+  it('catches API failures cleanly in alert banner without unhandled rejection', async () => {
+    const systemStore = useSystemStore()
+    systemStore.loaded = true
+    systemStore.categories = [{ id: 'cat-1', slug: 'study', name: 'Study', description: '', orderIndex: 1 }]
+
+    const authStore = useAuthStore()
+    authStore.initialized = true
+    authStore.accessToken = 'creator-jwt'
+    authStore.user = {
+      id: 'u-creator',
+      email: 'creator@cobham.local',
+      username: 'creator1',
+      role: 'creator',
+      status: 'active',
+      isGuest: false,
+      capabilities: { can_host_room: true, can_create_quiz: true, can_play_public_solo: true },
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url === '/api/v1/quizzes/quiz-50/topics' && init?.method === 'POST') {
+          return new Response(JSON.stringify({ error: { code: 'ERR_FORBIDDEN' } }), {
+            status: 403,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(
+          JSON.stringify({
+            quiz: {
+              id: 'quiz-50',
+              ownerId: 'u-creator',
+              categoryId: 'cat-1',
+              categorySlug: 'study',
+              categoryName: 'Study',
+              slug: 'q50',
+              title: 'Existing',
+              description: '',
+              tags: [],
+              visibility: 'private',
+              allowClone: true,
+              defaultRules: {},
+              status: 'draft',
+              topicCount: 0,
+              questionCount: 0,
+              topics: [],
+              questions: [],
+              createdAt: '2026-11-30T10:00:00Z',
+              updatedAt: '2026-11-30T10:00:00Z',
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }),
+    )
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/quizzes/quiz-50/edit')
+    await router.isReady()
+
+    const wrapper = mount(QuizBuilderView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    await wrapper.find('[data-test="topic-title-input"]').setValue('Restricted')
+    await wrapper.find('[data-test="topic-form"]').trigger('submit.prevent')
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 })

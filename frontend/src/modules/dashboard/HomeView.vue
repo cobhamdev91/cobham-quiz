@@ -357,7 +357,7 @@ onMounted(() => {
             <div>
               <h3 class="text-base font-bold text-slate-900">{{ quiz.title }}</h3>
               <p class="mt-1 line-clamp-2 text-sm text-slate-600">
-                {{ quiz.description || t('home.starterCourseDesc') }}
+                {{ quiz.description || t('home.emptyDescription') }}
               </p>
             </div>
 
@@ -399,7 +399,7 @@ onMounted(() => {
                 <span>{{ cloningId === quiz.id ? t('home.duplicatingBtn') : t('home.duplicateQuizBtn') }}</span>
               </button>
               <RouterLink
-                v-if="isOwnerOrAdmin(quiz)"
+                v-if="canCreateQuiz && isOwnerOrAdmin(quiz)"
                 :to="`/quizzes/${quiz.id}/edit`"
                 class="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
               >

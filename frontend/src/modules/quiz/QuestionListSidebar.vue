@@ -49,6 +49,15 @@ onMounted(() => {
       if (evt.oldIndex === undefined || evt.newIndex === undefined || evt.oldIndex === evt.newIndex) {
         return
       }
+      // Restore DOM back to Vue's v-for order before emitting reorder so failed API calls never desync DOM and state.
+      const parent = evt.from
+      const item = evt.item
+      const referenceNode = parent.children[evt.oldIndex] ?? null
+      if (evt.oldIndex < evt.newIndex) {
+        parent.insertBefore(item, referenceNode)
+      } else {
+        parent.insertBefore(item, parent.children[evt.oldIndex + 1] ?? null)
+      }
       const ids = props.questions.map((q) => q.id)
       const [moved] = ids.splice(evt.oldIndex, 1)
       if (moved) {

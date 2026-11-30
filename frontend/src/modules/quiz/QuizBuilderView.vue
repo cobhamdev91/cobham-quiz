@@ -47,7 +47,13 @@ const selectedQuestion = computed<EditorQuestionItem | null>(() => {
 
 function syncMetaFromEditor(): void {
   if (!editorQuiz.value) {
+    metaForm.title = ''
+    metaForm.description = ''
     metaForm.categorySlug = systemStore.categories[0]?.slug ?? 'study'
+    metaForm.visibility = 'private'
+    metaForm.tagsText = ''
+    metaForm.allowClone = true
+    selectedQuestionId.value = null
     return
   }
   metaForm.title = editorQuiz.value.title
@@ -106,14 +112,22 @@ async function handleCreateTopic(input: TopicInput): Promise<void> {
   if (!activeQuizId.value) {
     return
   }
-  await quizStore.createTopic(activeQuizId.value, input)
+  try {
+    await quizStore.createTopic(activeQuizId.value, input)
+  } catch {
+    // Displayed by quizStore.errorMessage
+  }
 }
 
 async function handleDeleteTopic(topicId: string): Promise<void> {
   if (!activeQuizId.value) {
     return
   }
-  await quizStore.deleteTopic(activeQuizId.value, topicId)
+  try {
+    await quizStore.deleteTopic(activeQuizId.value, topicId)
+  } catch {
+    // Displayed by quizStore.errorMessage
+  }
 }
 
 async function handleSaveQuestion(payload: { questionId: string | null; input: QuestionInput }): Promise<void> {
@@ -136,9 +150,13 @@ async function handleSaveQuestion(payload: { questionId: string | null; input: Q
 }
 
 async function handleDeleteQuestion(questionId: string): Promise<void> {
-  await quizStore.deleteQuestion(questionId)
-  if (selectedQuestionId.value === questionId) {
-    selectedQuestionId.value = editorQuiz.value?.questions[0]?.id ?? null
+  try {
+    await quizStore.deleteQuestion(questionId)
+    if (selectedQuestionId.value === questionId) {
+      selectedQuestionId.value = editorQuiz.value?.questions[0]?.id ?? null
+    }
+  } catch {
+    // Displayed by quizStore.errorMessage
   }
 }
 
@@ -146,7 +164,11 @@ async function handleReorderQuestions(questionIds: string[]): Promise<void> {
   if (!activeQuizId.value) {
     return
   }
-  await quizStore.reorderQuestions(activeQuizId.value, questionIds)
+  try {
+    await quizStore.reorderQuestions(activeQuizId.value, questionIds)
+  } catch {
+    // Displayed by quizStore.errorMessage
+  }
 }
 
 async function handlePublish(): Promise<void> {
@@ -169,8 +191,12 @@ async function handleDeleteQuiz(): Promise<void> {
   if (!window.confirm(t('builder.deleteQuizConfirm', { title: editorQuiz.value.title }))) {
     return
   }
-  await quizStore.deleteQuiz(activeQuizId.value)
-  await router.push('/')
+  try {
+    await quizStore.deleteQuiz(activeQuizId.value)
+    await router.push('/')
+  } catch {
+    // Displayed cleanly via quizStore.errorMessage
+  }
 }
 
 async function handleImportedQuiz(imported: EditorQuizDetail): Promise<void> {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Link2, X } from 'lucide-vue-next'
+import { t } from '@/shared/i18n/vi'
 import type { MatchingContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/api'
 
 const props = defineProps<{
@@ -115,6 +116,7 @@ function clearPair(leftId: string): void {
           <button
             v-if="currentPairs[left.id] && !disabled"
             type="button"
+            :aria-label="t('question.renderer.clearPair')"
             class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-rose-700"
             @click="clearPair(left.id)"
           >

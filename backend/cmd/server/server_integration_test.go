@@ -561,4 +561,26 @@ func TestQuizRoutes_CapabilityPolicyLiveEnforcement(t *testing.T) {
 	if streamRec.Code != http.StatusOK || !bytes.Equal(streamRec.Body.Bytes(), pngBytes) {
 		t.Fatalf("media stream mismatch status=%d len=%d", streamRec.Code, streamRec.Body.Len())
 	}
+
+	// Revoking player's can_create_quiz immediately blocks all authoring edit/publish/topic/question mutations.
+	updatedPolicy.RoleCapabilities.Player.CanCreateQuiz = false
+	revPolRec := doJSONRequest(t, handler, http.MethodPatch, "/api/v1/admin/settings/access-policy", updatedPolicy, adminToken)
+	if revPolRec.Code != http.StatusOK {
+		t.Fatalf("revoke policy failed (%d): %s", revPolRec.Code, revPolRec.Body.String())
+	}
+	for _, tc := range []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodPatch, "/api/v1/quizzes/" + quizID, map[string]any{"categorySlug": "study", "title": "After Revoke"}},
+		{http.MethodPost, "/api/v1/quizzes/" + quizID + "/topics", map[string]any{"title": "Revoked Topic"}},
+		{http.MethodPost, "/api/v1/quizzes/" + quizID + "/publish", nil},
+		{http.MethodGet, "/api/v1/quizzes/" + quizID + "?view=editor", nil},
+	} {
+		rec := doJSONRequest(t, handler, tc.method, tc.path, tc.body, playerToken)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s %s expected 403 after can_create_quiz revocation, got %d: %s", tc.method, tc.path, rec.Code, rec.Body.String())
+		}
+	}
 }

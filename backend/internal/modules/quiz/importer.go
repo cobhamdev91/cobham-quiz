@@ -154,6 +154,13 @@ func (s *Service) ImportJSON(ctx context.Context, actor contracts.Principal, raw
 		if err != nil {
 			return EditorQuizDetail{}, err
 		}
+		if nq.TopicIndex != nil && (*nq.TopicIndex < 0 || *nq.TopicIndex >= len(topics)) {
+			return EditorQuizDetail{}, apperr.Validation(map[string]any{
+				"field":  "questions.topicIndex",
+				"reason": "out_of_range",
+				"index":  idx,
+			})
+		}
 		if err := s.engine.ValidateDefinition(nq.Type, nq.Content, nq.AnswerSchema); err != nil {
 			return EditorQuizDetail{}, err
 		}

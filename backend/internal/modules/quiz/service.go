@@ -687,14 +687,6 @@ func (s *Service) UpdateQuestionByID(ctx context.Context, actor contracts.Princi
 
 // DeleteQuestion soft-deletes a question and reverts published quizzes with zero remaining questions back to draft.
 func (s *Service) DeleteQuestion(ctx context.Context, actor contracts.Principal, quizID, questionID uuid.UUID) error {
-	meta, err := s.getQuizMeta(ctx, quizID)
-	if err != nil {
-		return err
-	}
-	if err := ensureEditorAccess(actor, meta.OwnerID); err != nil {
-		return err
-	}
-
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return apperr.Internal(err)
@@ -704,6 +696,17 @@ func (s *Service) DeleteQuestion(ctx context.Context, actor contracts.Principal,
 	}()
 
 	qtx := s.q.WithTx(tx)
+	meta, err := qtx.GetQuizMetaByID(ctx, quizID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound(map[string]any{"resource": "quiz"})
+		}
+		return apperr.Internal(err)
+	}
+	if err := ensureEditorAccess(actor, meta.OwnerID); err != nil {
+		return err
+	}
+
 	now := s.clock.Now().UTC()
 	deleted, err := qtx.SoftDeleteQuestion(ctx, sqlcgen.SoftDeleteQuestionParams{
 		ID:        questionID,
@@ -993,6 +996,9 @@ func ensureEditorAccess(actor contracts.Principal, ownerID *uuid.UUID) error {
 	if actor.Role == contracts.RoleAdmin {
 		return nil
 	}
+	if !actor.Capabilities[contracts.CapCreateQuiz] {
+		return apperr.Forbidden("", nil)
+	}
 	if ownerID != nil && *ownerID == actor.UserID {
 		return nil
 	}
@@ -1025,7 +1031,10 @@ func normalizeVisibility(raw string) (string, error) {
 }
 
 func normalizeQuestionSettings(s contracts.QuestionSettings) contracts.QuestionSettings {
-	if strings.TrimSpace(s.Difficulty) == "" {
+	switch strings.ToLower(strings.TrimSpace(s.Difficulty)) {
+	case "easy", "medium", "hard":
+		s.Difficulty = strings.ToLower(strings.TrimSpace(s.Difficulty))
+	default:
 		s.Difficulty = "medium"
 	}
 	if s.BasePoints <= 0 {
