@@ -673,6 +673,18 @@ func (s *Service) UpdateQuestion(ctx context.Context, actor contracts.Principal,
 	return editorQuestionFromRow(row), nil
 }
 
+// UpdateQuestionByID resolves the parent quiz for questionID and delegates to UpdateQuestion.
+func (s *Service) UpdateQuestionByID(ctx context.Context, actor contracts.Principal, questionID uuid.UUID, input QuestionInput) (EditorQuestion, error) {
+	row, err := s.q.GetActiveQuestionOnlyByID(ctx, questionID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return EditorQuestion{}, apperr.NotFound(map[string]any{"resource": "question"})
+		}
+		return EditorQuestion{}, apperr.Internal(err)
+	}
+	return s.UpdateQuestion(ctx, actor, row.QuizID, questionID, input)
+}
+
 // DeleteQuestion soft-deletes a question and reverts published quizzes with zero remaining questions back to draft.
 func (s *Service) DeleteQuestion(ctx context.Context, actor contracts.Principal, quizID, questionID uuid.UUID) error {
 	meta, err := s.getQuizMeta(ctx, quizID)
@@ -727,6 +739,18 @@ func (s *Service) DeleteQuestion(ctx context.Context, actor contracts.Principal,
 		return apperr.Internal(err)
 	}
 	return nil
+}
+
+// DeleteQuestionByID resolves the parent quiz for questionID and delegates to DeleteQuestion.
+func (s *Service) DeleteQuestionByID(ctx context.Context, actor contracts.Principal, questionID uuid.UUID) error {
+	row, err := s.q.GetActiveQuestionOnlyByID(ctx, questionID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return apperr.NotFound(map[string]any{"resource": "question"})
+		}
+		return apperr.Internal(err)
+	}
+	return s.DeleteQuestion(ctx, actor, row.QuizID, questionID)
 }
 
 // ReorderQuestions updates dense order_index positions [0..N-1] for all active questions of quizID.

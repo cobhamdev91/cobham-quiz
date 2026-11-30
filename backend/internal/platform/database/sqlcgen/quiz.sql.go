@@ -286,6 +286,32 @@ func (q *Queries) GetActiveQuestionByID(ctx context.Context, arg GetActiveQuesti
 	return i, err
 }
 
+const getActiveQuestionOnlyByID = `-- name: GetActiveQuestionOnlyByID :one
+SELECT id, quiz_id, topic_id, type, content, answer_schema, settings, explanation, order_index, created_at, updated_at, deleted_at FROM questions
+WHERE id = $1 AND deleted_at IS NULL
+LIMIT 1
+`
+
+func (q *Queries) GetActiveQuestionOnlyByID(ctx context.Context, id uuid.UUID) (Question, error) {
+	row := q.db.QueryRow(ctx, getActiveQuestionOnlyByID, id)
+	var i Question
+	err := row.Scan(
+		&i.ID,
+		&i.QuizID,
+		&i.TopicID,
+		&i.Type,
+		&i.Content,
+		&i.AnswerSchema,
+		&i.Settings,
+		&i.Explanation,
+		&i.OrderIndex,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getQuizCategoryByID = `-- name: GetQuizCategoryByID :one
 SELECT id, slug, name, description, order_index, is_active, created_at, updated_at FROM quiz_categories
 WHERE id = $1 LIMIT 1

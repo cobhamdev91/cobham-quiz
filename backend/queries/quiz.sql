@@ -166,6 +166,11 @@ SELECT * FROM questions
 WHERE id = $1 AND quiz_id = $2 AND deleted_at IS NULL
 LIMIT 1;
 
+-- name: GetActiveQuestionOnlyByID :one
+SELECT * FROM questions
+WHERE id = $1 AND deleted_at IS NULL
+LIMIT 1;
+
 -- name: CountActiveQuestionsByQuiz :one
 SELECT COUNT(*)
 FROM questions
