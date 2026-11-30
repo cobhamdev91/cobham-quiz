@@ -79,6 +79,20 @@ class ApiClient {
   }
 
   /**
+   * Issues a PUT request against `/api/v1{path}`.
+   */
+  put<T>(path: string, body?: unknown, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<T> {
+    return this.request<T>(path, { ...options, method: 'PUT', body })
+  }
+
+  /**
+   * Uploads a multipart FormData payload against `/api/v1{path}` without forcing JSON headers.
+   */
+  postFormData<T>(path: string, formData: FormData, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<T> {
+    return this.request<T>(path, { ...options, method: 'POST', body: formData })
+  }
+
+  /**
    * Issues a DELETE request against `/api/v1{path}`.
    */
   delete<T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>): Promise<T> {
@@ -86,14 +100,15 @@ class ApiClient {
   }
 
   /**
-   * Executes a JSON fetch call with single-flight 401 token refresh retry.
+   * Executes a fetch call with single-flight 401 token refresh retry.
    */
   async request<T>(path: string, options: RequestOptions = {}, hasRetried = false): Promise<T> {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
     const url = normalizedPath.startsWith('/api/v1') ? normalizedPath : `/api/v1${normalizedPath}`
 
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
     const headers = new Headers(options.headers)
-    if (options.body !== undefined && !headers.has('Content-Type')) {
+    if (options.body !== undefined && !isFormData && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json')
     }
 
@@ -106,7 +121,7 @@ class ApiClient {
       method: options.method ?? 'GET',
       credentials: 'include',
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body === undefined ? undefined : isFormData ? (options.body as FormData) : JSON.stringify(options.body),
     })
 
     if (
