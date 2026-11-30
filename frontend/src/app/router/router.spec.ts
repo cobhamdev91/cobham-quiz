@@ -77,3 +77,4 @@ describe('app router guards', () => {
     expect(router.currentRoute.value.name).toBe('admin')
   })
 })
+

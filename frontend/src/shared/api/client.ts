@@ -153,3 +153,4 @@ class ApiClient {
  * Singleton relative-URL API client instance used across Pinia stores.
  */
 export const apiClient = new ApiClient()
+

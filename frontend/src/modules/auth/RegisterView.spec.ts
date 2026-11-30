@@ -126,3 +126,4 @@ describe('RegisterView', () => {
     expect(router.currentRoute.value.name).toBe('home')
   })
 })
+

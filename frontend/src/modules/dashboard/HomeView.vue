@@ -178,3 +178,4 @@ const canPlaySolo = computed(
     </section>
   </div>
 </template>
+

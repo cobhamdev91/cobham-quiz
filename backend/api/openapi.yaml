@@ -1,0 +1,697 @@
+openapi: 3.1.0
+info:
+  title: Cobham Quiz Platform API (Phase 1)
+  version: 1.0.0
+  description: >
+    Single Source of Truth REST contract for Phase 1 Foundation, Auth, System Discovery, and Admin Governance.
+    All error responses use machine-readable codes and metadata translated by the client i18n dictionary.
+servers:
+  - url: /api/v1
+    description: Same-origin API prefix behind LAN (Nginx) or Public (Caddy) reverse proxy
+tags:
+  - name: System
+  - name: Auth
+  - name: Admin
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Health readiness check for PostgreSQL and Redis
+      responses:
+        "200":
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Database or Redis degraded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /system/capabilities:
+    get:
+      tags: [System]
+      summary: Get live platform AccessPolicy flags
+      responses:
+        "200":
+          description: Active access policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicy"
+
+  /system/network-info:
+    get:
+      tags: [System]
+      summary: Get LAN/Public join URL and host IP confirmation status
+      responses:
+        "200":
+          description: Resolved network info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NetworkInfo"
+
+  /categories:
+    get:
+      tags: [System]
+      summary: List active public quiz categories
+      responses:
+        "200":
+          description: Ordered list of active categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [categories]
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Category"
+
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Register a new user account subject to registration_mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: User created (either active with tokens or pending approval)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "403":
+          description: Public registration closed (ERR_REGISTRATION_DISABLED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Duplicate email or username (ERR_CONFLICT)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate with email or username and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated with access JWT and HttpOnly refresh cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials (ERR_INVALID_CREDENTIALS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Account pending approval or disabled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate refresh cookie and issue a fresh access JWT
+      responses:
+        "200":
+          description: Fresh token pair issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Missing, expired, or revoked refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Account disabled or pending approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Revoke refresh cookie and clear session
+      responses:
+        "204":
+          description: Logged out
+
+  /auth/guest:
+    post:
+      tags: [Auth]
+      summary: Issue an ephemeral guest JWT when allow_guest_join is enabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nickname]
+              properties:
+                nickname:
+                  type: string
+                  minLength: 2
+                  maxLength: 32
+                roomCode:
+                  type: string
+      responses:
+        "200":
+          description: Guest session issued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, user]
+                properties:
+                  accessToken:
+                    type: string
+                  user:
+                    $ref: "#/components/schemas/Principal"
+        "403":
+          description: Guest join disabled (ERR_GUEST_JOIN_DISABLED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Retrieve current authenticated Principal and effective capabilities
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Authenticated principal
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Principal"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /admin/settings:
+    get:
+      tags: [Admin]
+      summary: Read system governance settings
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Settings object
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_policy]
+                properties:
+                  access_policy:
+                    $ref: "#/components/schemas/AccessPolicy"
+
+  /admin/settings/access-policy:
+    patch:
+      tags: [Admin]
+      summary: Update AccessPolicy live and invalidate Redis cache
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessPolicy"
+      responses:
+        "200":
+          description: Updated policy persisted and audited
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access_policy]
+                properties:
+                  access_policy:
+                    $ref: "#/components/schemas/AccessPolicy"
+
+  /admin/users:
+    get:
+      tags: [Admin]
+      summary: List accounts with optional search, role, and status filters
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: role
+          schema:
+            type: string
+            enum: [player, creator, admin]
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [active, pending, disabled]
+      responses:
+        "200":
+          description: Paginated users list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users, total]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AdminUser"
+                  total:
+                    type: integer
+    post:
+      tags: [Admin]
+      summary: Manually create a user account
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminCreateUserRequest"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    $ref: "#/components/schemas/AdminUser"
+
+  /admin/users/{id}:
+    patch:
+      tags: [Admin]
+      summary: Update user role or status with last-admin lockout protection
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role:
+                  type: string
+                  enum: [player, creator, admin]
+                status:
+                  type: string
+                  enum: [active, pending, disabled]
+      responses:
+        "200":
+          description: Updated user
+        "409":
+          description: Last admin protection triggered (ERR_CANNOT_DEMOTE_LAST_ADMIN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /admin/users/{id}/reset-password:
+    post:
+      tags: [Admin]
+      summary: Reset account password and revoke active sessions
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+      responses:
+        "204":
+          description: Password reset
+
+  /admin/users/{id}/sessions:
+    delete:
+      tags: [Admin]
+      summary: Revoke all active refresh tokens and access sessions for user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Sessions revoked
+
+  /admin/categories:
+    get:
+      tags: [Admin]
+      summary: List all categories including retired ones
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Category list
+    post:
+      tags: [Admin]
+      summary: Create a quiz category
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Category created
+
+  /admin/categories/{id}:
+    patch:
+      tags: [Admin]
+      summary: Update a quiz category
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Category updated
+    delete:
+      tags: [Admin]
+      summary: Delete an unused quiz category
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Category deleted
+        "409":
+          description: Category referenced by existing quizzes
+
+  /admin/audit-logs:
+    get:
+      tags: [Admin]
+      summary: List admin governance audit trail entries
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Audit logs list
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              enum:
+                - ERR_VALIDATION
+                - ERR_UNAUTHORIZED
+                - ERR_FORBIDDEN
+                - ERR_NOT_FOUND
+                - ERR_CONFLICT
+                - ERR_RATE_LIMITED
+                - ERR_REGISTRATION_DISABLED
+                - ERR_ACCOUNT_PENDING_APPROVAL
+                - ERR_ACCOUNT_DISABLED
+                - ERR_GUEST_JOIN_DISABLED
+                - ERR_ANONYMOUS_SOLO_DISABLED
+                - ERR_CANNOT_DEMOTE_LAST_ADMIN
+                - ERR_INVALID_CREDENTIALS
+                - ERR_INTERNAL
+            params:
+              type: object
+              additionalProperties: true
+
+    HealthStatus:
+      type: object
+      required: [status, postgres, redis]
+      properties:
+        status:
+          type: string
+        postgres:
+          type: string
+        redis:
+          type: string
+
+    RolePermissions:
+      type: object
+      required: [can_create_quiz, can_host_room, can_play_public_solo]
+      properties:
+        can_create_quiz:
+          type: boolean
+        can_host_room:
+          type: boolean
+        can_play_public_solo:
+          type: boolean
+
+    AccessPolicy:
+      type: object
+      required:
+        - registration_mode
+        - default_registered_role
+        - allow_guest_join
+        - allow_anonymous_solo
+        - role_capabilities
+      properties:
+        registration_mode:
+          type: string
+          enum: [open, closed, approval]
+        default_registered_role:
+          type: string
+          enum: [player, creator]
+        allow_guest_join:
+          type: boolean
+        allow_anonymous_solo:
+          type: boolean
+        role_capabilities:
+          type: object
+          required: [player, creator]
+          properties:
+            player:
+              $ref: "#/components/schemas/RolePermissions"
+            creator:
+              $ref: "#/components/schemas/RolePermissions"
+
+    NetworkInfo:
+      type: object
+      required: [networkMode, joinBaseUrl, needsHostIpConfirmation]
+      properties:
+        networkMode:
+          type: string
+          enum: [lan, public]
+        joinBaseUrl:
+          type: string
+        needsHostIpConfirmation:
+          type: boolean
+        hostIp:
+          type: string
+        port:
+          type: integer
+
+    Category:
+      type: object
+      required: [id, slug, name, description, orderIndex]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        orderIndex:
+          type: integer
+        isActive:
+          type: boolean
+
+    RegisterRequest:
+      type: object
+      required: [email, username, password]
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        password:
+          type: string
+          minLength: 8
+
+    LoginRequest:
+      type: object
+      required: [password]
+      properties:
+        identifier:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+
+    Principal:
+      type: object
+      required: [user_id, role, is_guest, capabilities]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        username:
+          type: string
+        role:
+          type: string
+          enum: [guest, player, creator, admin]
+        status:
+          type: string
+        is_guest:
+          type: boolean
+        guest_name:
+          type: string
+        room_code:
+          type: string
+        capabilities:
+          type: object
+          additionalProperties:
+            type: boolean
+
+    AuthResponse:
+      type: object
+      required: [user]
+      properties:
+        pendingApproval:
+          type: boolean
+        accessToken:
+          type: string
+        user:
+          type: object
+
+    AdminUser:
+      type: object
+      required: [id, email, username, role, status, quizzesOwned, sessionsPlayed]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        username:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+        quizzesOwned:
+          type: integer
+        sessionsPlayed:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AdminCreateUserRequest:
+      type: object
+      required: [email, username, password, role, status]
+      properties:
+        email:
+          type: string
+          format: email
+        username:
+          type: string
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum: [player, creator, admin]
+        status:
+          type: string
+          enum: [active, pending, disabled]
+

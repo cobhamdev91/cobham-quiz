@@ -91,3 +91,4 @@ describe('authStore', () => {
     expect(authStore.errorMessage).toContain('chờ')
   })
 })
+

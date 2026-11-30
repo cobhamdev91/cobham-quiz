@@ -86,3 +86,4 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
  * Default browser history router mounted by main.ts.
  */
 export const router = createAppRouter()
+

@@ -112,3 +112,4 @@ async function handleLogout(): Promise<void> {
     </main>
   </div>
 </template>
+
