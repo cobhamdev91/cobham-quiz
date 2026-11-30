@@ -29,6 +29,9 @@ func NewDefaultRegistry() *Registry {
 	r.Register(NewSingleChoiceHandler())
 	r.Register(NewMultipleChoiceHandler())
 	r.Register(NewTrueFalseHandler())
+	r.Register(NewShortAnswerHandler())
+	r.Register(NewFillBlankHandler())
+	r.Register(NewMatchingHandler())
 	return r
 }
 

@@ -91,6 +91,19 @@ func validateChoiceContent(content ChoiceContent) (map[string]struct{}, error) {
 	return seen, nil
 }
 
+func shuffleCopy[T any](items []T, shuffleSeed int64, shuffleOptions bool) []T {
+	copied := make([]T, len(items))
+	copy(copied, items)
+	if shuffleOptions && len(copied) > 1 {
+		// Salt the second PCG stream word with a Weyl constant so low integer seeds still diverge strongly.
+		rng := rand.New(rand.NewPCG(uint64(shuffleSeed), uint64(shuffleSeed)^0x9e3779b97f4a7c15))
+		rng.Shuffle(len(copied), func(i, j int) {
+			copied[i], copied[j] = copied[j], copied[i]
+		})
+	}
+	return copied
+}
+
 func buildChoicePublicPayload(raw json.RawMessage, shuffleSeed int64, shuffleOptions bool) (json.RawMessage, error) {
 	var content ChoiceContent
 	if err := decodeJSONStrict(raw, &content, "content"); err != nil {
@@ -100,16 +113,7 @@ func buildChoicePublicPayload(raw json.RawMessage, shuffleSeed int64, shuffleOpt
 		return nil, err
 	}
 
-	opts := make([]ChoiceOption, len(content.Options))
-	copy(opts, content.Options)
-	if shuffleOptions && len(opts) > 1 {
-		// Salt the second PCG stream word with a Weyl constant so low integer seeds still diverge strongly.
-		rng := rand.New(rand.NewPCG(uint64(shuffleSeed), uint64(shuffleSeed)^0x9e3779b97f4a7c15))
-		rng.Shuffle(len(opts), func(i, j int) {
-			opts[i], opts[j] = opts[j], opts[i]
-		})
-	}
-	content.Options = opts
+	content.Options = shuffleCopy(content.Options, shuffleSeed, shuffleOptions)
 
 	out, err := json.Marshal(content)
 	if err != nil {
