@@ -1,0 +1,19 @@
+{$PUBLIC_DOMAIN:localhost} {
+	encode zstd gzip
+
+	handle /api/v1/* {
+		reverse_proxy backend:8080
+	}
+
+	handle /ws {
+		reverse_proxy backend:8080
+	}
+
+	handle /media/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		reverse_proxy frontend:80
+	}
+}

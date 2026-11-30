@@ -1,0 +1,4002 @@
+{
+  "courseCode": "FTS702047",
+  "courseTitle": "Thanh toán quốc tế trong du lịch",
+  "slug": "tttdqt-fts702047",
+  "description": "Ngân hàng 120 câu hỏi trắc nghiệm học phần Thanh toán quốc tế trong du lịch (FTS702047) gồm 5 chuyên đề trọng tâm.",
+  "categorySlug": "study",
+  "tags": [
+    "tttdqt",
+    "fts702047",
+    "thanh-toan-quoc-te",
+    "du-lich"
+  ],
+  "topics": [
+    {
+      "id": 1,
+      "title": "Khái niệm cơ bản về Tỷ giá hối đoái & Thị trường ngoại hối",
+      "description": "Tập hợp các câu hỏi về định nghĩa tỷ giá danh nghĩa, tỷ giá thực, tỷ giá giao ngay (Spot), tỷ giá kỳ hạn (Forward), các cơ chế điều hành tỷ giá và tác động của chính sách tiền tệ/ngân hàng trung ương."
+    },
+    {
+      "id": 2,
+      "title": "Lý thuyết Ngang giá sức mua (PPP) & Phương pháp tính Tỷ giá chéo",
+      "description": "Tập hợp các bài tập tính toán tỷ giá chéo (EUR/VND, GBP/USD, USD/GBP, USD/EUR), xác định tỷ giá Mua (Bid) / Bán (Ask), ứng dụng lý thuyết PPP tương đối, niêm yết tỷ giá và quy đổi tiền tệ."
+    },
+    {
+      "id": 3,
+      "title": "Tác động của Tỷ giá hối đoái đến Du lịch Inbound và Outbound",
+      "description": "Tập hợp các câu hỏi phân tích tác động của sự tăng/giảm giá đồng nội tệ/ngoại tệ đến giá tour, chi phí chuyến đi, sức chi tiêu của khách inbound/outbound và các công cụ bảo hiểm/phòng ngừa rủi ro tỷ giá."
+    },
+    {
+      "id": 4,
+      "title": "Các phương thức thanh toán quốc tế trong kinh doanh du lịch",
+      "description": "Tập hợp các câu hỏi về Chuyển tiền (Remittance: T/T, M/T), Nhờ thu (Collection: Clean, D/P, D/A), Ghi sổ (Open Account), Tín dụng chứng từ (L/C) và chứng từ du lịch."
+    },
+    {
+      "id": 5,
+      "title": "Phương tiện thanh toán & Quản trị rủi ro tài chính du lịch",
+      "description": "Tập hợp các câu hỏi về thẻ ghi nợ, thẻ tín dụng, mã bảo mật CVV/CVC, Séc du lịch, bảo mật POS, phân tích rủi ro tài chính do bên gửi khách / bên nhận khách gây ra và vị thế đàm phán hợp đồng."
+    }
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái là gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giá trị của một đồng tiền đối với một đồng tiền khác"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ lệ giữa sản phẩm và dịch vụ"
+          },
+          {
+            "id": "c",
+            "text": "Giá trị của vàng so với đô la Mỹ"
+          },
+          {
+            "id": "d",
+            "text": "Mức độ phát triển của một nền kinh tế"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 2,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong hệ thống tỷ giá cố định, tỷ giá hối đoái được duy trì ổn định bằng cách nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Bằng việc điều chỉnh cung và cầu của đồng tiền"
+          },
+          {
+            "id": "b",
+            "text": "Thông qua việc can thiệp của ngân hàng trung ương"
+          },
+          {
+            "id": "c",
+            "text": "Bằng việc thay đổi chính sách lãi suất"
+          },
+          {
+            "id": "d",
+            "text": "Bằng việc thay đổi chính sách tài khóa"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 3,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Ngân hàng trung ương có thể sử dụng chính sách tỷ giá hối đoái nhằm:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Kiểm soát lạm phát"
+          },
+          {
+            "id": "b",
+            "text": "Thúc đẩy xuất khẩu"
+          },
+          {
+            "id": "c",
+            "text": "Cân bằng cán cân thanh toán"
+          },
+          {
+            "id": "d",
+            "text": "Tất cả các đáp án trên"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "d"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 4,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá giao ngay (Spot Exchange Rate) là tỷ giá hối đoái áp dụng cho giao dịch mà việc thanh toán và chuyển giao tiền tệ được thực hiện trong thời hạn:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ngay lập tức trong vòng 1 giờ"
+          },
+          {
+            "id": "b",
+            "text": "Thông thường 2 ngày làm việc (T+2)"
+          },
+          {
+            "id": "c",
+            "text": "30 ngày kể từ ngày ký hợp đồng"
+          },
+          {
+            "id": "d",
+            "text": "90 ngày kể từ ngày ký hợp đồng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 5,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Chính sách tỷ giá hối đoái có ảnh hưởng như thế nào đến nền kinh tế?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tác động trực tiếp đến thương mại quốc tế"
+          },
+          {
+            "id": "b",
+            "text": "Ảnh hưởng đến dòng chảy đầu tư nước ngoài"
+          },
+          {
+            "id": "c",
+            "text": "Tác động đến lạm phát"
+          },
+          {
+            "id": "d",
+            "text": "Tất cả các đáp án trên"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "d"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 6,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong thị trường tỷ giá hối đoái, \"đồng tiền mạnh\" có nghĩa là đồng tiền:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Có giá trị thấp so với các đồng tiền khác"
+          },
+          {
+            "id": "b",
+            "text": "Có giá trị tương đối cao so với các đồng tiền khác, làm tăng sức mua quốc tế"
+          },
+          {
+            "id": "c",
+            "text": "Có giá trị cố định"
+          },
+          {
+            "id": "d",
+            "text": "Không có sự thay đổi về giá trị"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 7,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Một đồng tiền quốc gia có thể tăng giá (các yếu tố khác không đổi) nếu:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Nền kinh tế của quốc gia đó phát triển mạnh"
+          },
+          {
+            "id": "b",
+            "text": "Lãi suất quốc gia giảm"
+          },
+          {
+            "id": "c",
+            "text": "Lạm phát tăng"
+          },
+          {
+            "id": "d",
+            "text": "Nền kinh tế của quốc gia đó đang suy thoái"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 8,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá kỳ hạn (Forward Exchange Rate) là tỷ giá do hai bên thỏa thuận hôm nay để thực hiện việc giao dịch mua bán tiền tệ tại thời điểm:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ngay trong ngày ký hợp đồng"
+          },
+          {
+            "id": "b",
+            "text": "Một ngày xác định trong tương lai (30, 60, 90 ngày...)"
+          },
+          {
+            "id": "c",
+            "text": "Sau 5 năm"
+          },
+          {
+            "id": "d",
+            "text": "Khi Ngân hàng Trung ương cho phép"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 9,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái giao ngay (Spot Exchange Rate) được định nghĩa là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ giá được thỏa thuận hôm nay để thực hiện giao dịch vào một thời điểm xác định trong tương lai"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ giá áp dụng cho giao dịch mua bán ngoại tệ được thực hiện thanh toán trong thời gian giao ngay theo thông lệ thị trường"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá được Nhà nước cố định trong mọi trường hợp"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ giá được sử dụng riêng cho các giao dịch du lịch"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 10,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá kỳ hạn (forward exchange rate) thường được sử dụng khi nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Để phòng ngừa rủi ro tỷ giá"
+          },
+          {
+            "id": "b",
+            "text": "Để thanh toán các khoản nợ ngắn hạn"
+          },
+          {
+            "id": "c",
+            "text": "Khi có sự thay đổi đột ngột về lãi suất"
+          },
+          {
+            "id": "d",
+            "text": "Để xác định tỷ giá giao ngay"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 11,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái thả nổi có nghĩa là gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ngân hàng trung ương kiểm soát tỷ giá"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ giá không thay đổi trong một thời gian dài"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá được xác định bởi thị trường"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ giá được xác định trên cơ sở tương quan mức giá chung giữa hai quốc gia."
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 12,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái danh nghĩa là gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giá của một đồng tiền được biểu thị thông qua một đồng tiền khác."
+          },
+          {
+            "id": "b",
+            "text": "Tỷ giá giữa hai đồng tiền ở mức tự nhiên"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá được tính theo các yếu tố chính trị"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ giá giữa một đồng tiền và hàng hóa trong nước"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 13,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong cơ chế tỷ giá thả nổi có quản lý, ngân hàng trung ương có thể sử dụng biện pháp nào để hạn chế những biến động quá mức của tỷ giá?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ấn định giá bán của tất cả hàng hóa xuất khẩu."
+          },
+          {
+            "id": "b",
+            "text": "Mua hoặc bán ngoại tệ trên thị trường ngoại hối."
+          },
+          {
+            "id": "c",
+            "text": "Cấm các doanh nghiệp thực hiện giao dịch ngoại tệ."
+          },
+          {
+            "id": "d",
+            "text": "Quy định mọi giao dịch quốc tế phải sử dụng đồng nội tệ."
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 14,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Cơ chế điều hành tỷ giá của Việt Nam theo hướng “thả nổi có quản lý” được thể hiện qua việc:",
+        "options": [
+          {
+            "id": "a",
+            "text": "NHNN ấn định tỷ giá cố định 10 năm không đổi"
+          },
+          {
+            "id": "b",
+            "text": "NHNN công bố tỷ giá trung tâm hàng ngày và quy định biên độ giao dịch áp dụng với các ngân hàng thương mại"
+          },
+          {
+            "id": "c",
+            "text": "Cho phép thị trường tự do quyết định hoàn toàn không can thiệp"
+          },
+          {
+            "id": "d",
+            "text": "Cấm mua bán ngoại tệ tại các ngân hàng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 15,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi Ngân hàng Trung ương thực hiện chính sách Phá giá tiền tệ (Devaluation), mục tiêu kinh tế chính là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Khuyến khích nhập khẩu hàng hóa và thúc đẩy du lịch outbound"
+          },
+          {
+            "id": "b",
+            "text": "Thúc đẩy xuất khẩu hàng hóa và thu hút du khách quốc tế inbound"
+          },
+          {
+            "id": "c",
+            "text": "Thúc đẩy người dân tích trữ ngoại tệ tiền mặt"
+          },
+          {
+            "id": "d",
+            "text": "Đẩy nhanh tỷ lệ lạm phát trong nước"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 16,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Thị trường ngoại hối (Foreign Exchange Market - FOREX) là nơi:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giao dịch trao đổi các loại ngoại tệ và các phương tiện thanh toán có giá trị bằng ngoại tệ"
+          },
+          {
+            "id": "b",
+            "text": "Mua bán cổ phiếu của các công ty du lịch quốc tế"
+          },
+          {
+            "id": "c",
+            "text": "Phát hành thẻ tín dụng du lịch cho du khách"
+          },
+          {
+            "id": "d",
+            "text": "Cho vay nội tệ ngắn hạn cho khách du lịch"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 17,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Yếu tố nào sau đây KHÔNG trực tiếp tác động đến sự biến động của tỷ giá hối đoái trong ngắn hạn?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Chênh lệch lãi suất giữa hai quốc gia"
+          },
+          {
+            "id": "b",
+            "text": "Tâm lý đầu cơ trên thị trường tiền tệ"
+          },
+          {
+            "id": "c",
+            "text": "Cán cân thanh toán quốc tế"
+          },
+          {
+            "id": "d",
+            "text": "Diện tích lãnh thổ địa lý của quốc gia điểm đến"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "d"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 18,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Thị trường phi tập trung (Over-The-Counter - OTC) trong giao dịch ngoại hối có đặc điểm:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giao dịch trực tiếp giữa các bên thông qua mạng viễn thông/ngân hàng mà không có sàn giao dịch tập trung"
+          },
+          {
+            "id": "b",
+            "text": "Mọi giao dịch bắt buộc phải diễn ra tại trụ sở Ngân hàng Trung ương"
+          },
+          {
+            "id": "c",
+            "text": "Chỉ phục vụ khách du lịch cá nhân thanh toán tiền mặt"
+          },
+          {
+            "id": "d",
+            "text": "Không áp dụng bất kỳ tỷ giá hối đoái nào"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 19,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái hoán đổi (Swap Rate) được áp dụng trong loại hình giao dịch nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đồng thời mua và bán một lượng ngoại tệ nhất định với hai ngày giá trị khác nhau"
+          },
+          {
+            "id": "b",
+            "text": "Giao dịch thanh toán tiền mặt tại quầy lễ tân khách sạn"
+          },
+          {
+            "id": "c",
+            "text": "Thanh toán séc du lịch bằng đồng nội tệ"
+          },
+          {
+            "id": "d",
+            "text": "Rút tiền từ thẻ ATM nước ngoài"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 20,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Khái niệm 'Ngoại hối' (Foreign Exchange) theo quy định quản lý ngoại hối bao gồm:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ngoại tệ tiền mặt, tiền gửi ngoại tệ tại ngân hàng, giấy tờ có giá bằng ngoại tệ và vàng tiêu chuẩn quốc tế"
+          },
+          {
+            "id": "b",
+            "text": "Toàn bộ tiền tệ đang lưu thông trong nước"
+          },
+          {
+            "id": "c",
+            "text": "Các loại chứng khoán niêm yết trên sàn chứng khoán nội địa"
+          },
+          {
+            "id": "d",
+            "text": "Bất động sản thuộc sở hữu của doanh nghiệp lữ hành"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 21,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Thị trường ngoại hối hoạt động theo thời gian như thế nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Hoạt động liên tục 24/24 giờ trong ngày (trừ cuối tuần) trên phạm vi toàn cầu"
+          },
+          {
+            "id": "b",
+            "text": "Chỉ hoạt động trong giờ hành chính từ 8h đến 17h theo giờ Việt Nam"
+          },
+          {
+            "id": "c",
+            "text": "Hoạt động vào các ngày lễ tết khi lượng du khách quốc tế đông nhất"
+          },
+          {
+            "id": "d",
+            "text": "Chỉ hoạt động tại các sân bay quốc tế"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 22,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong niêm yết tỷ giá, 'Ngoại tệ tự do chuyển đổi' (Convertible Currency) là đồng tiền:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Được chấp nhận thanh toán rộng rãi và tự do đổi sang các đồng tiền khác trong giao dịch quốc tế"
+          },
+          {
+            "id": "b",
+            "text": "Chỉ được lưu hành nội bộ trong phạm vi quốc gia phát hành"
+          },
+          {
+            "id": "c",
+            "text": "Không có tỷ giá niêm yết tại các ngân hàng thương mại"
+          },
+          {
+            "id": "d",
+            "text": "Do các công ty lữ hành tự phát hành"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 23,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá mua vào (Bid rate) của ngân hàng thương mại được hiểu là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mức giá ngân hàng sẵn sàng chi trả để mua một đơn vị đồng tiền cơ sở từ khách hàng"
+          },
+          {
+            "id": "b",
+            "text": "Mức giá ngân hàng bán đồng tiền cơ sở cho khách hàng"
+          },
+          {
+            "id": "c",
+            "text": "Mức giá bình quân giữa giá mua và giá bán"
+          },
+          {
+            "id": "d",
+            "text": "Mức tỷ giá do Hiệp hội Du lịch quy định"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 24,
+      "topicId": 1,
+      "type": "single_choice",
+      "content": {
+        "text": "Biên độ giao dịch tỷ giá do Ngân hàng Nhà nước Việt Nam quy định nhằm mục đích:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giới hạn mức độ dao động tối đa và tối thiểu của tỷ giá giao dịch thực tế tại các NHTM so với tỷ giá trung tâm"
+          },
+          {
+            "id": "b",
+            "text": "Cố định tỷ giá không cho phép thay đổi theo ngày"
+          },
+          {
+            "id": "c",
+            "text": "Cấm các doanh nghiệp lữ hành mua ngoại tệ từ ngân hàng"
+          },
+          {
+            "id": "d",
+            "text": "Bắt buộc các ngân hàng phải bán ngoại tệ bằng giá mua"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 25,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Theo Lý thuyết Ngang giá sức mua tương đối (PPP tương đối), nếu lạm phát ở Việt Nam là 4%/năm, lạm phát ở Mỹ là 2%/năm, tỷ giá ban đầu USD/VND = 25.000, tỷ giá dự báo USD/VND sau 1 năm là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "24.519"
+          },
+          {
+            "id": "b",
+            "text": "25.490"
+          },
+          {
+            "id": "c",
+            "text": "26.000"
+          },
+          {
+            "id": "d",
+            "text": "25.000"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 26,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá chéo được tính như thế nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Thông qua một đồng tiền trung gian chung để xác định tỷ giá giữa chúng"
+          },
+          {
+            "id": "b",
+            "text": "Tính trực tiếp từ tỷ giá của hai đồng tiền"
+          },
+          {
+            "id": "c",
+            "text": "Sử dụng tỷ giá giữa các đồng tiền trong cùng một khu vực"
+          },
+          {
+            "id": "d",
+            "text": "Không thể tính toán được"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 27,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi lạm phát của Việt Nam cao hơn lạm phát của Châu Âu, theo lý thuyết PPP tương đối, đồng VND so với đồng EUR có xu hướng:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tăng giá"
+          },
+          {
+            "id": "b",
+            "text": "Mất giá"
+          },
+          {
+            "id": "c",
+            "text": "Giữ nguyên không đổi"
+          },
+          {
+            "id": "d",
+            "text": "Tự động biến mất"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 28,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Nếu công ty lữ hành Việt Nam thu 100.000 EUR từ đối tác Đức và cần đổi sang USD, biết EUR/USD = 1.1200 / 1.1210. Ngân hàng áp dụng tỷ giá nào để tính số USD công ty nhận được?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ giá Bid = 1.1200"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ giá Ask = 1.1210"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá trung bình = 1.1205"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ giá trung tâm"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 29,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong phương pháp yết tỷ giá trực tiếp (Direct Quotation) áp dụng tại Việt Nam (USD/VND = 25.400), phát biểu nào sau đây là ĐÚNG?",
+        "options": [
+          {
+            "id": "a",
+            "text": "1 VND đổi được 25.400 USD"
+          },
+          {
+            "id": "b",
+            "text": "1 USD đổi được 25.400 VND"
+          },
+          {
+            "id": "c",
+            "text": "VND là đồng tiền cơ sở"
+          },
+          {
+            "id": "d",
+            "text": "USD luôn là đồng tiền thanh toán"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 30,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Cho tỷ giá USD/VND = 25.400 và EUR/USD = 1.100. Tỷ giá chéo tính toán EUR/VND:",
+        "options": [
+          {
+            "id": "a",
+            "text": "27.940 VND"
+          },
+          {
+            "id": "b",
+            "text": "23.090 VND"
+          },
+          {
+            "id": "c",
+            "text": "25.510 VND"
+          },
+          {
+            "id": "d",
+            "text": "28.500 VND"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 31,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong thị trường ngoại hối, \"chênh lệch tỷ giá\" có nghĩa là gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mức độ khác biệt giữa tỷ giá mua vào và bán ra"
+          },
+          {
+            "id": "b",
+            "text": "Sự thay đổi giá trị của các đồng tiền trong ngày"
+          },
+          {
+            "id": "c",
+            "text": "Mức chênh lệch giữa các đồng tiền quốc tế"
+          },
+          {
+            "id": "d",
+            "text": "Sự điều chỉnh của tỷ giá theo các yếu tố kinh tế"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 32,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá chéo có thể giúp gì trong việc tính toán giá trị của một đồng tiền so với một đồng tiền khác mà không cần biết tỷ giá trực tiếp của hai đồng tiền đó?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giúp phân tích sự thay đổi của thị trường ngoại hối"
+          },
+          {
+            "id": "b",
+            "text": "Giúp tính toán tỷ giá theo xu hướng thị trường"
+          },
+          {
+            "id": "c",
+            "text": "Giúp tính toán khi không có tỷ giá trực tiếp giữa hai đồng tiền"
+          },
+          {
+            "id": "d",
+            "text": "Không có ích gì"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 33,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi tỷ giá USD/EUR = 0,867 và EUR/GBP = 0,851 tỷ giá chéo GBP/USD là…",
+        "options": [
+          {
+            "id": "a",
+            "text": "0,982"
+          },
+          {
+            "id": "b",
+            "text": "1,019"
+          },
+          {
+            "id": "c",
+            "text": "1,355"
+          },
+          {
+            "id": "d",
+            "text": "0,738"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 34,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Cho tỷ giá USD/VND = 25.400 / 25.450 và GBP/USD = 1.3000 / 1.3020. Tỷ giá bán chéo GBP/VND (Ask) của Ngân hàng là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "33.135,90 VND"
+          },
+          {
+            "id": "b",
+            "text": "33.020,00 VND"
+          },
+          {
+            "id": "c",
+            "text": "34.135,90 VND"
+          },
+          {
+            "id": "d",
+            "text": "32.500,00 VND"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 35,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Lý thuyết Ngang giá sức mua (PPP) phát biểu rằng trong điều kiện tự do thương mại, tỷ giá hối đoái giữa hai đồng tiền phản ánh:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tương quan sức mua hay mức giá tương đối giữa hai quốc gia"
+          },
+          {
+            "id": "b",
+            "text": "Tổng dự trữ vàng của hai nước"
+          },
+          {
+            "id": "c",
+            "text": "Số lượng và chất lượng dịch vụ du lịch"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ lệ thất nghiệp"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 36,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khái niệm 'Chênh lệch tỷ giá' (Spread) trong niêm yết tỷ giá ngân hàng là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mức chênh lệch giữa Tỷ giá Bán (Ask) và Tỷ giá Mua (Bid)"
+          },
+          {
+            "id": "b",
+            "text": "Chênh lệch giữa giá vàng và tỷ giá USD"
+          },
+          {
+            "id": "c",
+            "text": "Mức hoa hồng cho hướng dẫn viên"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ lệ lạm phát hàng tháng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 37,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái thực là tỷ giá hối đoái danh nghĩa đã được điều chỉnh theo:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mức giá chung (lạm phát) giữa hai quốc gia"
+          },
+          {
+            "id": "b",
+            "text": "Số lượng khách du lịch inbound"
+          },
+          {
+            "id": "c",
+            "text": "Giá vàng trên thị trường tự do"
+          },
+          {
+            "id": "d",
+            "text": "Lãi suất tái chiết khấu của NHTW"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 38,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá chéo là gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Là tỷ giá giữa hai đồng tiền được xác định gián tiếp thông qua tỷ giá của chúng với một đồng tiền trung gian"
+          },
+          {
+            "id": "b",
+            "text": "Là tỷ giá giữa đồng nội tệ và ngoại tệ"
+          },
+          {
+            "id": "c",
+            "text": "Là tỷ giá giữa hai đồng nội tệ"
+          },
+          {
+            "id": "d",
+            "text": "Tất cả các đáp án trên"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 39,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi tỷ giá EUR/USD=1,180 và EUR/GBP=0,851 tỷ giá chéo USD/GBP bằng:",
+        "options": [
+          {
+            "id": "a",
+            "text": "0,996"
+          },
+          {
+            "id": "b",
+            "text": "1,388"
+          },
+          {
+            "id": "c",
+            "text": "1,004"
+          },
+          {
+            "id": "d",
+            "text": "0,721"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "d"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 40,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi Ngân hàng niêm yết tỷ giá USD/VND = 25.400 / 25.450, nếu công ty lữ hành bán 10.000 USD thu VND thì Ngân hàng áp dụng tỷ giá nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ giá bán (Ask) = 25.450"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ giá mua (Bid) = 25.400"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá bình quân = 25.425"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ giá trung tâm"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 41,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá chéo là một công cụ hữu ích trong việc:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Xác định giá trị của một đồng tiền khi không có tỷ giá trực tiếp"
+          },
+          {
+            "id": "b",
+            "text": "Phân tích chính sách tài khóa của một quốc gia"
+          },
+          {
+            "id": "c",
+            "text": "Quyết định điều khoản thanh toán trong các hợp đồng giao dịch quốc tế"
+          },
+          {
+            "id": "d",
+            "text": "Xây dựng chính sách tiền tệ của một quốc gia"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 42,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi tỷ giá EUR/VND= 30.800 và USD/VND = 26.300, tỷ giá chéo USD/EUR là…",
+        "options": [
+          {
+            "id": "a",
+            "text": "30.800 * 26.300 = 810.040.000,000"
+          },
+          {
+            "id": "b",
+            "text": "30.800 / 26.300 = 1,171"
+          },
+          {
+            "id": "c",
+            "text": "26.300 / 30.800 = 0,854"
+          },
+          {
+            "id": "d",
+            "text": "30.800 – 26.300 = 4.500,000"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 43,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong niêm yết tỷ giá yết gián tiếp (Indirect Quotation), phát biểu nào sau đây đúng?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đồng nội tệ là đồng tiền cơ sở (1 đơn vị nội tệ = x đơn vị ngoại tệ)"
+          },
+          {
+            "id": "b",
+            "text": "Đồng ngoại tệ luôn là đồng tiền cơ sở"
+          },
+          {
+            "id": "c",
+            "text": "Chỉ áp dụng cho các quốc gia đang phát triển"
+          },
+          {
+            "id": "d",
+            "text": "Giá mua luôn cao hơn giá bán"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 44,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Nếu tỷ giá GBP/USD = 1.2500 / 1.2510 và USD/VND = 25.300 / 25.350. Tỷ giá MUA chéo GBP/VND (Bid) của ngân hàng là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "31.625,00 VND"
+          },
+          {
+            "id": "b",
+            "text": "31.712,85 VND"
+          },
+          {
+            "id": "c",
+            "text": "31.500,00 VND"
+          },
+          {
+            "id": "d",
+            "text": "32.000,00 VND"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 45,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Theo Luật Một Giá (Law of One Price), trong một thị trường hoàn hảo không có chi phí vận chuyển hay rào cản thương mại, một loại hàng hóa:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Sẽ có cùng một mức giá khi quy đổi ra cùng một đồng tiền tại bất kỳ quốc gia nào"
+          },
+          {
+            "id": "b",
+            "text": "Sẽ có giá đắt hơn ở các nước có lạm phát thấp"
+          },
+          {
+            "id": "c",
+            "text": "Sẽ luôn rẻ hơn ở các nước phát triển"
+          },
+          {
+            "id": "d",
+            "text": "Có giá cố định do Ngân hàng Thế giới quy định"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 46,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi một ngân hàng niêm yết USD/VND = 25.400 - 25.450, nếu khách du lịch muốn đổi 1.000 USD lấy VND, số tiền VND du khách nhận được là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "25.400.000 VND"
+          },
+          {
+            "id": "b",
+            "text": "25.450.000 VND"
+          },
+          {
+            "id": "c",
+            "text": "25.425.000 VND"
+          },
+          {
+            "id": "d",
+            "text": "25.000.000 VND"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 47,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi công ty lữ hành cần mua 50.000 EUR để thanh toán cho đối tác Châu Âu bằng tiền mặt VND, ngân hàng sẽ bán EUR theo tỷ giá nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ giá bán (Ask rate) của EUR/VND"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ giá mua (Bid rate) của EUR/VND"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá liên ngân hàng trung bình"
+          },
+          {
+            "id": "d",
+            "text": "Tỷ giá kỳ hạn 30 ngày"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 48,
+      "topicId": 2,
+      "type": "single_choice",
+      "content": {
+        "text": "Biên độ chênh lệch Spread (Ask - Bid) càng rộng chứng tỏ điều gì trên thị trường ngoại hối?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tính thanh khoản của đồng tiền đó càng thấp hoặc rủi ro biến động giá càng cao"
+          },
+          {
+            "id": "b",
+            "text": "Thị trường tiền tệ rất ổn định và thanh khoản cao"
+          },
+          {
+            "id": "c",
+            "text": "Ngân hàng đang kinh doanh không có lợi nhuận"
+          },
+          {
+            "id": "d",
+            "text": "Khách du lịch được miễn phí giao dịch"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 49,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi đồng nội tệ của một quốc gia giảm giá, điều này có thể dẫn đến:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Sự gia tăng du lịch outbound của quốc gia đó"
+          },
+          {
+            "id": "b",
+            "text": "Sự giảm sút du lịch inbound của quốc gia đó"
+          },
+          {
+            "id": "c",
+            "text": "Sự gia tăng du lịch inbound của quốc gia đó"
+          },
+          {
+            "id": "d",
+            "text": "Sự giảm sút du lịch nội địa của quốc gia đó"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 50,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi đồng tiền quốc gia giảm giá, quốc gia đó sẽ có thể hưởng lợi từ…",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tăng trưởng du lịch outbound"
+          },
+          {
+            "id": "b",
+            "text": "Mức nhập khẩu cao hơn"
+          },
+          {
+            "id": "c",
+            "text": "Sự tăng trưởng trong du lịch inbound"
+          },
+          {
+            "id": "d",
+            "text": "Cả a và b"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 51,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái có ảnh hưởng như thế nào đến chi phí mua sắm của khách du lịch nước ngoài tại một quốc gia?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Du khách sẽ mua sắm ít hơn khi giá trị đồng tiền của quốc gia đó giảm mạnh"
+          },
+          {
+            "id": "b",
+            "text": "Du khách sẽ mua sắm nhiều hơn khi giá trị đồng tiền của quốc gia đó giảm mạnh"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá không ảnh hưởng đến chi phí mua sắm"
+          },
+          {
+            "id": "d",
+            "text": "Du khách sẽ không mua sắm trong chuyến đi"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 52,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi tỷ giá biến động mạnh trong ngành du lịch, các công ty du lịch có thể sử dụng công cụ phòng ngừa rủi ro tỷ giá nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tăng giá dịch vụ để đảm bảo lợi nhuận"
+          },
+          {
+            "id": "b",
+            "text": "Sử dụng hợp đồng bảo hiểm tỷ giá"
+          },
+          {
+            "id": "c",
+            "text": "Tạo các chương trình khuyến mãi để giảm giá"
+          },
+          {
+            "id": "d",
+            "text": "Giảm giá dịch vụ để thu hút khách"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 53,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Biện pháp đảm bảo rủi ro tiền tệ bằng “Đảm bảo theo vàng” thực hiện bằng cách:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Trả trực tiếp bằng vàng thỏi"
+          },
+          {
+            "id": "b",
+            "text": "Neo giá trị hợp đồng theo hàm lượng vàng của đồng tiền tính giá tại thời điểm ký kết"
+          },
+          {
+            "id": "c",
+            "text": "Mua bảo hiểm vàng tại kho bạc"
+          },
+          {
+            "id": "d",
+            "text": "Đúc tiền vàng lưu thông"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 54,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khái niệm 'Đồng tiền thanh toán' (Currency of Settlement) trong hợp đồng du lịch quốc tế là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đồng tiền dùng để tính toán tổng giá trị tour"
+          },
+          {
+            "id": "b",
+            "text": "Đồng tiền thực tế được sử dụng để chi trả và chuyển khoản"
+          },
+          {
+            "id": "c",
+            "text": "Đồng tiền tệ của nước thứ ba làm trung gian"
+          },
+          {
+            "id": "d",
+            "text": "Đồng tiền vàng quy đổi"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 55,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong hợp đồng du lịch quốc tế, hai bên thỏa thuận sử dụng một đồng tiền có tính ổn định và khả năng chuyển đổi cao làm đồng tiền thanh toán nhằm hạn chế rủi ro biến động tỷ giá. Đây là biện pháp:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đảm bảo bằng vàng."
+          },
+          {
+            "id": "b",
+            "text": "Đảm bảo bằng ngoại hối mạnh."
+          },
+          {
+            "id": "c",
+            "text": "Đảm bảo bằng tiền mậu dịch biên giới."
+          },
+          {
+            "id": "d",
+            "text": "Thanh toán bằng đồng nội tệ của bên nhận khách trong mọi trường hợp."
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 56,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi tỷ giá hối đoái USD/VND tăng mạnh (các yếu tố khác không đổi), điều này có thể dẫn đến…",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tăng chi phí du lịch của khách nước ngoài đến Việt Nam"
+          },
+          {
+            "id": "b",
+            "text": "Giảm chi phí du lịch của khách nước ngoài đến Việt Nam"
+          },
+          {
+            "id": "c",
+            "text": "Không ảnh hưởng đến chi phí du lịch"
+          },
+          {
+            "id": "d",
+            "text": "Tăng nhu cầu du lịch của khách Việt Nam ra nước ngoài"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 57,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi giá trị của đồng nội tệ giảm (các yếu tố khác không đổi), giá sản phẩm du lịch inbound của quốc gia đó sẽ như thế nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Trở nên đắt đỏ hơn"
+          },
+          {
+            "id": "b",
+            "text": "Trở nên rẻ hơn"
+          },
+          {
+            "id": "c",
+            "text": "Không thay đổi"
+          },
+          {
+            "id": "d",
+            "text": "Không xác định được"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 58,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong hợp đồng du lịch quốc tế, điều khoản 'Đồng tiền tính giá' (Currency of Account) được hiểu là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đồng tiền thực tế dùng để chuyển khoản thanh toán"
+          },
+          {
+            "id": "b",
+            "text": "Đồng tiền được dùng để biểu thị giá trị dịch vụ trong hợp đồng"
+          },
+          {
+            "id": "c",
+            "text": "Đồng tiền nội tệ của nước quá cảnh"
+          },
+          {
+            "id": "d",
+            "text": "Đồng tiền vàng mã hoá"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 59,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Du khách đi du lịch nước ngoài sẽ có lợi khi tỷ giá hối đoái thay đổi theo hướng nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Khi giá trị đồng tiền của họ yếu đi so với đồng tiền sử dụng tại quốc gia điểm đến"
+          },
+          {
+            "id": "b",
+            "text": "Khi giá trị đồng tiền của họ mạnh lên so với đồng tiền sử dụng tại quốc gia điểm đến"
+          },
+          {
+            "id": "c",
+            "text": "Khi giá trị không thay đổi"
+          },
+          {
+            "id": "d",
+            "text": "Không có sự thay đổi tỷ giá nào"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 60,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Đối đối với một doanh nghiệp du lịch Việt Nam, khoản thu bằng USD từ khách du lịch quốc tế được xác định là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Nội tệ."
+          },
+          {
+            "id": "b",
+            "text": "Đồng tiền kế toán bắt buộc"
+          },
+          {
+            "id": "c",
+            "text": "Tiền ghi sổ nội địa."
+          },
+          {
+            "id": "d",
+            "text": "Ngoại tệ."
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "d"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 61,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Biện pháp đảm bảo rủi ro tiền tệ bằng 'Rổ tiền tệ' điều chỉnh giá trị hợp đồng dựa trên:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ lệ lạm phát bình quân của các quốc gia"
+          },
+          {
+            "id": "b",
+            "text": "Tỷ lệ biến động của các đồng tiền trong rổ (theo trọng số) so với thời điểm ký kết"
+          },
+          {
+            "id": "c",
+            "text": "Biên độ giao dịch do Ngân hàng Trung ương quy định"
+          },
+          {
+            "id": "d",
+            "text": "Giá vàng thị trường tự do"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 62,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong hợp đồng du lịch quốc tế, điều khoản 'Đồng tiền tính giá' (Currency of Account) được hiểu là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đồng tiền thực tế dùng để chuyển khoản thanh toán"
+          },
+          {
+            "id": "b",
+            "text": "Đồng tiền được dùng để biểu thị giá trị dịch vụ trong hợp đồng"
+          },
+          {
+            "id": "c",
+            "text": "Đồng tiền nội tệ của nước quá cảnh"
+          },
+          {
+            "id": "d",
+            "text": "Đồng tiền vàng mã hoá"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 63,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi đồng nội tệ của quốc gia điểm đến giảm giá so với đồng tiền của quốc gia gửi khách, khi các yếu tố khác không đổi, hoạt động nào có xu hướng được hưởng lợi?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Khách du lịch quốc tế phải chi trả nhiều hơn cho cùng một dịch vụ tại điểm đến."
+          },
+          {
+            "id": "b",
+            "text": "Du lịch inbound có khả năng thu hút thêm khách nhờ chi phí tương đối thấp hơn đối với khách nước ngoài."
+          },
+          {
+            "id": "c",
+            "text": "Chi phí dịch vụ du lịch tại điểm đến tự động tăng lên."
+          },
+          {
+            "id": "d",
+            "text": "Du lịch outbound của người dân quốc gia điểm đến chắc chắn tăng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 64,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi đồng nội tệ tăng giá so với ngoại tệ, trong điều kiện các yếu tố khác không đổi, doanh nghiệp nhập khẩu có thể được hưởng lợi chủ yếu vì lý do nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Hàng hóa nhập khẩu trở nên đắt hơn khi quy đổi sang nội tệ."
+          },
+          {
+            "id": "b",
+            "text": "Chi phí mua hàng hóa và dịch vụ từ nước ngoài tính bằng nội tệ có xu hướng giảm."
+          },
+          {
+            "id": "c",
+            "text": "Hàng hóa xuất khẩu luôn tăng sức cạnh tranh về giá."
+          },
+          {
+            "id": "d",
+            "text": "Doanh nghiệp không còn phải chịu rủi ro tỷ giá."
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 65,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Giá trị đồng tiền nội tệ của quốc gia gửi khách giảm xuống có ảnh hưởng như thế nào đến chi phí đi du lịch quốc tế của khách du lịch quốc gia đó?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Giảm chi phí du lịch"
+          },
+          {
+            "id": "b",
+            "text": "Tăng chi phí du lịch"
+          },
+          {
+            "id": "c",
+            "text": "Không ảnh hưởng đến chi phí du lịch"
+          },
+          {
+            "id": "d",
+            "text": "Tất cả các đáp án trên"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 66,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi giá trị của đồng nội tệ giảm mạnh, điều này có thể giúp quốc gia đó:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Thu hút thêm du khách quốc tế"
+          },
+          {
+            "id": "b",
+            "text": "Giảm số lượng du khách quốc tế"
+          },
+          {
+            "id": "c",
+            "text": "Không ảnh hưởng đến số lượng du khách quốc tế"
+          },
+          {
+            "id": "d",
+            "text": "Tăng chi phí cho du khách quốc tế đến"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 67,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Tỷ giá hối đoái có ảnh hưởng như thế nào đến việc thanh toán phí dịch vụ du lịch quốc tế?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Du khách sẽ phải trả nhiều hơn nếu đồng tiền của họ yếu"
+          },
+          {
+            "id": "b",
+            "text": "Du khách sẽ trả ít hơn nếu đồng tiền của họ yếu"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá không ảnh hưởng đến phí dịch vụ"
+          },
+          {
+            "id": "d",
+            "text": "Tất cả các đáp án trên"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 68,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi đồng nội tệ của quốc gia nhận khách tăng giá mạnh so với ngoại tệ, tác động đến hoạt động du lịch inbound là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Du khách quốc tế thấy giá tour rẻ hơn"
+          },
+          {
+            "id": "b",
+            "text": "Sản phẩm du lịch inbound trở nên đắt đỏ hơn, giảm tính cạnh tranh"
+          },
+          {
+            "id": "c",
+            "text": "Nhu cầu du lịch inbound tăng vọt"
+          },
+          {
+            "id": "d",
+            "text": "Không ảnh hưởng đến chi phí của khách"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 69,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Kỹ thuật phòng ngừa rủi ro tỷ giá \"Leading\" (Thanh toán trước) trong kinh doanh du lịch outbound được áp dụng khi nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Khi dự báo đồng ngoại tệ thanh toán có xu hướng tăng giá mạnh trong tương lai"
+          },
+          {
+            "id": "b",
+            "text": "Khi dự báo đồng ngoại tệ thanh toán có xu hướng giảm giá mạnh"
+          },
+          {
+            "id": "c",
+            "text": "Khi tỷ giá cố định hoàn toàn không đổi"
+          },
+          {
+            "id": "d",
+            "text": "Khi đối tác cho phép miễn trừ hoàn toàn nợ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 70,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Kỹ thuật phòng ngừa rủi ro tỷ giá \"Lagging\" (Trì hoãn thanh toán) được áp dụng thích hợp khi:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Dự báo đồng ngoại tệ thanh toán sẽ giảm giá so với nội tệ trong thời gian tới"
+          },
+          {
+            "id": "b",
+            "text": "Dự báo đồng ngoại tệ sẽ tăng giá phi mã"
+          },
+          {
+            "id": "c",
+            "text": "Đối tác bắt buộc phải trả tiền ngay lập tức"
+          },
+          {
+            "id": "d",
+            "text": "Ngân hàng ngừng cung cấp dịch vụ ngoại hối"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 71,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Hợp đồng Quyền chọn ngoại tệ (Currency Option) mang lại lợi ích gì đặc biệt cho doanh nghiệp lữ hành so với Hợp đồng Kỳ hạn (Forward)?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Cho phép doanh nghiệp có quyền (nhưng không bắt buộc) thực hiện giao dịch nếu tỷ giá thực tế bất lợi, hoặc bỏ quyền nếu tỷ giá thực tế có lợi"
+          },
+          {
+            "id": "b",
+            "text": "Bắt buộc doanh nghiệp phải thực hiện giao dịch dù lỗ hay lãi"
+          },
+          {
+            "id": "c",
+            "text": "Miễn phí hoàn toàn chi phí mua hợp đồng"
+          },
+          {
+            "id": "d",
+            "text": "Được Ngân hàng Trung ương tài trợ 100% vốn"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 72,
+      "topicId": 3,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi một công ty lữ hành Việt Nam ký hợp đồng tour outbound tính giá bằng EUR với đối tác Pháp, để cố định chi phí VND ngay từ hôm nay, doanh nghiệp nên:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mua hợp đồng EUR/VND kỳ hạn (Forward Buy)"
+          },
+          {
+            "id": "b",
+            "text": "Bán hợp đồng EUR/VND kỳ hạn (Forward Sell)"
+          },
+          {
+            "id": "c",
+            "text": "Chờ đến ngày khởi hành mới đi tìm mua EUR tiền mặt"
+          },
+          {
+            "id": "d",
+            "text": "Yêu cầu đối tác Pháp thanh toán bằng VND"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 73,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong các phương thức thanh toán quốc tế, phương thức nào cung cấp mức độ bảo đảm thanh toán cao nhất cho bên nhận khách?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Chuyển tiền trả sau (T/T after service)"
+          },
+          {
+            "id": "b",
+            "text": "Ghi sổ (Open Account)"
+          },
+          {
+            "id": "c",
+            "text": "Nhờ thu phiếu trơn (Clean Collection)"
+          },
+          {
+            "id": "d",
+            "text": "Tín dụng chứng từ không thể hủy bỏ có xác nhận (Confirmed Irrevocable L/C)"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "d"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 74,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong phương thức Nhờ thu kèm chứng từ D/A (Documents against Acceptance), bên mua sẽ nhận được bộ chứng từ khi:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Thanh toán ngay tiền mặt 100%"
+          },
+          {
+            "id": "b",
+            "text": "Ký chấp nhận thanh toán hối phiếu kỳ hạn"
+          },
+          {
+            "id": "c",
+            "text": "Đặt cọc 50% tiền mặt"
+          },
+          {
+            "id": "d",
+            "text": "Có giấy giới thiệu của Hiệp hội du lịch"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 75,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Loại L/C nào cho phép người thụ hưởng thứ nhất yêu cầu ngân hàng chuyển nhượng toàn bộ hoặc một phần quyền sử dụng tín dụng cho một hoặc nhiều người thụ hưởng thứ hai, theo điều kiện của L/C?",
+        "options": [
+          {
+            "id": "a",
+            "text": "L/C không thể hủy bỏ"
+          },
+          {
+            "id": "b",
+            "text": "L/C chuyển nhượng (Transferable L/C)"
+          },
+          {
+            "id": "c",
+            "text": "L/C tuần hoàn"
+          },
+          {
+            "id": "d",
+            "text": "L/C dự phòng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 76,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi một công ty lữ hành nhận khách áp dụng phương thức L/C phi mậu dịch, bộ chứng từ xuất trình cho ngân hàng để đòi tiền có thể bao gồm:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Vận tải đơn đường biển (Bill of Lading)"
+          },
+          {
+            "id": "b",
+            "text": "Bảng kê dịch vụ du lịch, xác nhận đặt phòng, voucher xác nhận dịch vụ đã thực hiện và hóa đơn theo yêu cầu của L/C"
+          },
+          {
+            "id": "c",
+            "text": "Tờ khai hải quan hàng hóa xuất khẩu"
+          },
+          {
+            "id": "d",
+            "text": "Giấy chứng nhận xuất xứ (C/O)"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 77,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Phương thức thanh toán Chuyển tiền bằng Điện (T/T - Telegraphic Transfer) có ưu điểm vượt trội nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ngân hàng bảo lãnh thanh toán 100%"
+          },
+          {
+            "id": "b",
+            "text": "Tốc độ chuyển tiền nhanh chóng, thủ tục đơn giản, chi phí hợp lý"
+          },
+          {
+            "id": "c",
+            "text": "Không cần có tài khoản ngân hàng"
+          },
+          {
+            "id": "d",
+            "text": "Được miễn trừ hoàn toàn rủi ro tỷ giá"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 78,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Điểm khác biệt căn bản giữa Nhờ thu D/P (Documents against Payment) và D/A (Documents against Acceptance) là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "D/P áp dụng cho du lịch, D/A áp dụng cho thương mại"
+          },
+          {
+            "id": "b",
+            "text": "D/P yêu cầu trả tiền ngay mới nhận chứng từ; D/A yêu cầu ký chấp nhận hối phiếu kỳ hạn mới nhận chứng từ"
+          },
+          {
+            "id": "c",
+            "text": "D/P do ngân hàng bảo lãnh, D/A do bảo hiểm chi trả"
+          },
+          {
+            "id": "d",
+            "text": "D/P miễn phí ngân hàng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 79,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong phương thức Tín dụng chứng từ (L/C), cam kết thanh toán của Ngân hàng mở L/C đối với Người hưởng lợi mang tính chất:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Phụ thuộc vào việc người mua có nhận được dịch vụ hay không"
+          },
+          {
+            "id": "b",
+            "text": "Độc lập hoàn toàn với hợp đồng du lịch cơ sở"
+          },
+          {
+            "id": "c",
+            "text": "Thay đổi theo biến động tỷ giá hối đoái"
+          },
+          {
+            "id": "d",
+            "text": "Chỉ có hiệu lực khi bên gửi khách đồng ý"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 80,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Thể loại L/C nào cung cấp mức độ bảo đảm cao nhất cho doanh nghiệp lữ hành nhận khách?",
+        "options": [
+          {
+            "id": "a",
+            "text": "L/C có thể hủy bỏ (Revocable L/C)"
+          },
+          {
+            "id": "b",
+            "text": "L/C chuyển nhượng (Transferable L/C)"
+          },
+          {
+            "id": "c",
+            "text": "L/C không thể hủy bỏ có xác nhận (Confirmed Irrevocable L/C)"
+          },
+          {
+            "id": "d",
+            "text": "L/C tuần hoàn (Revolving L/C)"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 81,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Đặc điểm nào sau đây thuộc về đặc thù dịch vụ du lịch ảnh hưởng trực tiếp đến thanh toán quốc tế?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Sản phẩm du lịch hữu hình, dễ lưu kho"
+          },
+          {
+            "id": "b",
+            "text": "Bên nhận khách luôn ở thế mạnh hơn bên gửi khách"
+          },
+          {
+            "id": "c",
+            "text": "Dịch vụ vô hình, không thể kiểm tra trước khi tiêu dùng, mang tính thời vụ cao"
+          },
+          {
+            "id": "d",
+            "text": "Giá trị giao dịch bắt buộc phải mở L/C"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 82,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong phương thức Chuyển tiền (Remittance), ngân hàng đóng vai trò gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Cam kết thanh toán vô điều kiện cho người bán"
+          },
+          {
+            "id": "b",
+            "text": "Trung gian thực hiện lệnh chuyển tiền theo yêu cầu của người chuyển tiền"
+          },
+          {
+            "id": "c",
+            "text": "Kiểm tra bộ chứng từ giao hàng rồi mới giải ngân"
+          },
+          {
+            "id": "d",
+            "text": "Bảo lãnh tài chính bắt buộc"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 83,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Quy trình Nhờ thu phiếu trơn (Clean Collection) áp dụng trong du lịch chủ yếu cho việc:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Thu tiền đặt cọc tour trước 30 ngày"
+          },
+          {
+            "id": "b",
+            "text": "Thu tiền thanh toán séc du lịch qua hệ thống ngân hàng"
+          },
+          {
+            "id": "c",
+            "text": "Mở tài khoản bảo chi tại ngân hàng thương mại"
+          },
+          {
+            "id": "d",
+            "text": "Bù trừ công nợ nội bộ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 84,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong đàm phán hợp đồng du lịch quốc tế, điều kiện địa điểm thanh toán tại nước bên nhận khách mang lại lợi thế nào cho bên nhận khách?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Được giữ tiền lâu hơn"
+          },
+          {
+            "id": "b",
+            "text": "Tiết kiệm chi phí viễn thông"
+          },
+          {
+            "id": "c",
+            "text": "Thuận lợi hơn trong việc tiếp nhận tiền, xử lý giao dịch và giảm chi phí phát sinh liên quan đến chuyển tiền quốc tế"
+          },
+          {
+            "id": "d",
+            "text": "Được miễn toàn bộ thuế VAT"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 85,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Phương thức thanh toán Ghi sổ (Open Account) có đặc điểm nổi bật là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ngân hàng mở L/C cam kết thanh toán vô điều kiện"
+          },
+          {
+            "id": "b",
+            "text": "Bên nhận khách mở sổ ghi nhận khoản phải thu và bên gửi khách thanh toán định kỳ theo thỏa thuận"
+          },
+          {
+            "id": "c",
+            "text": "Bắt buộc phải ký chấp nhận hối phiếu kèm chứng từ"
+          },
+          {
+            "id": "d",
+            "text": "Yêu cầu đặt cọc 100% trước khi thực hiện dịch vụ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 86,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Nhờ thu kèm chứng từ dạng D/P (Documents against Payment) quy định người mua chỉ nhận được bộ chứng từ dịch vụ khi:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ký chấp nhận hối phiếu kỳ hạn 60 ngày"
+          },
+          {
+            "id": "b",
+            "text": "Thanh toán ngay toàn bộ số tiền nhờ thu"
+          },
+          {
+            "id": "c",
+            "text": "Cung cấp giấy bảo lãnh của Ngân hàng Trung ương"
+          },
+          {
+            "id": "d",
+            "text": "Khách du lịch hoàn thành chuyến đi"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 87,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Thư tín dụng không thể hủy bỏ (Irrevocable L/C) có đặc tính pháp lý quan trọng là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Có thể bị hủy đơn phương bởi người mua bất kỳ lúc nào"
+          },
+          {
+            "id": "b",
+            "text": "Chỉ được sửa đổi hoặc hủy bỏ khi có sự đồng ý của tất cả các bên liên quan"
+          },
+          {
+            "id": "c",
+            "text": "Tự động hết hiệu lực sau 7 ngày"
+          },
+          {
+            "id": "d",
+            "text": "Không có giá trị pháp lý với ngân hàng thông báo"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 88,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Điều kiện thời gian thanh toán 'Trả tiền trước' (Advance Payment) đem lại lợi ích lớn nhất cho ai?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Bên gửi khách"
+          },
+          {
+            "id": "b",
+            "text": "Bên nhận khách (được đảm bảo nguồn vốn lưu động và giảm rủi ro không trả tiền)"
+          },
+          {
+            "id": "c",
+            "text": "Ngân hàng trung gian"
+          },
+          {
+            "id": "d",
+            "text": "Khách du lịch cá nhân"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 89,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Loại L/C nào cho phép ngân hàng ứng trước tiền cho người thụ hưởng trước khi xuất trình bộ chứng từ thanh toán (thường dùng để đặt cọc tour)?",
+        "options": [
+          {
+            "id": "a",
+            "text": "L/C điều khoản đỏ (Red Clause L/C)"
+          },
+          {
+            "id": "b",
+            "text": "L/C tuần hoàn"
+          },
+          {
+            "id": "c",
+            "text": "L/C giáp lưng"
+          },
+          {
+            "id": "d",
+            "text": "L/C dự phòng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 90,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "L/C Giáp lưng (Back-to-Back L/C) thường được các công ty lữ hành trung gian sử dụng khi nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Khi doanh nghiệp mua dịch vụ từ nhà cung cấp gốc và bán lại cho khách hàng quốc tế thông qua 2 L/C riêng biệt"
+          },
+          {
+            "id": "b",
+            "text": "Khi chỉ thanh toán dịch vụ bằng nội tệ"
+          },
+          {
+            "id": "c",
+            "text": "Khi muốn hủy bỏ hợp đồng đơn phương"
+          },
+          {
+            "id": "d",
+            "text": "Khi thực hiện thanh toán qua séc"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 91,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Công văn thanh toán UCP 600 do tổ chức nào phát hành quy định về phương thức tín dụng chứng từ?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Phòng Thương mại Quốc tế (ICC)"
+          },
+          {
+            "id": "b",
+            "text": "Ngân hàng Thế giới (WB)"
+          },
+          {
+            "id": "c",
+            "text": "Quỹ Tiền tệ Quốc tế (IMF)"
+          },
+          {
+            "id": "d",
+            "text": "Tổ chức Du lịch Thế giới (UNWTO)"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 92,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong phương thức nhờ thu theo quy tắc URC 522, Ngân hàng thu hộ (Collecting Bank) có trách nhiệm nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Chuyển giao bộ chứng từ cho người trả tiền theo đúng chỉ thị nhờ thu của ngân hàng nhờ thu"
+          },
+          {
+            "id": "b",
+            "text": "Cam kết trả tiền thay nếu người mua không trả tiền"
+          },
+          {
+            "id": "c",
+            "text": "Kiểm tra tính chân thực của dịch vụ du lịch"
+          },
+          {
+            "id": "d",
+            "text": "Bồi thường tổn thất tỷ giá cho bên bán"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 93,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Phiếu đổi dịch vụ du lịch (Tourist Voucher) có vai trò pháp lý cốt lõi nào trong bộ chứng từ thanh toán?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Là chứng từ xác nhận quyền được hưởng dịch vụ của du khách và là căn cứ để nhà cung cấp dịch vụ đòi tiền bên gửi khách"
+          },
+          {
+            "id": "b",
+            "text": "Là biên lai thu thuế của Nhà nước"
+          },
+          {
+            "id": "c",
+            "text": "Là giấy phép nhập cảnh của du khách"
+          },
+          {
+            "id": "d",
+            "text": "Là vé máy bay khứ hồi"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 94,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Văn bản bảo lãnh ngân hàng (Bank Guarantee) trong kinh doanh lữ hành quốc tế đóng vai trò:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Cam kết không hủy ngang của ngân hàng sẽ trả tiền thay nếu bên được bảo lãnh vi phạm nghĩa vụ hợp đồng"
+          },
+          {
+            "id": "b",
+            "text": "Giấy chứng nhận công ty lữ hành đạt chuẩn 5 sao"
+          },
+          {
+            "id": "c",
+            "text": "Thẻ thanh toán tín dụng của giám đốc doanh nghiệp"
+          },
+          {
+            "id": "d",
+            "text": "Hóa đơn dịch vụ giá trị gia tăng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 95,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Hình thức chuyển tiền trả sau (T/T after service) mang lại lợi ích lớn nhất cho đối tượng nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Doanh nghiệp lữ hành gửi khách (Outbound) vì được kiểm tra chất lượng tour trước khi trả tiền"
+          },
+          {
+            "id": "b",
+            "text": "Doanh nghiệp nhận khách (Inbound)"
+          },
+          {
+            "id": "c",
+            "text": "Ngân hàng trung gian"
+          },
+          {
+            "id": "d",
+            "text": "Khách sạn địa phương"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 96,
+      "topicId": 4,
+      "type": "single_choice",
+      "content": {
+        "text": "Điều khoản phạt chậm thanh toán (Late Payment Penalty Clause) trong hợp đồng du lịch quy định:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mức lãi suất phạt tính trên số tiền và số ngày chậm trả khi một bên vi phạm thời hạn thanh toán"
+          },
+          {
+            "id": "b",
+            "text": "Tự động hủy bỏ tư cách pháp nhân của bên vi phạm"
+          },
+          {
+            "id": "c",
+            "text": "Bắt buộc hướng dẫn viên phải nộp phạt tiền mặt"
+          },
+          {
+            "id": "d",
+            "text": "Miễn trừ hoàn toàn trách nhiệm nợ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 97,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Rủi ro tiền tệ trong hợp đồng du lịch xuất hiện chủ yếu do nguyên nhân nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Do biến động tỷ giá trong khoảng thời gian từ khi ký kết hợp đồng đến khi phát sinh nghĩa vụ thanh toán"
+          },
+          {
+            "id": "b",
+            "text": "Giá vé máy bay cố định"
+          },
+          {
+            "id": "c",
+            "text": "Khách hàng đổi tên"
+          },
+          {
+            "id": "d",
+            "text": "Khách sạn mở thêm phòng mới"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 98,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Trường hợp nào sau đây thể hiện rủi ro về tài chính do bên nhận khách gây ra cho bên gửi khách?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Khách hàng hủy tour phút chót"
+          },
+          {
+            "id": "b",
+            "text": "Không thực hiện đúng nghĩa vụ tài chính theo hợp đồng"
+          },
+          {
+            "id": "c",
+            "text": "Tỷ giá ngoại tệ tăng cao"
+          },
+          {
+            "id": "d",
+            "text": "Bên gửi khách bị phá sản"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 99,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Mã CVV/CVC (3 chữ số) ở mặt sau thẻ tín dụng quốc tế (VISA/MasterCard) có chức năng chính là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mã định danh Ngân hàng phát hành"
+          },
+          {
+            "id": "b",
+            "text": "Mã bảo mật trong các giao dịch thanh toán trực tuyến (Card Not Present)"
+          },
+          {
+            "id": "c",
+            "text": "Hạn hạn mức tín dụng tối đa của chủ thẻ"
+          },
+          {
+            "id": "d",
+            "text": "Mã số thuế cá nhân của chủ thẻ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 100,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong đàm phán hợp đồng du lịch quốc tế, bên gửi khách (có nhiều lựa chọn đối tác) thường ở vị thế đàm phán thuận lợi hơn bên nhận khách vì:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Bên gửi khách nắm giữ nguồn tiền trực tiếp từ du khách"
+          },
+          {
+            "id": "b",
+            "text": "Bên gửi khách bắt buộc phải thanh toán bằng các đồng tiền ngoại tệ mạnh"
+          },
+          {
+            "id": "c",
+            "text": "Bên nhận khách không phải chịu bất kỳ chi phí cố định nào trong vận hành dịch vụ"
+          },
+          {
+            "id": "d",
+            "text": "Luật pháp du lịch quốc tế quy định bảo hộ tuyệt đối cho bên gửi khách"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 101,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Rủi ro tài chính lớn nhất đối với bên nhận khách khi chấp nhận cho bên gửi khách thanh toán trả sau (Open Account/Credit) là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ giá ngoại tệ bị giảm"
+          },
+          {
+            "id": "b",
+            "text": "Bên gửi khách chậm trả hoặc cố tình không thanh toán tiền đoàn"
+          },
+          {
+            "id": "c",
+            "text": "Hướng dẫn viên bị ốm"
+          },
+          {
+            "id": "d",
+            "text": "Khách sạn bị trùng phòng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 102,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Đặc điểm nào thuộc về Séc du lịch (Traveler's Cheque) giúp khách du lịch an tâm hơn so với mang tiền mặt?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Được phát hành miễn phí không tốn tiền"
+          },
+          {
+            "id": "b",
+            "text": "Được bảo vệ và hỗ trợ hoàn lại/cấp lại khi bị mất theo điều kiện của tổ chức phát hành"
+          },
+          {
+            "id": "c",
+            "text": "Được tự do thay đổi tên người nhận"
+          },
+          {
+            "id": "d",
+            "text": "Có thể chi tiêu không giới hạn hạn mức"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 103,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Thẻ ghi nợ quốc tế (Debit Card) khác với Thẻ tín dụng quốc tế (Credit Card) ở điểm cốt lõi nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Thẻ ghi nợ cho phép chi tiêu trước trả tiền sau"
+          },
+          {
+            "id": "b",
+            "text": "Thẻ ghi nợ trừ tiền trực tiếp vào tài khoản tiền gửi sẵn có của chủ thẻ"
+          },
+          {
+            "id": "c",
+            "text": "Thẻ ghi nợ không có mã CVV/CVC"
+          },
+          {
+            "id": "d",
+            "text": "Thẻ ghi nợ chỉ dùng được trong nước"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "b"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 104,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi thực hiện thanh toán dịch vụ du lịch bằng thẻ, biện pháp nào sau đây góp phần bảo đảm an toàn cho giao dịch của khách hàng?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Cung cấp mã PIN cho nhân viên thu ngân"
+          },
+          {
+            "id": "b",
+            "text": "Chia sẻ thông tin thẻ cho người khác"
+          },
+          {
+            "id": "c",
+            "text": "Thực hiện giao dịch thông qua thiết bị/hệ thống thanh toán được bảo mật và xác thực theo quy định"
+          },
+          {
+            "id": "d",
+            "text": "Ghi mã bảo mật của thẻ ở nơi công khai"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "c"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 105,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Rủi ro chậm thanh toán từ bên gửi khách gây ảnh hưởng tiêu cực nhất đến bên nhận khách ở khía cạnh nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Gây đứt gãy dòng tiền lưu động và tổn thất chi phí cơ hội tài chính"
+          },
+          {
+            "id": "b",
+            "text": "Tăng lượng du khách quốc tế đến"
+          },
+          {
+            "id": "c",
+            "text": "Được ngân hàng thưởng tiền mặt"
+          },
+          {
+            "id": "d",
+            "text": "Giảm chi phí điện thoại"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 106,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Séc du lịch (Traveler's Cheque) yêu cầu người sử dụng thực hiện thao tác bảo mật nào khi chi tiêu?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Ký hai lần: một lần khi mua séc và một lần trước mặt thu ngân khi thanh toán để đối chiếu"
+          },
+          {
+            "id": "b",
+            "text": "Nhập mật khẩu OTP gửi về điện thoại"
+          },
+          {
+            "id": "c",
+            "text": "Quét mã vân tay trên mặt tờ séc"
+          },
+          {
+            "id": "d",
+            "text": "Trình giấy khai sinh"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 107,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Công nghệ chip EMV trên thẻ thanh toán quốc tế giúp tăng cường bảo mật nhờ đặc tính:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Mã hóa dữ liệu giao dịch động cho mỗi lần thanh toán, chống sao chép giả mạo thẻ"
+          },
+          {
+            "id": "b",
+            "text": "Làm bằng kim loại không thể bị gãy"
+          },
+          {
+            "id": "c",
+            "text": "Tự động hoàn tiền 100% khi đi du lịch"
+          },
+          {
+            "id": "d",
+            "text": "Không cần nhập mã PIN hay ký tên"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 108,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Chuẩn bảo mật dữ liệu thẻ PCI DSS áp dụng cho các doanh nghiệp du lịch nhằm mục đích:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đảm bảo an toàn tuyệt đối cho thông tin thẻ của du khách khi lưu trữ và xử lý thanh toán"
+          },
+          {
+            "id": "b",
+            "text": "Tăng giá tour du lịch lên gấp đôi"
+          },
+          {
+            "id": "c",
+            "text": "Miễn phí cấp visa du lịch"
+          },
+          {
+            "id": "d",
+            "text": "Hỗ trợ vay vốn lãi suất 0%"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 109,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi du khách sử dụng thẻ tín dụng để thanh toán tại máy POS ở nước ngoài, hiện tượng DCC (Dynamic Currency Conversion) là gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Dịch vụ cho phép chuyển đổi và tính giá trực tiếp bằng đồng nội tệ của chủ thẻ ngay tại điểm bán"
+          },
+          {
+            "id": "b",
+            "text": "Giao dịch rút tiền mặt tại cây ATM"
+          },
+          {
+            "id": "c",
+            "text": "Chính sách hoàn thuế VAT tự động"
+          },
+          {
+            "id": "d",
+            "text": "Giao dịch bị từ chối do hết hạn mức"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 110,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Khái niệm 'Phí chiết khấu chấp nhận thẻ' (Merchant Discount Rate - MDR) trong thanh toán du lịch là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tỷ lệ phần trăm phí mà cơ sở cung ứng dịch vụ du lịch phải trả cho ngân hàng trên mỗi giao dịch chấp nhận thẻ"
+          },
+          {
+            "id": "b",
+            "text": "Mức giảm giá tour cho du khách mở thẻ mới"
+          },
+          {
+            "id": "c",
+            "text": "Lãi suất quá hạn chủ thẻ phải nộp"
+          },
+          {
+            "id": "d",
+            "text": "Phí rút tiền mặt tại ATM"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 111,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Trường hợp bên nhận khách tự ý cắt giảm các hạng mục tham quan hoặc hạ chuẩn khách sạn so với hợp đồng thuộc loại rủi ro nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Rủi ro vi phạm chất lượng dịch vụ do bên nhận khách gây ra"
+          },
+          {
+            "id": "b",
+            "text": "Rủi ro bất khả kháng do thiên tai"
+          },
+          {
+            "id": "c",
+            "text": "Rủi ro biến động tỷ giá hối đoái"
+          },
+          {
+            "id": "d",
+            "text": "Rủi ro thanh toán từ phía ngân hàng mở L/C"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 112,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi xảy ra rủi ro tranh chấp hủy tour do dịch bệnh hoặc thiên tai bất khả kháng, nguyên tắc xử lý tài chính chung là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Hai bên cùng chia sẻ rủi ro, hoàn trả các chi phí thực tế chưa phát sinh sau khi trừ chi phí hợp lý đã đặt cọc không hoàn lại"
+          },
+          {
+            "id": "b",
+            "text": "Bên nhận khách phải đền bù 200% tiền tour"
+          },
+          {
+            "id": "c",
+            "text": "Bên gửi khách mất toàn bộ 100% tiền cọc không được giải thích"
+          },
+          {
+            "id": "d",
+            "text": "Ngân hàng chịu trách nhiệm bồi thường toàn bộ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 113,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Thanh toán không tiếp xúc (Contactless Payment / NFC) trong du lịch mang lại ưu điểm vượt trội gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Tăng tốc độ xử lý giao dịch, tiện lợi và giảm nguy cơ bị lộ thông tin thẻ qua thao tác vật lý"
+          },
+          {
+            "id": "b",
+            "text": "Không giới hạn hạn mức chi tiêu cho mọi giao dịch"
+          },
+          {
+            "id": "c",
+            "text": "Cho phép chi tiêu kể cả khi tài khoản có 0 đồng"
+          },
+          {
+            "id": "d",
+            "text": "Thay thế hoàn toàn hộ chiếu du lịch"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 114,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi bên gửi khách gặp khủng hoảng tài chính dẫn đến phá sản trước ngày thanh toán quyết toán tour, tổn thất của bên nhận khách được gọi là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Rủi ro tín dụng / Rủi ro mất khả năng thanh toán của đối tác"
+          },
+          {
+            "id": "b",
+            "text": "Rủi ro tỷ giá hối đoái"
+          },
+          {
+            "id": "c",
+            "text": "Rủi ro vận hành dịch vụ"
+          },
+          {
+            "id": "d",
+            "text": "Rủi ro tác nghiệp ngân hàng"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 115,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Trong hợp đồng du lịch quốc tế, điều khoản 'Giải quyết tranh chấp' (Dispute Resolution) thường quy định cơ quan nào có thẩm quyền tài quyết khi đàm phán thất bại?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Trung tâm Trọng tài Quốc tế (VIAC hoặc SIAC) hoặc Tòa án được hai bên thỏa thuận lựa chọn"
+          },
+          {
+            "id": "b",
+            "text": "Đồn công an địa phương nơi du khách cư trú"
+          },
+          {
+            "id": "c",
+            "text": "Cục Du lịch Quốc gia"
+          },
+          {
+            "id": "d",
+            "text": "Ngân hàng thương mại phát hành thẻ"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 116,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Sự kiện bất khả kháng (Force Majeure) trong hợp đồng du lịch quốc tế bao gồm các trường hợp nào?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Thiên tai, chiến tranh, dịch bệnh, đình công hoặc quyết định cấm đoán của chính phủ nằm ngoài tầm kiểm soát của các bên"
+          },
+          {
+            "id": "b",
+            "text": "Máy bay chậm chuyến 15 phút do thời tiết nhẹ"
+          },
+          {
+            "id": "c",
+            "text": "Khách du lịch đổi ý không muốn đi tour nữa"
+          },
+          {
+            "id": "d",
+            "text": "Giá xăng dầu tăng 5%"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 117,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Tại sao các khách sạn quốc tế thường yêu cầu khách du lịch quẹt thẻ tín dụng để 'Pre-authorization' (Tạm giữ hạn mức) khi check-in?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Để đảm bảo khả năng thanh toán cho các chi phí phát sinh (minibar, hư hại phòng) trong thời gian lưu trú"
+          },
+          {
+            "id": "b",
+            "text": "Để thu tiền tour lần 2"
+          },
+          {
+            "id": "c",
+            "text": "Để tính phí nạp tiền điện thoại cho khách"
+          },
+          {
+            "id": "d",
+            "text": "Để hủy thẻ của du khách"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 118,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Đối với hợp đồng gửi khách du lịch lớn, việc yêu cầu bên gửi khách mở 'Bảo lãnh thực hiện hợp đồng' (Performance Guarantee) có ý nghĩa gì?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Đảm bảo bên gửi khách sẽ thực hiện đúng nghĩa vụ đưa đủ số lượng khách và thanh toán đúng hạn theo thỏa thuận"
+          },
+          {
+            "id": "b",
+            "text": "Bắt buộc du khách phải mua nhiều hàng hóa"
+          },
+          {
+            "id": "c",
+            "text": "Miễn phí vé tham quan"
+          },
+          {
+            "id": "d",
+            "text": "Tự động gia hạn hợp đồng thêm 5 năm"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 119,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Khi du khách nước ngoài chi tiêu bằng thẻ tín dụng tại Việt Nam, ngân hàng phát hành thẻ nước ngoài sẽ quy đổi giao dịch ra đồng tiền nào trước khi gửi sao kê cho khách?",
+        "options": [
+          {
+            "id": "a",
+            "text": "Quy đổi từ VND sang đồng tiền ghi sổ của thẻ (thường là USD/EUR) theo tỷ giá của tổ chức thẻ quốc tế"
+          },
+          {
+            "id": "b",
+            "text": "Giữ nguyên VND bắt du khách nộp tiền mặt VND"
+          },
+          {
+            "id": "c",
+            "text": "Tự động đổi sang tiền tệ vàng"
+          },
+          {
+            "id": "d",
+            "text": "Không quy đổi mà chờ du khách sang Việt Nam trả"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    },
+    {
+      "id": 120,
+      "topicId": 5,
+      "type": "single_choice",
+      "content": {
+        "text": "Giải pháp hiệu quả nhất để công ty lữ hành inbound giảm thiểu rủi ro bị bên gửi khách chiếm dụng vốn là:",
+        "options": [
+          {
+            "id": "a",
+            "text": "Yêu cầu đặt cọc (deposit) theo tiến độ và thanh toán toàn bộ 100% trước khi đoàn khởi hành (hoặc kết thúc tour)"
+          },
+          {
+            "id": "b",
+            "text": "Cho phép nợ kéo dài 1 năm không tính lãi"
+          },
+          {
+            "id": "c",
+            "text": "Không ký kết hợp đồng viết tay"
+          },
+          {
+            "id": "d",
+            "text": "Chỉ nhận thanh toán bằng tiền mặt trực tiếp"
+          }
+        ]
+      },
+      "answer": {
+        "correctOptionId": "a"
+      },
+      "settings": {
+        "difficulty": "medium",
+        "basePoints": 100
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+[
+  {
+    "slug": "study",
+    "name": "Học tập & Ôn thi",
+    "description": "Bộ câu hỏi ôn tập học phần, luyện thi và hệ thống hóa kiến thức.",
+    "orderIndex": 1
+  },
+  {
+    "slug": "general",
+    "name": "Kiến thức tổng hợp",
+    "description": "Câu hỏi tổng hợp đa lĩnh vực phục vụ thi đấu và giải trí trí tuệ.",
+    "orderIndex": 2
+  },
+  {
+    "slug": "tech",
+    "name": "Khoa học & Công nghệ",
+    "description": "Công nghệ thông tin, kỹ thuật, khoa học tự nhiên và đổi mới sáng tạo.",
+    "orderIndex": 3
+  },
+  {
+    "slug": "language",
+    "name": "Ngoại ngữ",
+    "description": "Từ vựng, ngữ pháp, đọc hiểu và thuật ngữ ngoại ngữ chuyên ngành.",
+    "orderIndex": 4
+  },
+  {
+    "slug": "business",
+    "name": "Kinh tế & Nghiệp vụ",
+    "description": "Kinh tế học, tài chính, thương mại, du lịch và quản trị doanh nghiệp.",
+    "orderIndex": 5
+  },
+  {
+    "slug": "entertainment",
+    "name": "Giải trí & Đố vui",
+    "description": "Văn hóa đại chúng, âm nhạc, điện ảnh, thể thao và đố vui nhanh.",
+    "orderIndex": 6
+  },
+  {
+    "slug": "other",
+    "name": "Khác",
+    "description": "Các chủ đề mở rộng và bộ câu hỏi tùy chỉnh khác.",
+    "orderIndex": 7
+  }
+]
