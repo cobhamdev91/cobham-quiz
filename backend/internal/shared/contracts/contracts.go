@@ -3,6 +3,7 @@ package contracts
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 
 	"github.com/google/uuid"
@@ -163,10 +164,58 @@ type SessionRevoker interface {
 	RevokeUserSessions(ctx context.Context, userID uuid.UUID) error
 }
 
-// RouteAuth protects HTTP routes with authentication and role checks without coupling feature modules.
+// RouteAuth protects HTTP routes with authentication, optional authentication, and permission checks without coupling feature modules.
 type RouteAuth interface {
 	// RequireAuth verifies the caller's Bearer JWT and active account status.
 	RequireAuth(next http.Handler) http.Handler
+	// OptionalAuth attaches Principal when a valid Bearer JWT is present and proceeds anonymously otherwise.
+	OptionalAuth(next http.Handler) http.Handler
 	// RequireRole restricts route access to principals holding one of roles.
 	RequireRole(roles ...string) func(http.Handler) http.Handler
+	// RequireCapability restricts route access to principals holding the named live capability flag.
+	RequireCapability(capKey string) func(http.Handler) http.Handler
+}
+
+// Supported MVP question types evaluated by QuestionEngine.
+const (
+	// QuestionTypeSingleChoice represents a multiple-option single-answer question.
+	QuestionTypeSingleChoice = "single_choice"
+	// QuestionTypeMultipleChoice represents a multi-select question supporting optional partial credit.
+	QuestionTypeMultipleChoice = "multiple_choice"
+	// QuestionTypeTrueFalse represents a binary boolean question.
+	QuestionTypeTrueFalse = "true_false"
+	// QuestionTypeShortAnswer represents a text answer checked against accepted canonical variants.
+	QuestionTypeShortAnswer = "short_answer"
+	// QuestionTypeFillBlank represents an inline-blank text completion question supporting partial credit.
+	QuestionTypeFillBlank = "fill_blank"
+	// QuestionTypeMatching represents a left-right pair matching question supporting partial credit.
+	QuestionTypeMatching = "matching"
+)
+
+// QuestionSettings configures difficulty, scoring, timing, and partial-credit rules for a question.
+type QuestionSettings struct {
+	Difficulty    string `json:"difficulty"`
+	BasePoints    int    `json:"basePoints"`
+	TimeLimit     int    `json:"timeLimit"`
+	PartialCredit bool   `json:"partialCredit"`
+}
+
+// EvaluationResult holds the deterministic grading output for a single learner submission.
+type EvaluationResult struct {
+	IsCorrect        bool           `json:"isCorrect"`
+	CorrectnessRatio float64        `json:"correctnessRatio"`
+	CanonicalKey     string         `json:"canonicalKey"`
+	Feedback         map[string]any `json:"feedback,omitempty"`
+}
+
+// QuestionEngine defines the cross-module contract for validating, projecting, canonicalizing, and scoring questions.
+type QuestionEngine interface {
+	// ValidateDefinition verifies question content and answer schema invariants for qType.
+	ValidateDefinition(qType string, content, answerSchema json.RawMessage) error
+	// BuildPublicPayload projects safe question content for learners without exposing answer schema fields.
+	BuildPublicPayload(qType string, content json.RawMessage, shuffleSeed int64, shuffleOptions bool) (json.RawMessage, error)
+	// Evaluate deterministically grades a learner submission against answerSchema using question settings.
+	Evaluate(qType string, answerSchema json.RawMessage, settings QuestionSettings, submission json.RawMessage) (EvaluationResult, error)
+	// CanonicalKey computes a deterministic normalized grouping key for live answer analytics.
+	CanonicalKey(qType string, submission json.RawMessage) (string, error)
 }
