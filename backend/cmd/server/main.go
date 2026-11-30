@@ -3,16 +3,82 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
+	"slices"
+	"strings"
+	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jackc/pgx/v5/pgxpool"
+	goredis "github.com/redis/go-redis/v9"
+
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/admin"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/auth"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/seed"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/system"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/logger"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/ratelimit"
+	platformredis "github.com/cobhamdev91/cobham-quiz/backend/internal/platform/redis"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
+	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
+
+// NewRouter constructs the fully wired Phase 1 HTTP router mounted at /api/v1.
+func NewRouter(
+	cfg config.Config,
+	log *slog.Logger,
+	pool *pgxpool.Pool,
+	rdb *goredis.Client,
+	clk clock.Clock,
+) http.Handler {
+	if clk == nil {
+		clk = clock.RealClock{}
+	}
+	if log == nil {
+		log = logger.New(cfg.LogLevel)
+	}
+
+	q := database.NewQueries(pool)
+	limiter := ratelimit.NewMemoryLimiter(clk, cfg.NetworkMode)
+
+	sysSvc := system.NewService(cfg, q, pool, rdb, nil)
+	sysHandler := system.NewHandler(sysSvc)
+
+	authSvc := auth.NewService(cfg, clk, q, rdb, sysSvc)
+	authMW := auth.NewMiddleware(authSvc)
+	authHandler := auth.NewHandler(authSvc, authMW)
+
+	adminSvc := admin.NewService(pool, q, sysSvc, sysSvc, authSvc, clk)
+	adminHandler := admin.NewHandler(adminSvc)
+
+	r := chi.NewRouter()
+	r.Use(middleware.RequestID)
+	r.Use(middleware.RealIP)
+	r.Use(middleware.Recoverer)
+	r.Use(requestLoggerMiddleware(log, clk))
+	r.Use(corsMiddleware(cfg))
+	r.Use(rateLimitMiddleware(limiter))
+
+	r.Route("/api/v1", func(api chi.Router) {
+		sysHandler.RegisterRoutes(api)
+		authHandler.RegisterRoutes(api)
+		adminHandler.RegisterRoutes(api, authMW)
+	})
+
+	return r
+}
 
 func main() {
 	cfg, err := config.LoadFromEnv()
@@ -27,9 +93,6 @@ func main() {
 		cmd = os.Args[1]
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
 	switch cmd {
 	case "migrate":
 		direction := "up"
@@ -42,6 +105,8 @@ func main() {
 		}
 		log.Info("migration completed", "direction", direction)
 	case "seed":
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
 		pool, err := database.NewPool(ctx, cfg.DatabaseURL)
 		if err != nil {
 			log.Error("connect database failed", "error", err)
@@ -61,6 +126,8 @@ func main() {
 			"questions", report.QuestionsCount,
 		)
 	case "bootstrap-admin":
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
 		pool, err := database.NewPool(ctx, cfg.DatabaseURL)
 		if err != nil {
 			log.Error("connect database failed", "error", err)
@@ -74,9 +141,151 @@ func main() {
 		}
 		log.Info("bootstrap-admin ensured", "email", cfg.BootstrapAdminEmail)
 	case "serve":
-		log.Info("cobham-quiz server scaffold ready", "network_mode", cfg.NetworkMode)
+		runServe(cfg, log)
 	default:
 		fmt.Fprintf(os.Stderr, "unknown subcommand %q (expected: migrate, seed, bootstrap-admin, serve)\n", cmd)
 		os.Exit(2)
+	}
+}
+
+func runServe(cfg config.Config, log *slog.Logger) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Error("connect database failed", "error", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
+
+	rdb, err := platformredis.NewClient(cfg.RedisURL)
+	if err != nil {
+		log.Error("connect redis failed", "error", err)
+		os.Exit(1)
+	}
+	defer func() { _ = rdb.Close() }()
+
+	router := NewRouter(cfg, log, pool, rdb, clock.RealClock{})
+	srv := &http.Server{
+		Addr:              cfg.ServerAddr,
+		Handler:           router,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		log.Info("starting http server", "addr", cfg.ServerAddr, "network_mode", cfg.NetworkMode)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			errCh <- err
+		}
+	}()
+
+	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	select {
+	case err := <-errCh:
+		log.Error("http server error", "error", err)
+		os.Exit(1)
+	case <-sigCtx.Done():
+		log.Info("shutting down http server")
+		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelShutdown()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Error("graceful shutdown failed", "error", err)
+		}
+	}
+}
+
+func requestLoggerMiddleware(log *slog.Logger, clk clock.Clock) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := clk.Now()
+			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
+			next.ServeHTTP(ww, r)
+			log.Info("http_request",
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", ww.Status(),
+				"duration_ms", clk.Now().Sub(start).Milliseconds(),
+				"request_id", middleware.GetReqID(r.Context()),
+			)
+		})
+	}
+}
+
+func corsMiddleware(cfg config.Config) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			origin := strings.TrimRight(r.Header.Get("Origin"), "/")
+			if origin != "" && isOriginAllowed(origin, cfg) {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				w.Header().Set("Vary", "Origin")
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+			}
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func isOriginAllowed(origin string, cfg config.Config) bool {
+	if slices.Contains(cfg.AllowedOrigins, origin) {
+		return true
+	}
+	if !cfg.AllowPrivateLANOrigins {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || host == "127.0.0.1" || host == "::1" || strings.HasSuffix(host, ".local") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsPrivate() || ip.IsLoopback()
+	}
+	return false
+}
+
+func rateLimitMiddleware(limiter ratelimit.Limiter) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1/healthz" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			bucket := "default"
+			if strings.HasPrefix(r.URL.Path, "/api/v1/auth/") {
+				bucket = "auth"
+			}
+			ip, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err != nil {
+				ip = r.RemoteAddr
+			}
+			subjectKey := r.Header.Get("Authorization")
+			if subjectKey == "" {
+				subjectKey = ip + ":" + r.URL.Path
+			}
+			allowed, err := limiter.Allow(r.Context(), subjectKey, ip, bucket)
+			if err != nil {
+				httpx.WriteError(w, apperr.Internal(err))
+				return
+			}
+			if !allowed {
+				httpx.WriteError(w, apperr.New(apperr.ErrRateLimited, http.StatusTooManyRequests, nil))
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
 	}
 }

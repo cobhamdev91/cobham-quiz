@@ -3,6 +3,7 @@ package contracts
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/google/uuid"
 )
@@ -160,4 +161,12 @@ type PolicyInvalidator interface {
 type SessionRevoker interface {
 	// RevokeUserSessions revokes all active refresh tokens and marks user access revoked immediately.
 	RevokeUserSessions(ctx context.Context, userID uuid.UUID) error
+}
+
+// RouteAuth protects HTTP routes with authentication and role checks without coupling feature modules.
+type RouteAuth interface {
+	// RequireAuth verifies the caller's Bearer JWT and active account status.
+	RequireAuth(next http.Handler) http.Handler
+	// RequireRole restricts route access to principals holding one of roles.
+	RequireRole(roles ...string) func(http.Handler) http.Handler
 }
