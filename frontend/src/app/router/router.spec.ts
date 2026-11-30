@@ -76,5 +76,54 @@ describe('app router guards', () => {
 
     expect(router.currentRoute.value.name).toBe('admin')
   })
+
+  it('blocks player without can_create_quiz from /quizzes/new', async () => {
+    const systemStore = useSystemStore()
+    systemStore.loaded = true
+
+    const authStore = useAuthStore()
+    authStore.initialized = true
+    authStore.accessToken = 'player-jwt'
+    authStore.user = {
+      id: 'u-player',
+      email: 'player@cobham.local',
+      username: 'player1',
+      role: 'player',
+      status: 'active',
+      isGuest: false,
+      capabilities: { can_host_room: true, can_create_quiz: false, can_play_public_solo: true },
+    }
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/quizzes/new')
+    await router.isReady()
+
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.query.error).toBe('forbidden')
+  })
+
+  it('allows creator with can_create_quiz to access /quizzes/new', async () => {
+    const systemStore = useSystemStore()
+    systemStore.loaded = true
+
+    const authStore = useAuthStore()
+    authStore.initialized = true
+    authStore.accessToken = 'creator-jwt'
+    authStore.user = {
+      id: 'u-creator',
+      email: 'creator@cobham.local',
+      username: 'creator1',
+      role: 'creator',
+      status: 'active',
+      isGuest: false,
+      capabilities: { can_host_room: true, can_create_quiz: true, can_play_public_solo: true },
+    }
+
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/quizzes/new')
+    await router.isReady()
+
+    expect(router.currentRoute.value.name).toBe('quiz-new')
+  })
 })
 

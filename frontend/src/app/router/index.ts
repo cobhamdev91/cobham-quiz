@@ -46,6 +46,18 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         meta: { requiresAuth: true, requiresAdmin: true },
         component: () => import('@/modules/admin/AdminDashboardView.vue'),
       },
+      {
+        path: '/quizzes/new',
+        name: 'quiz-new',
+        meta: { requiresAuth: true, capability: 'can_create_quiz' },
+        component: () => import('@/modules/quiz/QuizBuilderView.vue'),
+      },
+      {
+        path: '/quizzes/:id/edit',
+        name: 'quiz-edit',
+        meta: { requiresAuth: true, capability: 'can_create_quiz' },
+        component: () => import('@/modules/quiz/QuizBuilderView.vue'),
+      },
     ],
   })
 
