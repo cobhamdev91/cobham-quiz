@@ -407,6 +407,19 @@ func (r *PostgresRepository) ListRoomHistory(ctx context.Context, userID uuid.UU
 	}, nil
 }
 
+// GetUserRole looks up the persisted user role for host-transfer capability checks.
+func (r *PostgresRepository) GetUserRole(ctx context.Context, userID uuid.UUID) (string, error) {
+	var role string
+	err := r.pool.QueryRow(ctx, `SELECT role FROM users WHERE id = $1`, userID).Scan(&role)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", apperr.NotFound(map[string]any{"resource": "user"})
+	}
+	if err != nil {
+		return "", apperr.Internal(err)
+	}
+	return role, nil
+}
+
 func loadHotRoomState(ctx context.Context, q pgQueryer, roomID uuid.UUID, forUpdate bool) (HotRoomState, error) {
 	lockClause := ""
 	if forUpdate {

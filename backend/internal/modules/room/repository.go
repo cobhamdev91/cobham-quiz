@@ -86,4 +86,5 @@ type Repository interface {
 	MutateRoom(ctx context.Context, roomID uuid.UUID, fn func(state *HotRoomState) (*RoomMutationPlan, error)) (HotRoomState, error)
 	LoadSessionResult(ctx context.Context, roomID uuid.UUID, sessionID *uuid.UUID) (LoadedRoomResult, error)
 	ListRoomHistory(ctx context.Context, userID uuid.UUID, filter RoomHistoryFilter) (RoomHistoryResult, error)
+	GetUserRole(ctx context.Context, userID uuid.UUID) (string, error)
 }
