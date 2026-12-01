@@ -111,6 +111,16 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         meta: { requiresAuth: true, requiresRegisteredUser: true },
         component: () => import('@/modules/game/GameHistoryView.vue'),
       },
+      {
+        path: '/rooms',
+        name: 'room-directory',
+        component: () => import('@/modules/room/RoomDirectoryView.vue'),
+      },
+      {
+        path: '/rooms/:code',
+        name: 'room-play',
+        component: () => import('@/modules/room/RoomLobbyPlayView.vue'),
+      },
     ],
   })
 

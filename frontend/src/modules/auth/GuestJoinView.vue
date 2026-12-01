@@ -5,10 +5,12 @@ import { Lock, ShieldAlert } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAuthStore } from '@/shared/stores/authStore'
+import { useRoomStore } from '@/shared/stores/roomStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
 
 const authStore = useAuthStore()
+const roomStore = useRoomStore()
 const systemStore = useSystemStore()
 const router = useRouter()
 const { playSuccess, playError, playNav } = useRetroSfx()
@@ -17,13 +19,27 @@ const nickname = ref('')
 const roomCode = ref('')
 
 async function handleSubmit(): Promise<void> {
-  const ok = await authStore.guestJoin(nickname.value.trim(), roomCode.value.trim())
-  if (ok) {
-    playSuccess()
-    await router.push('/')
-  } else {
+  const code = roomCode.value.trim().toUpperCase()
+  const nick = nickname.value.trim()
+  const ok = await authStore.guestJoin(nick, code)
+  if (!ok) {
     playError()
+    return
   }
+  if (code) {
+    try {
+      const res = await roomStore.joinRoom({ code, nickname: nick })
+      playSuccess()
+      await router.push(`/rooms/${res.room.room.code}`)
+      return
+    } catch {
+      playError()
+      await router.push(`/rooms/${encodeURIComponent(code)}`)
+      return
+    }
+  }
+  playSuccess()
+  await router.push('/')
 }
 </script>
 

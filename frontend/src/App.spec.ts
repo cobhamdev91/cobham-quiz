@@ -17,6 +17,7 @@ function createTestRouter() {
       { path: '/register', name: 'register', component: { template: '<div>Register</div>' } },
       { path: '/guest', name: 'guest', component: { template: '<div>Guest</div>' } },
       { path: '/history', name: 'game-history', component: { template: '<div>History</div>' } },
+      { path: '/rooms', name: 'room-directory', component: { template: '<div>Rooms</div>' } },
       { path: '/admin', name: 'admin', component: { template: '<div>Admin</div>' } },
     ],
   })
