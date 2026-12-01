@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
-import { CheckCircle2, Lock, ShieldAlert, UserPlus, Clock } from 'lucide-vue-next'
+import { CheckCircle2, Clock, Lock, ShieldAlert } from 'lucide-vue-next'
+import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
@@ -9,6 +11,7 @@ import { t } from '@/shared/i18n/vi'
 const authStore = useAuthStore()
 const systemStore = useSystemStore()
 const router = useRouter()
+const { playSuccess, playError, playNav } = useRetroSfx()
 
 const email = ref('')
 const username = ref('')
@@ -22,8 +25,10 @@ async function handleSubmit(): Promise<void> {
   submittedPending.value = false
   const result = await authStore.register(email.value.trim(), username.value.trim(), password.value)
   if (!result.ok) {
+    playError()
     return
   }
+  playSuccess()
   if (result.pendingApproval) {
     submittedPending.value = true
     return
@@ -34,31 +39,32 @@ async function handleSubmit(): Promise<void> {
 
 <template>
   <section class="mx-auto max-w-md px-4 py-10 sm:py-14">
-    <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+    <div class="gba-dialog p-6 sm:p-8">
       <div class="mb-6 flex items-center gap-3">
-        <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-          <UserPlus class="h-5 w-5" aria-hidden="true" />
+        <div
+          class="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-[#1E293B] bg-[#15803D] text-white shadow-[2px_2px_0_#1E293B]"
+        >
+          <PixelIcon name="scroll" size="md" />
         </div>
         <div>
-          <h1 class="text-xl font-bold text-slate-900">{{ t('auth.registerTitle') }}</h1>
-          <p class="text-sm text-slate-600">{{ t('auth.registerSubtitle') }}</p>
+          <h1 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">
+            {{ t('auth.registerTitle') }}
+          </h1>
+          <p class="text-sm text-[#475569]">{{ t('auth.registerSubtitle') }}</p>
         </div>
       </div>
 
       <div
         v-if="isClosed"
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        class="gba-alert-warn p-4 text-sm"
       >
-        <div class="mb-1.5 flex items-center gap-2 font-semibold">
-          <Lock class="h-4 w-4 text-amber-700" aria-hidden="true" />
+        <div class="mb-1.5 flex items-center gap-2 font-bold">
+          <Lock class="h-4 w-4 text-[#78350F]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('auth.registerClosedTitle') }}</span>
         </div>
-        <p class="text-amber-800">{{ t('auth.registerClosedBody') }}</p>
+        <p>{{ t('auth.registerClosedBody') }}</p>
         <div class="mt-4">
-          <RouterLink
-            to="/login"
-            class="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-          >
+          <RouterLink to="/login" class="gba-btn gba-btn-primary" @click="playNav">
             {{ t('auth.goLogin') }}
           </RouterLink>
         </div>
@@ -67,17 +73,14 @@ async function handleSubmit(): Promise<void> {
       <div
         v-else-if="submittedPending"
         role="status"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+        class="gba-alert-success p-4 text-sm"
       >
-        <div class="mb-1.5 flex items-center gap-2 font-semibold">
-          <CheckCircle2 class="h-4 w-4 text-emerald-700" aria-hidden="true" />
+        <div class="mb-1.5 flex items-center gap-2 font-bold">
+          <CheckCircle2 class="h-4 w-4 text-[#15803D]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('auth.registerPendingSuccess') }}</span>
         </div>
         <div class="mt-4">
-          <RouterLink
-            to="/login"
-            class="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-          >
+          <RouterLink to="/login" class="gba-btn gba-btn-primary" @click="playNav">
             {{ t('auth.goLogin') }}
           </RouterLink>
         </div>
@@ -86,24 +89,24 @@ async function handleSubmit(): Promise<void> {
       <div v-else>
         <div
           v-if="isApproval"
-          class="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900"
+          class="gba-alert-warn mb-5 flex items-start gap-2.5 p-3.5 text-sm font-medium"
         >
-          <Clock class="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+          <Clock class="mt-0.5 h-4 w-4 shrink-0 text-[#78350F]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('auth.registerApprovalNotice') }}</span>
         </div>
 
         <div
           v-if="authStore.errorMessage"
           role="alert"
-          class="mb-5 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800"
+          class="gba-alert-error mb-5 flex items-start gap-2.5 p-3.5 text-sm font-medium"
         >
-          <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+          <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ authStore.errorMessage }}</span>
         </div>
 
         <form class="space-y-4" @submit.prevent="handleSubmit">
           <div>
-            <label for="reg-email" class="mb-1.5 block text-sm font-medium text-slate-800">
+            <label for="reg-email" class="mb-1.5 block text-sm font-semibold text-[#1E293B]">
               {{ t('auth.emailLabel') }}
             </label>
             <input
@@ -114,12 +117,12 @@ async function handleSubmit(): Promise<void> {
               autocomplete="email"
               required
               :placeholder="t('auth.emailPlaceholder')"
-              class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              class="gba-input"
             />
           </div>
 
           <div>
-            <label for="reg-username" class="mb-1.5 block text-sm font-medium text-slate-800">
+            <label for="reg-username" class="mb-1.5 block text-sm font-semibold text-[#1E293B]">
               {{ t('auth.usernameLabel') }}
             </label>
             <input
@@ -130,12 +133,12 @@ async function handleSubmit(): Promise<void> {
               autocomplete="username"
               required
               :placeholder="t('auth.usernamePlaceholder')"
-              class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              class="gba-input"
             />
           </div>
 
           <div>
-            <label for="reg-password" class="mb-1.5 block text-sm font-medium text-slate-800">
+            <label for="reg-password" class="mb-1.5 block text-sm font-semibold text-[#1E293B]">
               {{ t('auth.passwordLabel') }}
             </label>
             <input
@@ -147,22 +150,26 @@ async function handleSubmit(): Promise<void> {
               minlength="8"
               required
               :placeholder="t('auth.passwordPlaceholder')"
-              class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+              class="gba-input"
             />
           </div>
 
           <button
             type="submit"
             :disabled="authStore.loading"
-            class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            class="gba-btn gba-btn-primary w-full text-lg"
           >
             {{ authStore.loading ? t('auth.registerLoading') : t('auth.registerSubmit') }}
           </button>
         </form>
 
-        <p class="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 text-sm text-slate-600">
+        <p class="mt-6 flex items-center justify-between border-t-2 border-[#E7DEC0] pt-5 text-sm text-[#475569]">
           <span>{{ t('auth.hasAccount') }}</span>
-          <RouterLink to="/login" class="font-semibold text-teal-700 hover:text-teal-800">
+          <RouterLink
+            to="/login"
+            class="inline-flex min-h-11 items-center font-semibold text-[#1D4ED8] underline decoration-2 underline-offset-4 hover:text-[#1E3A8A]"
+            @click="playNav"
+          >
             {{ t('auth.goLogin') }}
           </RouterLink>
         </p>

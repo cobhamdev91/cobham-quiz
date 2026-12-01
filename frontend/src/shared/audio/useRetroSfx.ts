@@ -60,16 +60,20 @@ function getAudioContext(): AudioContext | null {
       }
       return sharedAudioContext
     }
-    const win = window as Window & { webkitAudioContext?: AudioContextConstructor }
+    const win = window as unknown as {
+      AudioContext?: AudioContextConstructor
+      webkitAudioContext?: AudioContextConstructor
+    }
     const AudioCtor = win.AudioContext ?? win.webkitAudioContext
     if (!AudioCtor) {
       return null
     }
-    sharedAudioContext = new AudioCtor()
-    if (sharedAudioContext.state === 'suspended') {
-      void Promise.resolve(sharedAudioContext.resume()).catch(() => undefined)
+    const ctx = new AudioCtor()
+    sharedAudioContext = ctx
+    if (ctx.state === 'suspended') {
+      void Promise.resolve(ctx.resume()).catch(() => undefined)
     }
-    return sharedAudioContext
+    return ctx
   } catch {
     return null
   }
