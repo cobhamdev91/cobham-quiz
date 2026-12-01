@@ -14,6 +14,7 @@ function createTestRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: HomeView },
+      { path: '/play/:quizId', name: 'play-setup', component: { template: '<div>Play</div>' } },
       { path: '/quizzes/new', name: 'quiz-new', component: { template: '<div>New</div>' } },
       { path: '/quizzes/:id/edit', name: 'quiz-edit', component: { template: '<div>Edit</div>' } },
       { path: '/guest', name: 'guest', component: { template: '<div>Guest</div>' } },
@@ -51,7 +52,7 @@ describe('HomeView', () => {
       role: 'creator',
       status: 'active',
       isGuest: false,
-      capabilities: { can_create_quiz: true },
+      capabilities: { can_create_quiz: true, can_play_public_solo: true },
     }
 
     const quizStore = useQuizStore()
@@ -102,6 +103,7 @@ describe('HomeView', () => {
     expect(wrapper.find('select').exists()).toBe(false)
 
     const card = wrapper.get('article')
+    expect(card.text()).toContain(t('home.playSoloBtn'))
     expect(card.text()).toContain(t('home.duplicateQuizBtn'))
     expect(card.text()).toContain(t('home.editQuizBtn'))
     expect(card.text()).not.toContain(t('builder.deleteQuizBtn'))
@@ -110,6 +112,49 @@ describe('HomeView', () => {
     expect(heroCreateBtn.classes()).toContain('gba-btn')
     expect(heroCreateBtn.classes()).not.toContain('gba-btn-compact')
     expect(card.get('a[href="/quizzes/quiz-1/edit"]').classes()).toContain('gba-btn-compact')
+  })
+
+  it('enforces can_play_public_solo for signed-in accounts independently from allowAnonymousSolo', async () => {
+    const authStore = useAuthStore()
+    const systemStore = useSystemStore()
+    systemStore.capabilities.allowAnonymousSolo = true
+    authStore.accessToken = 'player-jwt'
+    authStore.user = {
+      id: 'u-player',
+      role: 'player',
+      isGuest: false,
+      capabilities: { can_play_public_solo: false },
+    }
+
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(HomeView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    const card = wrapper.get('article')
+    expect(card.find('a[href="/play/quiz-1"]').exists()).toBe(false)
+    expect(card.text()).toContain(t('game.setup.soloDisabledNotice'))
+  })
+
+  it('shows anonymous solo disabled notice when allowAnonymousSolo is false for anonymous or guest callers', async () => {
+    const authStore = useAuthStore()
+    const systemStore = useSystemStore()
+    systemStore.capabilities.allowAnonymousSolo = false
+    authStore.accessToken = null
+    authStore.user = null
+
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(HomeView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    const card = wrapper.get('article')
+    expect(card.find('a[href="/play/quiz-1"]').exists()).toBe(false)
+    expect(card.text()).toContain(t('home.anonymousSoloDisabled'))
   })
 
   it('switches between Discover and Mine tabs using .gba-tab-active and triggers chiptune select SFX', async () => {

@@ -23,6 +23,7 @@ import (
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/admin"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/auth"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/game"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/media"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/quiz"
@@ -97,6 +98,19 @@ func NewRouterWithStorage(
 	mediaSvc := media.NewService(q, store, cfg.MinIOBucket)
 	mediaHandler := media.NewHandler(mediaSvc)
 
+	gameRepo := game.NewPostgresRepository(pool)
+	gameCache := game.NewRedisHotStateCache(rdb)
+	gameSvc := game.NewService(
+		gameRepo,
+		gameCache,
+		game.NewDefaultModeRegistry(),
+		game.NewDefaultScoringPipeline(),
+		qEngine,
+		sysSvc,
+		clk,
+	)
+	gameHandler := game.NewHandler(gameSvc, cfg.CookieSecure)
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
@@ -110,6 +124,7 @@ func NewRouterWithStorage(
 		adminHandler.RegisterRoutes(api, authMW)
 		quizHandler.RegisterRoutes(api, authMW)
 		mediaHandler.RegisterRoutes(api, r, authMW)
+		gameHandler.RegisterRoutes(api, authMW)
 	})
 
 	return r
@@ -266,7 +281,7 @@ func corsMiddleware(cfg config.Config) func(http.Handler) http.Handler {
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Session-Player-Token")
 			}
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)

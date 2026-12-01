@@ -584,3 +584,380 @@ func TestQuizRoutes_CapabilityPolicyLiveEnforcement(t *testing.T) {
 		}
 	}
 }
+
+func TestPhase3SoloGameEngineEndToEnd(t *testing.T) {
+	handler, rdb, clk := setupIntegrationServer(t)
+	ctx := context.Background()
+
+	adminToken, _, _ := loginAs(t, handler, "admin@cobham.local", "AdminPass123!")
+
+	// Register a regular learner account
+	regRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"email":    "soloplayer@cobham.local",
+		"username": "soloplayer",
+		"password": "Password123!",
+	}, "")
+	if regRec.Code != http.StatusCreated {
+		t.Fatalf("register soloplayer failed (%d): %s", regRec.Code, regRec.Body.String())
+	}
+	playerToken, _, _ := loginAs(t, handler, "soloplayer", "Password123!")
+
+	// Admin creates a quiz containing topics and all 6 question types
+	quizRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes", map[string]any{
+		"categorySlug": "study",
+		"title":        "Bộ đề E2E 6 loại câu hỏi",
+		"visibility":   "public",
+	}, adminToken)
+	if quizRec.Code != http.StatusCreated {
+		t.Fatalf("create quiz (%d): %s", quizRec.Code, quizRec.Body.String())
+	}
+	var qzResp struct {
+		Quiz struct {
+			ID string `json:"id"`
+		} `json:"quiz"`
+	}
+	if err := json.Unmarshal(quizRec.Body.Bytes(), &qzResp); err != nil {
+		t.Fatalf("decode quiz: %v", err)
+	}
+	quizID := qzResp.Quiz.ID
+
+	topRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes/"+quizID+"/topics", map[string]any{
+		"title": "Chuyên đề Tổng hợp",
+	}, adminToken)
+	if topRec.Code != http.StatusCreated {
+		t.Fatalf("create topic (%d): %s", topRec.Code, topRec.Body.String())
+	}
+	var topResp struct {
+		Topic struct {
+			ID string `json:"id"`
+		} `json:"topic"`
+	}
+	_ = json.Unmarshal(topRec.Body.Bytes(), &topResp)
+	topicID := topResp.Topic.ID
+
+	questionsSpec := []map[string]any{
+		{
+			"topicId": topicID,
+			"type":    contracts.QuestionTypeSingleChoice,
+			"content": map[string]any{
+				"text":    "Thủ đô Việt Nam?",
+				"options": []map[string]any{{"id": "a", "text": "Hà Nội"}, {"id": "b", "text": "Huế"}},
+			},
+			"answerSchema": map[string]any{"correctOptionId": "a"},
+			"settings":     map[string]any{"difficulty": "easy", "basePoints": 100, "timeLimit": 20},
+			"explanation":  "Hà Nội là thủ đô.",
+		},
+		{
+			"topicId": topicID,
+			"type":    contracts.QuestionTypeMultipleChoice,
+			"content": map[string]any{
+				"text":    "Chọn các số chẵn",
+				"options": []map[string]any{{"id": "a", "text": "2"}, {"id": "b", "text": "3"}, {"id": "c", "text": "4"}},
+			},
+			"answerSchema": map[string]any{"correctOptionIds": []string{"a", "c"}},
+			"settings":     map[string]any{"difficulty": "medium", "basePoints": 100, "timeLimit": 25, "partialCredit": true},
+			"explanation":  "2 và 4 là số chẵn.",
+		},
+		{
+			"topicId":      topicID,
+			"type":         contracts.QuestionTypeTrueFalse,
+			"content":      map[string]any{"text": "Nước sôi ở 100 độ C?"},
+			"answerSchema": map[string]any{"correctValue": true},
+			"settings":     map[string]any{"difficulty": "easy", "basePoints": 100, "timeLimit": 20},
+		},
+		{
+			"topicId":      topicID,
+			"type":         contracts.QuestionTypeShortAnswer,
+			"content":      map[string]any{"text": "Đơn vị tiền tệ Nhật Bản?"},
+			"answerSchema": map[string]any{"acceptedAnswers": []string{"JPY", "Yen"}, "caseSensitive": false, "trimWhitespace": true},
+			"settings":     map[string]any{"difficulty": "easy", "basePoints": 100, "timeLimit": 20},
+		},
+		{
+			"topicId":      topicID,
+			"type":         contracts.QuestionTypeFillBlank,
+			"content":      map[string]any{"template": "Việt Nam thuộc khu vực {{b1}}."},
+			"answerSchema": map[string]any{"blanks": map[string]any{"b1": map[string]any{"acceptedAnswers": []string{"Đông Nam Á"}, "caseSensitive": false, "trimWhitespace": true}}},
+			"settings":     map[string]any{"difficulty": "medium", "basePoints": 100, "timeLimit": 25},
+		},
+		{
+			"topicId": topicID,
+			"type":    contracts.QuestionTypeMatching,
+			"content": map[string]any{
+				"text":       "Ghép quốc gia và mã ISO",
+				"leftItems":  []map[string]any{{"id": "l1", "text": "Việt Nam"}, {"id": "l2", "text": "Nhật Bản"}},
+				"rightItems": []map[string]any{{"id": "r1", "text": "VN"}, {"id": "r2", "text": "JP"}},
+			},
+			"answerSchema": map[string]any{"pairs": map[string]any{"l1": "r1", "l2": "r2"}},
+			"settings":     map[string]any{"difficulty": "hard", "basePoints": 100, "timeLimit": 30},
+		},
+	}
+
+	submissionsByType := map[string]any{
+		contracts.QuestionTypeSingleChoice:   map[string]any{"selectedOptionId": "a"},
+		contracts.QuestionTypeMultipleChoice: map[string]any{"selectedOptionIds": []string{"a", "c"}},
+		contracts.QuestionTypeTrueFalse:      map[string]any{"value": true},
+		contracts.QuestionTypeShortAnswer:    map[string]any{"text": "jpy"},
+		contracts.QuestionTypeFillBlank:      map[string]any{"blanks": map[string]any{"b1": "Đông Nam Á"}},
+		contracts.QuestionTypeMatching:       map[string]any{"pairs": map[string]any{"l1": "r1", "l2": "r2"}},
+	}
+
+	var firstQuestionID string
+	for idx, spec := range questionsSpec {
+		addRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes/"+quizID+"/questions", spec, adminToken)
+		if addRec.Code != http.StatusCreated {
+			t.Fatalf("add q %d (%d): %s", idx, addRec.Code, addRec.Body.String())
+		}
+		if idx == 0 {
+			var qResp struct {
+				Question struct {
+					ID string `json:"id"`
+				} `json:"question"`
+			}
+			_ = json.Unmarshal(addRec.Body.Bytes(), &qResp)
+			firstQuestionID = qResp.Question.ID
+		}
+	}
+
+	pubRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes/"+quizID+"/publish", nil, adminToken)
+	if pubRec.Code != http.StatusOK {
+		t.Fatalf("publish quiz (%d): %s", pubRec.Code, pubRec.Body.String())
+	}
+
+	// Verify game modes listing
+	modesRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/game-modes", nil, "")
+	if modesRec.Code != http.StatusOK {
+		t.Fatalf("GET /game-modes (%d): %s", modesRec.Code, modesRec.Body.String())
+	}
+
+	// Player starts a classic session
+	startRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions", map[string]any{
+		"quizId": quizID,
+		"mode":   "classic",
+		"rules":  map[string]any{"shuffleQuestions": false, "shuffleOptions": false},
+	}, playerToken)
+	if startRec.Code != http.StatusCreated {
+		t.Fatalf("POST /sessions (%d): %s", startRec.Code, startRec.Body.String())
+	}
+	var startResp struct {
+		Session struct {
+			ID              string `json:"id"`
+			Status          string `json:"status"`
+			TotalQuestions  int    `json:"totalQuestions"`
+			CurrentQuestion *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"currentQuestion"`
+		} `json:"session"`
+	}
+	if err := json.Unmarshal(startRec.Body.Bytes(), &startResp); err != nil {
+		t.Fatalf("decode startResp: %v", err)
+	}
+	sessionID := startResp.Session.ID
+
+	// Anti-leak: active GET /sessions/{id} must not expose answerSchema
+	getRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/sessions/"+sessionID, nil, playerToken)
+	if getRec.Code != http.StatusOK || bytes.Contains(getRec.Body.Bytes(), []byte("correctOptionId")) {
+		t.Fatalf("GET session failed or leaked answerSchema: (%d) %s", getRec.Code, getRec.Body.String())
+	}
+
+	// Pause & Resume
+	clk.Advance(2 * time.Second)
+	pauseRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+sessionID+"/pause", map[string]any{}, playerToken)
+	if pauseRec.Code != http.StatusOK {
+		t.Fatalf("pause failed (%d): %s", pauseRec.Code, pauseRec.Body.String())
+	}
+	clk.Advance(5 * time.Minute)
+	resRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+sessionID+"/resume", map[string]any{}, playerToken)
+	if resRec.Code != http.StatusOK {
+		t.Fatalf("resume failed (%d): %s", resRec.Code, resRec.Body.String())
+	}
+
+	// Answer all 6 question types sequentially (testing idempotent retry on Q0)
+	currQ := startResp.Session.CurrentQuestion
+	for step := 0; step < 6; step++ {
+		if currQ == nil {
+			t.Fatalf("nil currentQuestion at step %d", step)
+		}
+		clk.Advance(2 * time.Second)
+		payload := map[string]any{
+			"sessionQuestionId": currQ.ID,
+			"idempotencyKey":    fmt.Sprintf("step-%d", step),
+			"submission":        submissionsByType[currQ.Type],
+		}
+		ansRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+sessionID+"/answers", payload, playerToken)
+		if ansRec.Code != http.StatusOK {
+			t.Fatalf("submit answer step %d (%s) failed (%d): %s", step, currQ.Type, ansRec.Code, ansRec.Body.String())
+		}
+		if step == 0 {
+			replayRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+sessionID+"/answers", payload, playerToken)
+			if replayRec.Code != http.StatusOK || !bytes.Contains(replayRec.Body.Bytes(), []byte(`"idempotentReplay":true`)) {
+				t.Fatalf("expected idempotentReplay=true (%d): %s", replayRec.Code, replayRec.Body.String())
+			}
+		}
+
+		nextRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+sessionID+"/next", map[string]any{}, playerToken)
+		if nextRec.Code != http.StatusOK {
+			t.Fatalf("next step %d failed (%d): %s", step, nextRec.Code, nextRec.Body.String())
+		}
+		var nextEnv struct {
+			Session struct {
+				Status          string `json:"status"`
+				CurrentQuestion *struct {
+					ID   string `json:"id"`
+					Type string `json:"type"`
+				} `json:"currentQuestion"`
+			} `json:"session"`
+		}
+		_ = json.Unmarshal(nextRec.Body.Bytes(), &nextEnv)
+		currQ = nextEnv.Session.CurrentQuestion
+		if step == 5 && nextEnv.Session.Status != "completed" {
+			t.Fatalf("expected completed after final /next, got %s", nextEnv.Session.Status)
+		}
+	}
+
+	// Flush Redis hot cache cleanly to prove durable PostgreSQL cold-cache fallback on GET /result & /history
+	if rdb != nil {
+		_ = rdb.Del(ctx, "game:session:"+sessionID).Err()
+	}
+
+	resultRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/sessions/"+sessionID+"/result", nil, playerToken)
+	if resultRec.Code != http.StatusOK {
+		t.Fatalf("GET /result (%d): %s", resultRec.Code, resultRec.Body.String())
+	}
+	var resultEnv struct {
+		Result struct {
+			Summary struct {
+				CorrectCount    int     `json:"correctCount"`
+				AccuracyPercent float64 `json:"accuracyPercent"`
+				Rank            string  `json:"rank"`
+			} `json:"summary"`
+			TopicBreakdown []any `json:"topicBreakdown"`
+		} `json:"result"`
+	}
+	_ = json.Unmarshal(resultRec.Body.Bytes(), &resultEnv)
+	if resultEnv.Result.Summary.CorrectCount != 6 || resultEnv.Result.Summary.Rank != "S" || len(resultEnv.Result.TopicBreakdown) != 1 {
+		t.Fatalf("unexpected E2E result: %+v", resultEnv)
+	}
+
+	histRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/sessions/history", nil, playerToken)
+	if histRec.Code != http.StatusOK || !bytes.Contains(histRec.Body.Bytes(), []byte(sessionID)) {
+		t.Fatalf("GET /sessions/history missing session (%d): %s", histRec.Code, histRec.Body.String())
+	}
+
+	// Practice flag + progress summary + targeted flagged replay
+	flagRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/progress/questions/"+firstQuestionID+"/flag", map[string]any{"flagged": true}, playerToken)
+	if flagRec.Code != http.StatusOK {
+		t.Fatalf("POST flag failed (%d): %s", flagRec.Code, flagRec.Body.String())
+	}
+	progRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/quizzes/"+quizID+"/progress-summary", nil, playerToken)
+	if progRec.Code != http.StatusOK || !bytes.Contains(progRec.Body.Bytes(), []byte(`"flaggedCount":1`)) || !bytes.Contains(progRec.Body.Bytes(), []byte(`"wrongOrFlaggedCount":1`)) {
+		t.Fatalf("progress summary mismatch (%d): %s", progRec.Code, progRec.Body.String())
+	}
+
+	// Anonymous solo with HttpOnly cookie + rogue unauthorized request rejected (403)
+	anonStart := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions", map[string]any{
+		"quizId":      quizID,
+		"mode":        "time_attack",
+		"displayName": "Khach E2E",
+	}, "")
+	if anonStart.Code != http.StatusCreated {
+		t.Fatalf("anon CreateSession (%d): %s", anonStart.Code, anonStart.Body.String())
+	}
+	var anonStartEnv struct {
+		Session struct {
+			ID string `json:"id"`
+		} `json:"session"`
+	}
+	_ = json.Unmarshal(anonStart.Body.Bytes(), &anonStartEnv)
+	anonCookies := anonStart.Result().Cookies()
+
+	rogueGet := doJSONRequest(t, handler, http.MethodGet, "/api/v1/sessions/"+anonStartEnv.Session.ID, nil, playerToken)
+	if rogueGet.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 for rogue caller on anon session, got %d", rogueGet.Code)
+	}
+	cookieGet := doJSONRequest(t, handler, http.MethodGet, "/api/v1/sessions/"+anonStartEnv.Session.ID, nil, "", anonCookies...)
+	if cookieGet.Code != http.StatusOK {
+		t.Fatalf("expected 200 with cobham_solo_token cookie, got %d: %s", cookieGet.Code, cookieGet.Body.String())
+	}
+
+	// Survival PG+Redis E2E: wrong answer deducts life -> elimination completes cleanly
+	survStart := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions", map[string]any{
+		"quizId": quizID,
+		"mode":   "survival",
+		"rules":  map[string]any{"maxLives": 1, "shuffleQuestions": false},
+	}, playerToken)
+	if survStart.Code != http.StatusCreated {
+		t.Fatalf("survival CreateSession (%d): %s", survStart.Code, survStart.Body.String())
+	}
+	var survEnv struct {
+		Session struct {
+			ID              string `json:"id"`
+			CurrentQuestion *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"currentQuestion"`
+		} `json:"session"`
+	}
+	_ = json.Unmarshal(survStart.Body.Bytes(), &survEnv)
+	wrongSub := map[string]any{"value": false}
+	if survEnv.Session.CurrentQuestion != nil {
+		switch survEnv.Session.CurrentQuestion.Type {
+		case contracts.QuestionTypeSingleChoice:
+			wrongSub = map[string]any{"selectedOptionId": "wrong_id"}
+		case contracts.QuestionTypeMultipleChoice:
+			wrongSub = map[string]any{"selectedOptionIds": []string{"wrong_id"}}
+		case contracts.QuestionTypeShortAnswer:
+			wrongSub = map[string]any{"text": "__wrong__"}
+		case contracts.QuestionTypeFillBlank:
+			wrongSub = map[string]any{"answers": map[string]string{"b1": "__wrong__"}}
+		case contracts.QuestionTypeMatching:
+			wrongSub = map[string]any{"pairs": map[string]string{}}
+		}
+	}
+	killResp := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+survEnv.Session.ID+"/answers", map[string]any{
+		"sessionQuestionId": survEnv.Session.CurrentQuestion.ID,
+		"idempotencyKey":    "surv-e2e-kill",
+		"submission":        wrongSub,
+	}, playerToken)
+	if killResp.Code != http.StatusOK || !bytes.Contains(killResp.Body.Bytes(), []byte(`"status":"eliminated"`)) {
+		t.Fatalf("expected survival elimination in PG+Redis E2E (%d): %s", killResp.Code, killResp.Body.String())
+	}
+
+	// Free-sheet PG+Redis E2E: PUT /drafts survives cold DB load + Finish grades deterministically
+	fsStart := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions", map[string]any{
+		"quizId": quizID,
+		"mode":   "time_attack",
+		"rules":  map[string]any{"navigationMode": "free_sheet", "allowAnswerChange": true, "revealTiming": "on_game_end", "shuffleQuestions": false},
+	}, playerToken)
+	if fsStart.Code != http.StatusCreated {
+		t.Fatalf("free_sheet CreateSession (%d): %s", fsStart.Code, fsStart.Body.String())
+	}
+	var fsEnv struct {
+		Session struct {
+			ID        string `json:"id"`
+			Questions []struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"questions"`
+		} `json:"session"`
+	}
+	_ = json.Unmarshal(fsStart.Body.Bytes(), &fsEnv)
+	if len(fsEnv.Session.Questions) != 6 {
+		t.Fatalf("expected 6 upfront free_sheet questions, got %d", len(fsEnv.Session.Questions))
+	}
+	firstFS := fsEnv.Session.Questions[0]
+	putDraft := doJSONRequest(t, handler, http.MethodPut, "/api/v1/sessions/"+fsEnv.Session.ID+"/drafts", map[string]any{
+		"sessionQuestionId": firstFS.ID,
+		"submission":        submissionsByType[firstFS.Type],
+	}, playerToken)
+	if putDraft.Code != http.StatusOK {
+		t.Fatalf("PUT /drafts (%d): %s", putDraft.Code, putDraft.Body.String())
+	}
+	if rdb != nil {
+		_ = rdb.Del(ctx, "game:session:"+fsEnv.Session.ID).Err()
+	}
+	fsFinish := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+fsEnv.Session.ID+"/finish", map[string]any{}, playerToken)
+	if fsFinish.Code != http.StatusOK || !bytes.Contains(fsFinish.Body.Bytes(), []byte(`"correctCount":1`)) {
+		t.Fatalf("expected cold PG free_sheet finish to grade 1 draft correct (%d): %s", fsFinish.Code, fsFinish.Body.String())
+	}
+}

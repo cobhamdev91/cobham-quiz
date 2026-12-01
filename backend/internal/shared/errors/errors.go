@@ -45,6 +45,20 @@ const (
 	ErrMediaTooLarge = "ERR_MEDIA_TOO_LARGE"
 	// ErrMediaUnsupportedType indicates an uploaded file uses a disallowed or mismatched MIME type.
 	ErrMediaUnsupportedType = "ERR_MEDIA_UNSUPPORTED_TYPE"
+	// ErrGameModeNotFound indicates an unknown or unsupported game mode identifier.
+	ErrGameModeNotFound = "ERR_GAME_MODE_NOT_FOUND"
+	// ErrSessionCompleted indicates an operation targeting a game session that has already finished.
+	ErrSessionCompleted = "ERR_SESSION_COMPLETED"
+	// ErrSessionPaused indicates a gameplay mutation attempted while the session is paused.
+	ErrSessionPaused = "ERR_SESSION_PAUSED"
+	// ErrSessionNotPaused indicates a resume request attempted on a session that is not paused.
+	ErrSessionNotPaused = "ERR_SESSION_NOT_PAUSED"
+	// ErrQuestionExpired indicates an answer submission for an expired or non-current question.
+	ErrQuestionExpired = "ERR_QUESTION_EXPIRED"
+	// ErrNoMatchingQuestions indicates no playable questions match the quiz or selected filter rules.
+	ErrNoMatchingQuestions = "ERR_NO_MATCHING_QUESTIONS"
+	// ErrPlayerEliminated indicates a survival or knockout participant with zero remaining lives attempted an action.
+	ErrPlayerEliminated = "ERR_PLAYER_ELIMINATED"
 	// ErrInternal indicates an unexpected internal server failure.
 	ErrInternal = "ERR_INTERNAL"
 )
