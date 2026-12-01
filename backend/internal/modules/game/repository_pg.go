@@ -405,6 +405,7 @@ func (r *PostgresRepository) ListHistory(ctx context.Context, userID uuid.UUID, 
 		SELECT COUNT(*)
 		FROM game_sessions gs
 		WHERE gs.host_user_id = $1
+		  AND gs.room_id IS NULL
 		  AND ($2 = '' OR gs.mode = $2)
 		  AND ($3 = '' OR gs.status = $3)
 	`, userID, mode, status).Scan(&total); err != nil {
@@ -430,6 +431,7 @@ func (r *PostgresRepository) ListHistory(ctx context.Context, userID uuid.UUID, 
 		JOIN session_players sp ON sp.session_id = gs.id AND sp.user_id = $1
 		LEFT JOIN game_results gr ON gr.session_id = gs.id
 		WHERE gs.host_user_id = $1
+		  AND gs.room_id IS NULL
 		  AND ($2 = '' OR gs.mode = $2)
 		  AND ($3 = '' OR gs.status = $3)
 		ORDER BY gs.created_at DESC

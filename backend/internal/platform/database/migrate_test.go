@@ -123,4 +123,37 @@ func TestMigrationsIncludePhase3GameEngine(t *testing.T) {
 	if !strings.Contains(string(down4Bytes), "DROP COLUMN IF EXISTS free_sheet_drafts") {
 		t.Fatalf("expected DROP COLUMN free_sheet_drafts in 000004 down migration")
 	}
+
+	if apperr.ErrRoomNotFound != "ERR_ROOM_NOT_FOUND" ||
+		apperr.ErrRoomLocked != "ERR_ROOM_LOCKED" ||
+		apperr.ErrRoomFull != "ERR_ROOM_FULL" ||
+		apperr.ErrRoomPasscodeInvalid != "ERR_ROOM_PASSCODE_INVALID" ||
+		apperr.ErrLateJoinDisabled != "ERR_LATE_JOIN_DISABLED" ||
+		apperr.ErrMemberKicked != "ERR_MEMBER_KICKED" {
+		t.Fatalf("unexpected Phase 4 room error constants")
+	}
+	up5Bytes, err := migrations.Files.ReadFile("000005_phase4_multiplayer_rooms.up.sql")
+	if err != nil {
+		t.Fatalf("read 000005 up migration: %v", err)
+	}
+	down5Bytes, err := migrations.Files.ReadFile("000005_phase4_multiplayer_rooms.down.sql")
+	if err != nil {
+		t.Fatalf("read 000005 down migration: %v", err)
+	}
+	for _, needle := range []string{
+		"active_session_id",
+		"player_token_hash",
+		"round_phase",
+		"question_ended_at",
+		"forfeited_by_member_id",
+		"idx_player_answers_team_question",
+		"room_member_id",
+	} {
+		if !strings.Contains(string(up5Bytes), needle) {
+			t.Fatalf("expected %q in 000005 up migration", needle)
+		}
+	}
+	if !strings.Contains(string(down5Bytes), "DROP INDEX IF EXISTS idx_player_answers_team_question") {
+		t.Fatalf("expected unique partial index drop in 000005 down migration")
+	}
 }

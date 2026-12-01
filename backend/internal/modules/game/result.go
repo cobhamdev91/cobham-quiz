@@ -29,6 +29,19 @@ func ComputeResult(
 	answers []PlayerAnswerRecord,
 	player SessionPlayerRecord,
 ) (GameResultSummary, []TopicBreakdownItem) {
+	requiresTotal := handler != nil && handler.RequiresTotalDenominator()
+	return ComputeResultForScope(requiresTotal, rules, startedAt, endedAt, questions, answers, player)
+}
+
+// ComputeResultForScope computes KPI summary and per-topic breakdown given an explicit total-denominator toggle.
+func ComputeResultForScope(
+	requiresTotal bool,
+	rules SessionRules,
+	startedAt, endedAt time.Time,
+	questions []SessionQuestionSnapshot,
+	answers []PlayerAnswerRecord,
+	player SessionPlayerRecord,
+) (GameResultSummary, []TopicBreakdownItem) {
 	answerByQ := make(map[uuid.UUID]PlayerAnswerRecord, len(answers))
 	for _, a := range answers {
 		answerByQ[a.SessionQuestionID] = a
@@ -106,7 +119,6 @@ func ComputeResult(
 		unansweredCount = 0
 	}
 
-	requiresTotal := handler != nil && handler.RequiresTotalDenominator()
 	denom := answeredCount + skippedCount + timedOutCount
 	if requiresTotal {
 		denom = totalQ
