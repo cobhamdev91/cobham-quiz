@@ -324,7 +324,7 @@ async function handleCaptainLock(): Promise<void> {
               @click="handleSubmitIndividual"
             >
               <Send class="h-4 w-4" />
-              <span>{{ t('game.session.submitAnswer') }}</span>
+              <span>{{ t('game.hud.submitBtn') }}</span>
             </button>
           </div>
         </div>
