@@ -1669,7 +1669,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
+              $ref: "#/components/schemas/UpdateRoomRequest"
       responses:
         "200":
           description: Updated room snapshot
@@ -2026,6 +2026,40 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RoomResultDetail"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
+
+  /ws:
+    get:
+      tags: [Room]
+      summary: Realtime multiplayer WebSocket gateway (mounted at root /ws)
+      description: >
+        Upgrades to full-duplex WebSocket using Sec-WebSocket-Protocol subprotocols
+        `cobham-ws`, optional `bearer.<jwt>`, and optional `member.<token>` (no tokens in URL query string).
+        Emits signed `WSEnvelope` events (`room:state`, `game:start`, `question:show`, `answer:accepted`,
+        `opponent:status`, `team:draft_update`, `team:signal`, `answer:result`, `leaderboard:update`,
+        `player:eliminated`, `team:eliminated`, `room:kicked`, `game:finish`, `pong`).
+      servers:
+        - url: /
+          description: Root WebSocket upgrade endpoint
+      parameters:
+        - in: query
+          name: roomId
+          required: true
+          schema:
+            type: string
+            description: Room UUID or 6-character code
+      responses:
+        "101":
+          description: Switching Protocols (negotiates `cobham-ws`)
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
 
 components:
   securitySchemes:
@@ -2087,6 +2121,12 @@ components:
                 - ERR_QUESTION_EXPIRED
                 - ERR_NO_MATCHING_QUESTIONS
                 - ERR_PLAYER_ELIMINATED
+                - ERR_ROOM_NOT_FOUND
+                - ERR_ROOM_LOCKED
+                - ERR_ROOM_FULL
+                - ERR_ROOM_PASSCODE_INVALID
+                - ERR_LATE_JOIN_DISABLED
+                - ERR_MEMBER_KICKED
                 - ERR_INTERNAL
             params:
               type: object
@@ -3476,18 +3516,33 @@ components:
         allowLateJoin: { type: boolean }
         createdAt: { type: string, format: date-time }
 
+    UpdateRoomRequest:
+      type: object
+      properties:
+        quizId: { type: string, format: uuid }
+        mode: { type: string, enum: [speed_race, one_vs_one, live_quiz, team_coop] }
+        config: { $ref: "#/components/schemas/RoomConfig" }
+        passcode: { type: string }
+        clearPasscode: { type: boolean }
+        networkMode: { type: string, enum: [lan, public] }
+        hostParticipates: { type: boolean }
+        allowLateJoin: { type: boolean }
+        maxPlayers: { type: integer }
+
     RoomDirectoryResult:
       type: object
-      required: [items, total]
+      required: [items, total, limit, offset]
       properties:
         items:
           type: array
           items: { $ref: "#/components/schemas/RoomDirectoryItem" }
         total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
 
     RoomRecord:
       type: object
-      required: [id, code, mode, status, hostParticipates, isLocked, allowLateJoin, teamsLocked, maxPlayers, hasPasscode]
+      required: [id, code, quizTitle, mode, status, hostParticipates, isLocked, allowLateJoin, teamsLocked, maxPlayers, hasPasscode, networkMode, config, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -3505,23 +3560,30 @@ components:
         status: { type: string }
         activeSessionId: { type: string, format: uuid }
         config: { $ref: "#/components/schemas/RoomConfig" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     RoomMemberRecord:
       type: object
-      required: [id, roomId, displayName, role, status, online]
+      required: [id, roomId, displayName, role, status, online, lastSeenAt, joinedAt]
       properties:
         id: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         userId: { type: string, format: uuid }
+        guestId: { type: string, format: uuid }
         displayName: { type: string }
         role: { type: string, enum: [host, player] }
         status: { type: string, enum: [active, left, kicked] }
         teamId: { type: string, format: uuid }
+        isReady: { type: boolean }
         online: { type: boolean }
+        lastSeenAt: { type: string, format: date-time }
+        disconnectedAt: { type: string, format: date-time }
+        joinedAt: { type: string, format: date-time }
 
     RoomTeamRecord:
       type: object
-      required: [id, roomId, name, color, score, streak, remainingLives, status]
+      required: [id, roomId, name, color, orderIndex, score, streak, remainingLives, status, createdAt]
       properties:
         id: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
@@ -3533,10 +3595,136 @@ components:
         streak: { type: integer }
         remainingLives: { type: integer }
         status: { type: string, enum: [active, eliminated] }
+        createdAt: { type: string, format: date-time }
+
+    RoomSessionRecord:
+      type: object
+      required: [id, roomId, quizTitle, mode, rules, status, roundPhase, version, currentQuestionIndex, totalQuestions, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        quizId: { type: string, format: uuid }
+        quizTitle: { type: string }
+        hostUserId: { type: string, format: uuid }
+        mode: { type: string }
+        rules: { $ref: "#/components/schemas/RoomConfig" }
+        status: { type: string }
+        roundPhase: { type: string, enum: [waiting, question_active, question_ended, completed] }
+        version: { type: integer, format: int64 }
+        currentQuestionIndex: { type: integer }
+        totalQuestions: { type: integer }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        questionStartedAt: { type: string, format: date-time }
+        questionDeadlineAt: { type: string, format: date-time }
+        questionEndedAt: { type: string, format: date-time }
+        forfeitedByMemberId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+
+    PublicLeaderboardEntry:
+      type: object
+      required: [rank, memberId, displayName, score, streak, bestStreak, remainingLives, status, correctCount, answeredCount, totalLatencyMs, hasSubmitted]
+      properties:
+        rank: { type: integer }
+        memberId: { type: string, format: uuid }
+        displayName: { type: string }
+        teamId: { type: string, format: uuid }
+        score: { type: integer }
+        streak: { type: integer }
+        bestStreak: { type: integer }
+        remainingLives: { type: integer }
+        status: { type: string }
+        correctCount: { type: integer }
+        answeredCount: { type: integer }
+        totalLatencyMs: { type: integer, format: int64 }
+        hasSubmitted: { type: boolean }
+
+    PublicTeamLeaderboardEntry:
+      type: object
+      required: [rank, teamId, name, color, score, streak, remainingLives, status, memberCount, submittedCount]
+      properties:
+        rank: { type: integer }
+        teamId: { type: string, format: uuid }
+        name: { type: string }
+        color: { type: string }
+        score: { type: integer }
+        streak: { type: integer }
+        remainingLives: { type: integer }
+        status: { type: string }
+        memberCount: { type: integer }
+        submittedCount: { type: integer }
+
+    TeamDraftEntry:
+      type: object
+      required: [memberId, displayName, teamId, submission, canonicalKey, updatedAt]
+      properties:
+        memberId: { type: string, format: uuid }
+        displayName: { type: string }
+        teamId: { type: string, format: uuid }
+        submission: { type: object, additionalProperties: true }
+        canonicalKey: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    OptionHistogramItem:
+      type: object
+      required: [key, count]
+      properties:
+        key: { type: string }
+        count: { type: integer }
+
+    MemberQuestionOutcome:
+      type: object
+      required: [memberId, isCorrect, correctnessRatio, pointsDelta, newScore, newStreak, remainingLives, eliminated, timedOut]
+      properties:
+        memberId: { type: string, format: uuid }
+        isCorrect: { type: boolean }
+        correctnessRatio: { type: number }
+        pointsDelta: { type: integer }
+        scoreBreakdown:
+          type: array
+          items: { $ref: "#/components/schemas/ScoreDelta" }
+        newScore: { type: integer }
+        newStreak: { type: integer }
+        remainingLives: { type: integer }
+        eliminated: { type: boolean }
+        timedOut: { type: boolean }
+
+    TeamQuestionOutcome:
+      type: object
+      required: [teamId, lockedBy, isCorrect, correctnessRatio, pointsDelta, newScore, newStreak, remainingLives, eliminated]
+      properties:
+        teamId: { type: string, format: uuid }
+        lockedBy: { type: string }
+        submission: { type: object, additionalProperties: true }
+        isCorrect: { type: boolean }
+        correctnessRatio: { type: number }
+        pointsDelta: { type: integer }
+        scoreBreakdown:
+          type: array
+          items: { $ref: "#/components/schemas/ScoreDelta" }
+        newScore: { type: integer }
+        newStreak: { type: integer }
+        remainingLives: { type: integer }
+        eliminated: { type: boolean }
+
+    QuestionRevealPayload:
+      type: object
+      required: [questionIndex, questionId]
+      properties:
+        questionIndex: { type: integer }
+        questionId: { type: string, format: uuid }
+        explanation: { type: string }
+        answerSchema: { type: object, additionalProperties: true }
+        optionCounts:
+          type: array
+          items: { $ref: "#/components/schemas/OptionHistogramItem" }
+        yourResult: { $ref: "#/components/schemas/MemberQuestionOutcome" }
+        teamOutcome: { $ref: "#/components/schemas/TeamQuestionOutcome" }
+        nextQuestionAt: { type: string, format: date-time }
 
     PublicRoomSnapshot:
       type: object
-      required: [serverTime, room, members, teams]
+      required: [serverTime, room, members, teams, submittedCount, activePlayerCount, mySubmitted, networkInfo]
       properties:
         serverTime: { type: string, format: date-time }
         room: { $ref: "#/components/schemas/RoomRecord" }
@@ -3548,6 +3736,21 @@ components:
           items: { $ref: "#/components/schemas/RoomTeamRecord" }
         currentMember: { $ref: "#/components/schemas/RoomMemberRecord" }
         requiresPasscode: { type: boolean }
+        session: { $ref: "#/components/schemas/RoomSessionRecord" }
+        currentQuestion: { $ref: "#/components/schemas/GameQuestionDTO" }
+        leaderboard:
+          type: array
+          items: { $ref: "#/components/schemas/PublicLeaderboardEntry" }
+        teamLeaderboard:
+          type: array
+          items: { $ref: "#/components/schemas/PublicTeamLeaderboardEntry" }
+        teamDrafts:
+          type: array
+          items: { $ref: "#/components/schemas/TeamDraftEntry" }
+        submittedCount: { type: integer }
+        activePlayerCount: { type: integer }
+        mySubmitted: { type: boolean }
+        lastReveal: { $ref: "#/components/schemas/QuestionRevealPayload" }
         networkInfo: { $ref: "#/components/schemas/NetworkInfo" }
 
     RoomAuthResponse:
@@ -3558,30 +3761,94 @@ components:
         member: { $ref: "#/components/schemas/RoomMemberRecord" }
         memberToken: { type: string }
 
+    RoomQuestionReviewItem:
+      type: object
+      required: [questionId, orderIndex, type, content, answerSchema, pointsAwarded, latencyMs, timedOut]
+      properties:
+        questionId: { type: string, format: uuid }
+        orderIndex: { type: integer }
+        type: { type: string }
+        topicTitle: { type: string }
+        content: { type: object, additionalProperties: true }
+        answerSchema: { type: object, additionalProperties: true }
+        explanation: { type: string }
+        optionCounts:
+          type: array
+          items: { $ref: "#/components/schemas/OptionHistogramItem" }
+        yourSubmission: { type: object, additionalProperties: true }
+        isCorrect: { type: boolean }
+        correctnessRatio: { type: number }
+        pointsAwarded: { type: integer }
+        latencyMs: { type: integer }
+        timedOut: { type: boolean }
+
     RoomResultDetail:
       type: object
-      required: [roomId, roomCode, sessionId, quizTitle, mode, summary, rankings]
+      required: [roomId, roomCode, sessionId, quizTitle, mode, hostParticipates, completedAt, summary, rankings, topicBreakdown, questionReviews]
       properties:
         roomId: { type: string, format: uuid }
         roomCode: { type: string }
         sessionId: { type: string, format: uuid }
         quizTitle: { type: string }
         mode: { type: string }
+        hostParticipates: { type: boolean }
+        completedAt: { type: string, format: date-time }
         forfeitedByMemberId: { type: string, format: uuid }
         coopTargetMet: { type: boolean }
         summary: { $ref: "#/components/schemas/GameResultSummary" }
         rankings:
           type: array
-          items: { type: object }
+          items: { $ref: "#/components/schemas/PublicLeaderboardEntry" }
         teamRankings:
           type: array
-          items: { type: object }
+          items: { $ref: "#/components/schemas/PublicTeamLeaderboardEntry" }
+        topicBreakdown:
+          type: array
+          items: { $ref: "#/components/schemas/TopicBreakdownItem" }
+        questionReviews:
+          type: array
+          items: { $ref: "#/components/schemas/RoomQuestionReviewItem" }
+
+    RoomHistoryItem:
+      type: object
+      required: [roomId, roomCode, sessionId, quizTitle, mode, status, score, rankPosition, totalPlayers, correctCount, answeredCount, totalQuestions, createdAt]
+      properties:
+        roomId: { type: string, format: uuid }
+        roomCode: { type: string }
+        sessionId: { type: string, format: uuid }
+        quizId: { type: string, format: uuid }
+        quizTitle: { type: string }
+        mode: { type: string }
+        status: { type: string }
+        score: { type: integer }
+        rankPosition: { type: integer }
+        totalPlayers: { type: integer }
+        correctCount: { type: integer }
+        answeredCount: { type: integer }
+        totalQuestions: { type: integer }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
 
     RoomHistoryResult:
       type: object
-      required: [items, total]
+      required: [items, total, limit, offset]
       properties:
         items:
           type: array
-          items: { type: object }
+          items: { $ref: "#/components/schemas/RoomHistoryItem" }
         total: { type: integer, format: int64 }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    WSEnvelope:
+      type: object
+      required: [event, version, roomId, sequence, serverTime, payload]
+      properties:
+        event: { type: string }
+        version: { type: integer, format: int64 }
+        roomId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        sequence: { type: integer, format: int64 }
+        serverTime: { type: string, format: date-time }
+        payload: { type: object, additionalProperties: true }
