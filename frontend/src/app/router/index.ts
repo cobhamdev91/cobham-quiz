@@ -90,6 +90,27 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         meta: { requiresAuth: true, capability: 'can_create_quiz' },
         component: () => import('@/modules/quiz/QuizBuilderView.vue'),
       },
+      {
+        path: '/play/:quizId',
+        name: 'play-setup',
+        component: () => import('@/modules/game/PlaySetupView.vue'),
+      },
+      {
+        path: '/sessions/:id',
+        name: 'game-session',
+        component: () => import('@/modules/game/GameSessionView.vue'),
+      },
+      {
+        path: '/sessions/:id/result',
+        name: 'game-result',
+        component: () => import('@/modules/game/GameResultView.vue'),
+      },
+      {
+        path: '/history',
+        name: 'game-history',
+        meta: { requiresAuth: true, requiresRegisteredUser: true },
+        component: () => import('@/modules/game/GameHistoryView.vue'),
+      },
     ],
   })
 

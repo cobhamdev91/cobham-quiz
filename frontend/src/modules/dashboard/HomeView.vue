@@ -7,6 +7,7 @@ import {
   FileJson,
   Lock,
   Pencil,
+  Play,
   Plus,
   Search,
   Shield,
@@ -35,10 +36,27 @@ const cloningId = ref<string | null>(null)
 const noticeMessage = ref<string | null>(null)
 
 const showForbiddenBanner = computed(() => route.query.error === 'forbidden')
+const isRegisteredUser = computed(() => authStore.isAuthenticated && !authStore.isGuest)
 const canCreateQuiz = computed(() => authStore.isAdmin || authStore.hasCapability('can_create_quiz'))
-const canPlaySolo = computed(
-  () => systemStore.capabilities.allowAnonymousSolo || authStore.hasCapability('can_play_public_solo'),
+const canPlaySolo = computed(() => {
+  if (isRegisteredUser.value) {
+    return authStore.isAdmin || authStore.hasCapability('can_play_public_solo')
+  }
+  return systemStore.capabilities.allowAnonymousSolo
+})
+const soloDisabledText = computed(() =>
+  isRegisteredUser.value ? t('game.setup.soloDisabledNotice') : t('home.anonymousSoloDisabled'),
 )
+
+function isPlayableQuiz(quiz: QuizSummary): boolean {
+  if (quiz.questionCount <= 0 || quiz.status === 'archived') {
+    return false
+  }
+  if (isOwnerOrAdmin(quiz)) {
+    return true
+  }
+  return quiz.status === 'published' && (quiz.visibility === 'public' || quiz.visibility === 'unlisted')
+}
 
 async function loadCatalog(): Promise<void> {
   try {
@@ -405,10 +423,19 @@ onMounted(() => {
 
             <div class="mt-5 flex flex-wrap items-center justify-between gap-2 border-t-2 border-[#E7DEC0] pt-3">
               <span v-if="!canPlaySolo" class="inline-flex items-center gap-1 text-xs font-medium text-[#78350F]">
-                <Lock class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
-                <span>{{ t('home.anonymousSoloDisabled') }}</span>
+                <Lock class="h-3.5 w-3.5 shrink-0" :stroke-width="2.25" aria-hidden="true" />
+                <span>{{ soloDisabledText }}</span>
               </span>
               <div class="ml-auto flex flex-wrap items-center gap-2">
+                <RouterLink
+                  v-if="canPlaySolo && isPlayableQuiz(quiz)"
+                  :to="`/play/${quiz.id}`"
+                  class="gba-btn gba-btn-gold gba-btn-compact px-3 py-2"
+                  @click="playNav"
+                >
+                  <Play class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
+                  <span>{{ t('home.playSoloBtn') }}</span>
+                </RouterLink>
                 <button
                   v-if="canDuplicate(quiz)"
                   type="button"
