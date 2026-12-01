@@ -134,8 +134,8 @@ func TestHandlerRESTMultiTabHeaderAndWSSubprotocolAuth(t *testing.T) {
 		t.Fatalf("guest WS dial failed (%v): %v", gHTTP, err)
 	}
 	defer func() { _ = guestWS.Close() }()
-	if gHTTP.Header.Get("Sec-WebSocket-Protocol") != "cobham-ws" {
-		t.Fatalf("expected negotiated Sec-WebSocket-Protocol=cobham-ws, got %q", gHTTP.Header.Get("Sec-WebSocket-Protocol"))
+	if protos := gHTTP.Header.Values("Sec-WebSocket-Protocol"); len(protos) != 1 || protos[0] != "cobham-ws" {
+		t.Fatalf("expected exactly one Sec-WebSocket-Protocol=cobham-ws header, got %v", protos)
 	}
 
 	// Guest sends ping -> receives pong!

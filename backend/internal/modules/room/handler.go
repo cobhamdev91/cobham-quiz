@@ -528,15 +528,9 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var respHeader http.Header
-	for _, proto := range websocket.Subprotocols(r) {
-		if proto == wsSubprotocolBase {
-			respHeader = http.Header{"Sec-WebSocket-Protocol": []string{wsSubprotocolBase}}
-			break
-		}
-	}
-
-	conn, err := h.upgrader.Upgrade(w, r, respHeader)
+	// gorilla/websocket already negotiates Subprotocols ([]string{wsSubprotocolBase})
+	// via h.upgrader; passing it again in responseHeader emits a duplicate header that Chromium rejects.
+	conn, err := h.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}

@@ -988,6 +988,7 @@ func (s *Service) loadRoomStateFast(ctx context.Context, roomID uuid.UUID) (HotR
 }
 
 func (s *Service) syncAndBroadcastState(ctx context.Context, state HotRoomState, viewer *RoomMemberRecord) {
+	state.Members = append([]RoomMemberRecord(nil), state.Members...)
 	s.broker.EnrichMembers(state.Room.ID, state.Members)
 	s.broker.SetState(ctx, state)
 
@@ -1025,14 +1026,27 @@ func (s *Service) buildPublicPreview(state HotRoomState) PublicRoomSnapshot {
 }
 
 func (s *Service) buildPublicSnapshot(ctx context.Context, state HotRoomState, viewer *RoomMemberRecord) PublicRoomSnapshot {
-	s.broker.EnrichMembers(state.Room.ID, state.Members)
+	membersCopy := append([]RoomMemberRecord(nil), state.Members...)
+	teamsCopy := append([]RoomTeamRecord(nil), state.Teams...)
+	s.broker.EnrichMembers(state.Room.ID, membersCopy)
+	var viewerCopy *RoomMemberRecord
+	if viewer != nil {
+		vc := *viewer
+		for _, mm := range membersCopy {
+			if mm.ID == vc.ID {
+				vc = mm
+				break
+			}
+		}
+		viewerCopy = &vc
+	}
 	netInfo := s.buildNetworkInfo(state.Room.Code)
 	snap := PublicRoomSnapshot{
 		ServerTime:        s.clock.Now().UTC(),
 		Room:              state.Room,
-		Members:           state.Members,
-		Teams:             state.Teams,
-		CurrentMember:     viewer,
+		Members:           membersCopy,
+		Teams:             teamsCopy,
+		CurrentMember:     viewerCopy,
 		Session:           state.Session,
 		ActivePlayerCount: len(state.Players),
 		NetworkInfo:       netInfo,

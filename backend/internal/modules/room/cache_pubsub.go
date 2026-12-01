@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -173,10 +174,48 @@ type cachedHotRoomState struct {
 	MemberHashes map[uuid.UUID]string `json:"memberHashes,omitempty"`
 }
 
+func cloneTimePtr(tp *time.Time) *time.Time {
+	if tp == nil {
+		return nil
+	}
+	v := *tp
+	return &v
+}
+
+func cloneHotRoomState(st HotRoomState) HotRoomState {
+	out := st
+	out.Members = slices.Clone(st.Members)
+	for i := range out.Members {
+		out.Members[i].DisconnectedAt = cloneTimePtr(st.Members[i].DisconnectedAt)
+	}
+	out.Teams = slices.Clone(st.Teams)
+	if st.Session != nil {
+		sc := *st.Session
+		sc.StartedAt = cloneTimePtr(sc.StartedAt)
+		sc.EndedAt = cloneTimePtr(sc.EndedAt)
+		sc.QuestionStartedAt = cloneTimePtr(sc.QuestionStartedAt)
+		sc.QuestionDeadlineAt = cloneTimePtr(sc.QuestionDeadlineAt)
+		sc.QuestionEndedAt = cloneTimePtr(sc.QuestionEndedAt)
+		out.Session = &sc
+	}
+	out.Players = slices.Clone(st.Players)
+	out.Questions = slices.Clone(st.Questions)
+	out.Answers = slices.Clone(st.Answers)
+	if len(st.Drafts) > 0 {
+		draftsCopy := make(map[string][]TeamDraftEntry, len(st.Drafts))
+		for k, v := range st.Drafts {
+			draftsCopy[k] = slices.Clone(v)
+		}
+		out.Drafts = draftsCopy
+	}
+	return out
+}
+
 // SetState stores HotRoomState in Redis (when enabled) and in local fallback cache.
 func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
+	cloned := cloneHotRoomState(state)
 	b.mu.Lock()
-	b.memStates[state.Room.ID] = state
+	b.memStates[cloned.Room.ID] = cloned
 	b.mu.Unlock()
 	if b.rdb != nil {
 		memberHashes := make(map[uuid.UUID]string, len(state.Members))
@@ -215,6 +254,9 @@ func (b *RealtimeBroker) GetState(ctx context.Context, roomID uuid.UUID) (HotRoo
 	}
 	b.mu.RLock()
 	st, ok := b.memStates[roomID]
+	if ok {
+		st = cloneHotRoomState(st)
+	}
 	b.mu.RUnlock()
 	return st, ok
 }
@@ -377,7 +419,12 @@ func (b *RealtimeBroker) EnrichMembers(roomID uuid.UUID, members []RoomMemberRec
 		key := presenceKey(roomID, members[i].ID)
 		if p, ok := b.presence[key]; ok {
 			members[i].Online = p.Online
-			members[i].DisconnectedAt = p.DisconnectedAt
+			if p.DisconnectedAt != nil {
+				d := *p.DisconnectedAt
+				members[i].DisconnectedAt = &d
+			} else {
+				members[i].DisconnectedAt = nil
+			}
 			if p.LastSeenAt.After(members[i].LastSeenAt) {
 				members[i].LastSeenAt = p.LastSeenAt
 			}
