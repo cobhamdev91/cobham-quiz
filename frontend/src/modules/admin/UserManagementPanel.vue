@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import { KeyRound, Plus, Search, ShieldOff, UserCheck, UserX, X } from 'lucide-vue-next'
+import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
 import type { AccountRole, AccountStatus, AdminUserItem } from '@/shared/types/api'
 import { t } from '@/shared/i18n/vi'
 
 const adminStore = useAdminStore()
+const { playSuccess, playError, playNav } = useRetroSfx()
 
 const search = ref('')
 const roleFilter = ref('')
@@ -49,12 +52,15 @@ async function handleCreateUser(): Promise<void> {
     status: createForm.status,
   })
   if (ok) {
+    playSuccess()
     showCreateModal.value = false
     createForm.email = ''
     createForm.username = ''
     createForm.password = ''
     createForm.role = 'player'
     createForm.status = 'active'
+  } else {
+    playError()
   }
 }
 
@@ -78,36 +84,39 @@ async function handleResetPassword(userId: string): Promise<void> {
   }
   const ok = await adminStore.resetUserPassword(userId, newPassword.value)
   if (ok) {
+    playSuccess()
     resetTargetId.value = null
     newPassword.value = ''
+  } else {
+    playError()
   }
 }
 </script>
 
 <template>
-  <div class="space-y-5 rounded-2xl border border-slate-200 bg-white p-6">
+  <div class="gba-panel space-y-5 p-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-lg font-bold text-slate-900">{{ t('admin.users.heading') }}</h2>
+      <h2 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('admin.users.heading') }}</h2>
       <button
         data-testid="open-create-user"
         type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-teal-800"
-        @click="showCreateModal = true"
+        class="gba-btn gba-btn-primary px-4 py-2 text-sm"
+        @click="showCreateModal = true; playNav()"
       >
-        <Plus class="h-4 w-4" aria-hidden="true" />
+        <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('admin.users.createBtn') }}</span>
       </button>
     </div>
 
     <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="reloadUsers">
       <div class="relative sm:col-span-2">
-        <Search class="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+        <Search class="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#475569]" :stroke-width="2.25" aria-hidden="true" />
         <input
           v-model="search"
           data-testid="user-search"
           type="search"
           :placeholder="t('admin.users.searchPlaceholder')"
-          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+          class="gba-input pl-9"
         />
       </div>
 
@@ -115,7 +124,7 @@ async function handleResetPassword(userId: string): Promise<void> {
         v-model="roleFilter"
         data-testid="filter-role"
         :aria-label="t('admin.users.colRole')"
-        class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+        class="gba-select"
       >
         <option value="">{{ t('admin.users.allRoles') }}</option>
         <option value="player">{{ t('nav.role.player') }}</option>
@@ -127,7 +136,7 @@ async function handleResetPassword(userId: string): Promise<void> {
         v-model="statusFilter"
         data-testid="filter-status"
         :aria-label="t('admin.users.colStatus')"
-        class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none"
+        class="gba-select"
       >
         <option value="">{{ t('admin.users.allStatuses') }}</option>
         <option value="active">{{ t('admin.users.status.active') }}</option>
@@ -136,13 +145,13 @@ async function handleResetPassword(userId: string): Promise<void> {
       </select>
     </form>
 
-    <div v-if="adminStore.users.length === 0" class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-600">
+    <div v-if="adminStore.users.length === 0" class="gba-panel-muted p-6 text-center text-sm font-medium text-[#475569]">
       {{ t('admin.users.empty') }}
     </div>
 
-    <div v-else class="overflow-x-auto rounded-xl border border-slate-200">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+    <div v-else class="gba-table-wrap">
+      <table class="gba-table">
+        <thead>
           <tr>
             <th class="px-4 py-3">{{ t('admin.users.colUser') }}</th>
             <th class="px-4 py-3">{{ t('admin.users.colRole') }}</th>
@@ -151,17 +160,17 @@ async function handleResetPassword(userId: string): Promise<void> {
             <th class="px-4 py-3">{{ t('admin.users.colActions') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody>
           <tr v-for="user in adminStore.users" :key="user.id">
             <td class="px-4 py-3">
-              <div class="font-semibold text-slate-900">{{ user.username }}</div>
-              <div class="text-xs text-slate-500">{{ user.email }}</div>
+              <div class="font-bold text-[#1E293B]">{{ user.username }}</div>
+              <div class="text-xs text-[#475569]">{{ user.email }}</div>
             </td>
             <td class="px-4 py-3">
               <select
                 :value="user.role"
                 :aria-label="`${user.username} ${t('admin.users.colRole')}`"
-                class="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800"
+                class="gba-select w-auto min-w-32 text-xs font-semibold"
                 @change="handleRoleChange(user, $event)"
               >
                 <option value="player">{{ t('nav.role.player') }}</option>
@@ -171,17 +180,17 @@ async function handleResetPassword(userId: string): Promise<void> {
             </td>
             <td class="px-4 py-3">
               <span
-                class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                class="gba-badge"
                 :class="{
-                  'bg-emerald-50 text-emerald-800': user.status === 'active',
-                  'bg-amber-50 text-amber-800': user.status === 'pending',
-                  'bg-red-50 text-red-800': user.status === 'disabled',
+                  'gba-badge-emerald': user.status === 'active',
+                  'gba-badge-gold': user.status === 'pending',
+                  'gba-badge-crimson': user.status === 'disabled',
                 }"
               >
                 {{ t(`admin.users.status.${user.status}`) }}
               </span>
             </td>
-            <td class="px-4 py-3 text-xs text-slate-600">
+            <td class="px-4 py-3 font-mono text-xs font-semibold text-[#475569]">
               {{ user.quizzesOwned }} / {{ user.sessionsPlayed }}
             </td>
             <td class="px-4 py-3">
@@ -189,45 +198,45 @@ async function handleResetPassword(userId: string): Promise<void> {
                 <button
                   v-if="user.status === 'pending'"
                   type="button"
-                  class="inline-flex min-h-9 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700"
+                  class="gba-btn gba-btn-emerald px-3 py-1.5 text-sm"
                   @click="handleApprove(user)"
                 >
-                  <UserCheck class="h-3.5 w-3.5" aria-hidden="true" />
+                  <UserCheck class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ t('admin.users.approve') }}</span>
                 </button>
 
                 <button
                   :data-testid="`toggle-status-${user.id}`"
                   type="button"
-                  class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 hover:bg-slate-50"
+                  class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
                   @click="handleToggleStatus(user)"
                 >
-                  <UserX class="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                  <UserX class="h-4 w-4 text-[#DC2626]" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ user.status === 'disabled' ? t('admin.users.enable') : t('admin.users.disable') }}</span>
                 </button>
 
                 <button
                   type="button"
-                  class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm"
                   @click="adminStore.revokeUserSessions(user.id)"
                 >
-                  <ShieldOff class="h-3.5 w-3.5" aria-hidden="true" />
+                  <ShieldOff class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ t('admin.users.revokeSessions') }}</span>
                 </button>
 
                 <button
                   type="button"
-                  class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  @click="resetTargetId = user.id"
+                  class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm"
+                  @click="resetTargetId = resetTargetId === user.id ? null : user.id; playNav()"
                 >
-                  <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+                  <KeyRound class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ t('admin.users.resetPassword') }}</span>
                 </button>
               </div>
 
               <form
                 v-if="resetTargetId === user.id"
-                class="mt-2 flex items-center gap-2"
+                class="gba-panel-muted mt-2 flex flex-wrap items-center gap-2 p-2"
                 @submit.prevent="handleResetPassword(user.id)"
               >
                 <input
@@ -236,11 +245,11 @@ async function handleResetPassword(userId: string): Promise<void> {
                   minlength="8"
                   required
                   :placeholder="t('admin.users.resetPrompt')"
-                  class="min-h-9 rounded-lg border border-slate-300 px-2.5 text-xs"
+                  class="gba-input flex-1 text-xs"
                 />
                 <button
                   type="submit"
-                  class="min-h-9 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white"
+                  class="gba-btn gba-btn-primary px-3 py-1.5 text-sm"
                 >
                   {{ t('admin.policy.save') }}
                 </button>
@@ -256,24 +265,27 @@ async function handleResetPassword(userId: string): Promise<void> {
       role="dialog"
       aria-modal="true"
       data-testid="create-user-modal"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#1E293B]/65 p-4"
     >
-      <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-        <div class="mb-4 flex items-center justify-between">
-          <h3 class="text-lg font-bold text-slate-900">{{ t('admin.users.createTitle') }}</h3>
+      <div class="gba-dialog w-full max-w-md overflow-hidden">
+        <div class="flex items-center justify-between border-b-[3px] border-[#1E293B] bg-[#E7DEC0] px-6 py-4">
+          <div class="flex items-center gap-2.5">
+            <PixelIcon name="shield" size="md" />
+            <h3 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('admin.users.createTitle') }}</h3>
+          </div>
           <button
             type="button"
             :aria-label="t('admin.common.dismiss')"
-            class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            class="gba-btn gba-btn-ghost min-w-11 px-0"
             @click="showCreateModal = false"
           >
-            <X class="h-4 w-4" aria-hidden="true" />
+            <X class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           </button>
         </div>
 
-        <form data-testid="create-user-form" class="space-y-3.5" @submit.prevent="handleCreateUser">
+        <form data-testid="create-user-form" class="space-y-3.5 p-6" @submit.prevent="handleCreateUser">
           <div>
-            <label for="create-email" class="mb-1 block text-xs font-semibold text-slate-700">
+            <label for="create-email" class="mb-1 block text-xs font-bold text-[#1E293B]">
               {{ t('auth.emailLabel') }}
             </label>
             <input
@@ -282,12 +294,12 @@ async function handleResetPassword(userId: string): Promise<void> {
               data-testid="create-user-email"
               type="email"
               required
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
+              class="gba-input"
             />
           </div>
 
           <div>
-            <label for="create-username" class="mb-1 block text-xs font-semibold text-slate-700">
+            <label for="create-username" class="mb-1 block text-xs font-bold text-[#1E293B]">
               {{ t('auth.usernameLabel') }}
             </label>
             <input
@@ -296,12 +308,12 @@ async function handleResetPassword(userId: string): Promise<void> {
               data-testid="create-user-username"
               type="text"
               required
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
+              class="gba-input"
             />
           </div>
 
           <div>
-            <label for="create-password" class="mb-1 block text-xs font-semibold text-slate-700">
+            <label for="create-password" class="mb-1 block text-xs font-bold text-[#1E293B]">
               {{ t('auth.passwordLabel') }}
             </label>
             <input
@@ -311,19 +323,19 @@ async function handleResetPassword(userId: string): Promise<void> {
               type="password"
               minlength="8"
               required
-              class="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
+              class="gba-input"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label for="create-role" class="mb-1 block text-xs font-semibold text-slate-700">
+              <label for="create-role" class="mb-1 block text-xs font-bold text-[#1E293B]">
                 {{ t('admin.users.colRole') }}
               </label>
               <select
                 id="create-role"
                 v-model="createForm.role"
-                class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                class="gba-select"
               >
                 <option value="player">{{ t('nav.role.player') }}</option>
                 <option value="creator">{{ t('nav.role.creator') }}</option>
@@ -331,13 +343,13 @@ async function handleResetPassword(userId: string): Promise<void> {
               </select>
             </div>
             <div>
-              <label for="create-status" class="mb-1 block text-xs font-semibold text-slate-700">
+              <label for="create-status" class="mb-1 block text-xs font-bold text-[#1E293B]">
                 {{ t('admin.users.colStatus') }}
               </label>
               <select
                 id="create-status"
                 v-model="createForm.status"
-                class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+                class="gba-select"
               >
                 <option value="active">{{ t('admin.users.status.active') }}</option>
                 <option value="pending">{{ t('admin.users.status.pending') }}</option>
@@ -346,17 +358,17 @@ async function handleResetPassword(userId: string): Promise<void> {
             </div>
           </div>
 
-          <div class="flex justify-end gap-2 pt-2">
+          <div class="flex justify-end gap-2 border-t-2 border-[#E7DEC0] pt-4">
             <button
               type="button"
-              class="min-h-11 rounded-xl border border-slate-300 px-4 text-sm font-medium text-slate-700"
+              class="gba-btn gba-btn-secondary px-4 py-2 text-sm"
               @click="showCreateModal = false"
             >
               {{ t('admin.users.cancel') }}
             </button>
             <button
               type="submit"
-              class="min-h-11 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+              class="gba-btn gba-btn-primary px-4 py-2 text-sm"
             >
               {{ t('admin.users.submitCreate') }}
             </button>
@@ -366,4 +378,3 @@ async function handleResetPassword(userId: string): Promise<void> {
     </div>
   </div>
 </template>
-

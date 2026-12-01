@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import AdminDashboardView from './AdminDashboardView.vue'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
+import { __resetRetroSfxForTests } from '@/shared/audio/useRetroSfx'
 import { t } from '@/shared/i18n/vi'
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -16,6 +17,9 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe('AdminDashboardView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    localStorage.clear()
+    __resetRetroSfxForTests()
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
 
     const authStore = useAuthStore()
@@ -277,6 +281,85 @@ describe('AdminDashboardView', () => {
       name: 'Học tập & Nghiên cứu',
       orderIndex: 5,
     })
+  })
+
+  it('applies .gba-tab-active on selected tabs with SFX and keeps reset-password inline (.gba-panel-muted) while create-user modal uses .gba-dialog', async () => {
+    const oscStarts = vi.fn()
+    class MockAudioContext {
+      state: AudioContextState = 'running'
+      currentTime = 0
+      destination = {} as AudioDestinationNode
+      resume = vi.fn().mockResolvedValue(undefined)
+      createOscillator() {
+        return {
+          type: 'square' as OscillatorType,
+          frequency: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+          connect: vi.fn(),
+          start: oscStarts,
+          stop: vi.fn(),
+        }
+      }
+      createGain() {
+        return {
+          gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+          connect: vi.fn(),
+        }
+      }
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === 'string' ? input : input.toString()
+        if (url === '/api/v1/admin/settings') {
+          return jsonResponse({
+            access_policy: {
+              registration_mode: 'open',
+              default_registered_role: 'player',
+              allow_guest_join: true,
+              allow_anonymous_solo: true,
+              role_capabilities: {
+                player: { can_create_quiz: false, can_host_room: true, can_play_public_solo: true },
+                creator: { can_create_quiz: true, can_host_room: true, can_play_public_solo: true },
+              },
+            },
+          })
+        }
+        if (url.startsWith('/api/v1/admin/users')) {
+          return jsonResponse({
+            users: [
+              { id: 'user-2', email: 'p@cobham.local', username: 'player1', role: 'player', status: 'active' },
+            ],
+            total: 1,
+          })
+        }
+        if (url === '/api/v1/admin/categories') return jsonResponse({ categories: [] })
+        if (url.startsWith('/api/v1/admin/audit-logs')) return jsonResponse({ logs: [] })
+        return jsonResponse({}, 404)
+      }),
+    )
+    vi.stubGlobal('AudioContext', MockAudioContext)
+
+    const wrapper = mount(AdminDashboardView)
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="tab-policy"]').classes()).toContain('gba-tab-active')
+
+    await wrapper.get('[data-testid="tab-users"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tab-users"]').classes()).toContain('gba-tab-active')
+    expect(oscStarts).toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="open-create-user"]').trigger('click')
+    expect(wrapper.find('[data-testid="create-user-modal"] .gba-dialog').exists()).toBe(true)
+    await wrapper.find('[data-testid="create-user-modal"] button[type="button"]').trigger('click')
+
+    const resetBtn = wrapper.findAll('button').find((b) => b.text().includes(t('admin.users.resetPassword')))
+    expect(resetBtn).toBeDefined()
+    await resetBtn!.trigger('click')
+
+    expect(wrapper.findAll('[role="dialog"]')).toHaveLength(0)
+    expect(wrapper.find('td form.gba-panel-muted').exists()).toBe(true)
   })
 })
 

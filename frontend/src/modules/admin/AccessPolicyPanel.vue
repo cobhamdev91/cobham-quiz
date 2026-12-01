@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
 import { CheckCircle2, Save } from 'lucide-vue-next'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
 import type { AccessPolicy } from '@/shared/types/api'
 import { t } from '@/shared/i18n/vi'
 
 const adminStore = useAdminStore()
+const { playSuccess, playError } = useRetroSfx()
 
 const draft = reactive<AccessPolicy>({
   registrationMode: adminStore.policy.registrationMode,
@@ -32,7 +34,7 @@ watch(
 )
 
 async function handleSave(): Promise<void> {
-  await adminStore.savePolicy({
+  const ok = await adminStore.savePolicy({
     registrationMode: draft.registrationMode,
     defaultRegisteredRole: draft.defaultRegisteredRole,
     allowGuestJoin: draft.allowGuestJoin,
@@ -42,57 +44,62 @@ async function handleSave(): Promise<void> {
       creator: { ...draft.roleCapabilities.creator },
     },
   })
+  if (ok) {
+    playSuccess()
+  } else {
+    playError()
+  }
 }
 </script>
 
 <template>
   <form
     data-testid="access-policy-form"
-    class="space-y-6 rounded-2xl border border-slate-200 bg-white p-6"
+    class="gba-panel space-y-6 p-6"
     @submit.prevent="handleSave"
   >
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-lg font-bold text-slate-900">{{ t('admin.policy.heading') }}</h2>
+      <h2 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('admin.policy.heading') }}</h2>
       <div
         v-if="adminStore.successMessage"
         role="status"
-        class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800"
+        class="gba-alert-success inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
       >
-        <CheckCircle2 class="h-4 w-4 text-emerald-600" aria-hidden="true" />
+        <CheckCircle2 class="h-4 w-4 text-[#15803D]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ adminStore.successMessage }}</span>
       </div>
     </div>
 
-    <fieldset class="space-y-2.5">
-      <legend class="text-sm font-semibold text-slate-800">{{ t('admin.policy.registrationMode') }}</legend>
+    <fieldset class="gba-panel-muted space-y-3 p-4">
+      <legend class="font-pixel text-base font-bold text-[#1E293B]">{{ t('admin.policy.registrationMode') }}</legend>
       <div class="grid gap-3 sm:grid-cols-3">
-        <label class="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-sm text-slate-800 hover:border-teal-400">
+        <label class="flex min-h-11 cursor-pointer items-center gap-2.5 border-2 border-[#1E293B] bg-[#FFFDF5] p-3 text-sm font-medium text-[#1E293B] hover:bg-[#FEF9E7]">
           <input
             v-model="draft.registrationMode"
             type="radio"
             name="registrationMode"
             value="open"
-            class="h-4 w-4 accent-teal-700"
+            class="h-5 w-5 accent-[#2563EB]"
           />
           <span>{{ t('admin.policy.modeOpen') }}</span>
         </label>
-        <label class="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-sm text-slate-800 hover:border-teal-400">
+        <label class="flex min-h-11 cursor-pointer items-center gap-2.5 border-2 border-[#1E293B] bg-[#FFFDF5] p-3 text-sm font-medium text-[#1E293B] hover:bg-[#FEF9E7]">
           <input
             v-model="draft.registrationMode"
             type="radio"
             name="registrationMode"
             value="approval"
-            class="h-4 w-4 accent-teal-700"
+            class="h-5 w-5 accent-[#2563EB]"
           />
           <span>{{ t('admin.policy.modeApproval') }}</span>
         </label>
-        <label class="flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200 p-3 text-sm text-slate-800 hover:border-teal-400">
+        <label class="flex min-h-11 cursor-pointer items-center gap-2.5 border-2 border-[#1E293B] bg-[#FFFDF5] p-3 text-sm font-medium text-[#1E293B] hover:bg-[#FEF9E7]">
           <input
             v-model="draft.registrationMode"
             type="radio"
             name="registrationMode"
             value="closed"
-            class="h-4 w-4 accent-teal-700"
+            class="h-5 w-5 accent-[#2563EB]"
           />
           <span>{{ t('admin.policy.modeClosed') }}</span>
         </label>
@@ -101,46 +108,46 @@ async function handleSave(): Promise<void> {
 
     <div class="grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="policy-default-role" class="mb-1.5 block text-sm font-semibold text-slate-800">
+        <label for="policy-default-role" class="mb-1.5 block text-sm font-bold text-[#1E293B]">
           {{ t('admin.policy.defaultRole') }}
         </label>
         <select
           id="policy-default-role"
           v-model="draft.defaultRegisteredRole"
           name="defaultRegisteredRole"
-          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
+          class="gba-select"
         >
           <option value="player">{{ t('nav.role.player') }}</option>
           <option value="creator">{{ t('nav.role.creator') }}</option>
         </select>
       </div>
 
-      <label class="flex min-h-11 items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-800 sm:mt-6">
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 border-2 border-[#1E293B] bg-[#FFFDF5] px-3.5 py-2.5 text-sm font-semibold text-[#1E293B] sm:mt-7">
         <input
           v-model="draft.allowGuestJoin"
           name="allowGuestJoin"
           type="checkbox"
-          class="h-4 w-4 accent-teal-700"
+          class="h-5 w-5 accent-[#2563EB]"
         />
         <span>{{ t('admin.policy.allowGuestJoin') }}</span>
       </label>
 
-      <label class="flex min-h-11 items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-800 sm:mt-6">
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 border-2 border-[#1E293B] bg-[#FFFDF5] px-3.5 py-2.5 text-sm font-semibold text-[#1E293B] sm:mt-7">
         <input
           v-model="draft.allowAnonymousSolo"
           name="allowAnonymousSolo"
           type="checkbox"
-          class="h-4 w-4 accent-teal-700"
+          class="h-5 w-5 accent-[#2563EB]"
         />
         <span>{{ t('admin.policy.allowAnonymousSolo') }}</span>
       </label>
     </div>
 
     <div class="space-y-3">
-      <h3 class="text-sm font-semibold text-slate-800">{{ t('admin.policy.capabilitiesTitle') }}</h3>
-      <div class="overflow-x-auto rounded-xl border border-slate-200">
-        <table class="w-full text-left text-sm">
-          <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+      <h3 class="font-pixel text-lg font-bold text-[#1E293B]">{{ t('admin.policy.capabilitiesTitle') }}</h3>
+      <div class="gba-table-wrap">
+        <table class="gba-table">
+          <thead>
             <tr>
               <th class="px-4 py-3">{{ t('admin.users.colRole') }}</th>
               <th class="px-4 py-3">{{ t('admin.policy.capCreateQuiz') }}</th>
@@ -148,16 +155,16 @@ async function handleSave(): Promise<void> {
               <th class="px-4 py-3">{{ t('admin.policy.capPlaySolo') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody>
             <tr>
-              <td class="px-4 py-3 font-medium text-slate-900">{{ t('nav.role.player') }}</td>
+              <td class="px-4 py-3 font-bold text-[#1E293B]">{{ t('nav.role.player') }}</td>
               <td class="px-4 py-3">
                 <input
                   v-model="draft.roleCapabilities.player.canCreateQuiz"
                   name="playerCanCreateQuiz"
                   type="checkbox"
                   :aria-label="`${t('nav.role.player')} - ${t('admin.policy.capCreateQuiz')}`"
-                  class="h-4 w-4 accent-teal-700"
+                  class="h-5 w-5 accent-[#2563EB]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -166,7 +173,7 @@ async function handleSave(): Promise<void> {
                   name="playerCanHostRoom"
                   type="checkbox"
                   :aria-label="`${t('nav.role.player')} - ${t('admin.policy.capHostRoom')}`"
-                  class="h-4 w-4 accent-teal-700"
+                  class="h-5 w-5 accent-[#2563EB]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -175,19 +182,19 @@ async function handleSave(): Promise<void> {
                   name="playerCanPlayPublicSolo"
                   type="checkbox"
                   :aria-label="`${t('nav.role.player')} - ${t('admin.policy.capPlaySolo')}`"
-                  class="h-4 w-4 accent-teal-700"
+                  class="h-5 w-5 accent-[#2563EB]"
                 />
               </td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-medium text-slate-900">{{ t('nav.role.creator') }}</td>
+              <td class="px-4 py-3 font-bold text-[#1E293B]">{{ t('nav.role.creator') }}</td>
               <td class="px-4 py-3">
                 <input
                   v-model="draft.roleCapabilities.creator.canCreateQuiz"
                   name="creatorCanCreateQuiz"
                   type="checkbox"
                   :aria-label="`${t('nav.role.creator')} - ${t('admin.policy.capCreateQuiz')}`"
-                  class="h-4 w-4 accent-teal-700"
+                  class="h-5 w-5 accent-[#2563EB]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -196,7 +203,7 @@ async function handleSave(): Promise<void> {
                   name="creatorCanHostRoom"
                   type="checkbox"
                   :aria-label="`${t('nav.role.creator')} - ${t('admin.policy.capHostRoom')}`"
-                  class="h-4 w-4 accent-teal-700"
+                  class="h-5 w-5 accent-[#2563EB]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -205,7 +212,7 @@ async function handleSave(): Promise<void> {
                   name="creatorCanPlayPublicSolo"
                   type="checkbox"
                   :aria-label="`${t('nav.role.creator')} - ${t('admin.policy.capPlaySolo')}`"
-                  class="h-4 w-4 accent-teal-700"
+                  class="h-5 w-5 accent-[#2563EB]"
                 />
               </td>
             </tr>
@@ -214,16 +221,15 @@ async function handleSave(): Promise<void> {
       </div>
     </div>
 
-    <div class="flex justify-end">
+    <div class="flex justify-end border-t-2 border-[#E7DEC0] pt-4">
       <button
         type="submit"
         :disabled="adminStore.savingPolicy"
-        class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+        class="gba-btn gba-btn-primary px-5 py-2.5"
       >
-        <Save class="h-4 w-4" aria-hidden="true" />
+        <Save class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ adminStore.savingPolicy ? t('admin.policy.saving') : t('admin.policy.save') }}</span>
       </button>
     </div>
   </form>
 </template>
-

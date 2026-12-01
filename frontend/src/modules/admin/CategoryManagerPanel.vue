@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-vue-next'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
 import type { CategoryItem } from '@/shared/types/api'
 import { t } from '@/shared/i18n/vi'
 
 const adminStore = useAdminStore()
+const { playSuccess, playError, playNav } = useRetroSfx()
 
 const form = reactive({
   slug: '',
@@ -31,14 +33,18 @@ async function handleCreate(): Promise<void> {
     isActive: form.isActive,
   })
   if (ok) {
+    playSuccess()
     form.slug = ''
     form.name = ''
     form.description = ''
     form.orderIndex = 10
+  } else {
+    playError()
   }
 }
 
 function startEdit(cat: CategoryItem): void {
+  playNav()
   editingId.value = cat.id
   editForm.name = cat.name
   editForm.description = cat.description
@@ -56,7 +62,10 @@ async function saveEdit(catId: string): Promise<void> {
     orderIndex: Number(editForm.orderIndex) || 0,
   })
   if (ok) {
+    playSuccess()
     editingId.value = null
+  } else {
+    playError()
   }
 }
 
@@ -66,17 +75,17 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
 </script>
 
 <template>
-  <div class="space-y-6 rounded-2xl border border-slate-200 bg-white p-6">
-    <h2 class="text-lg font-bold text-slate-900">{{ t('admin.categories.heading') }}</h2>
+  <div class="gba-panel space-y-6 p-6">
+    <h2 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('admin.categories.heading') }}</h2>
 
-    <form class="grid gap-3 sm:grid-cols-6" @submit.prevent="handleCreate">
+    <form class="gba-panel-muted grid gap-3 p-4 sm:grid-cols-6" @submit.prevent="handleCreate">
       <input
         v-model="form.slug"
         type="text"
         required
         :placeholder="t('admin.categories.slug')"
         :aria-label="t('admin.categories.slug')"
-        class="min-h-11 rounded-xl border border-slate-300 px-3 text-sm"
+        class="gba-input"
       />
       <input
         v-model="form.name"
@@ -84,14 +93,14 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
         required
         :placeholder="t('admin.categories.name')"
         :aria-label="t('admin.categories.name')"
-        class="min-h-11 rounded-xl border border-slate-300 px-3 text-sm"
+        class="gba-input"
       />
       <input
         v-model="form.description"
         type="text"
         :placeholder="t('admin.categories.description')"
         :aria-label="t('admin.categories.description')"
-        class="min-h-11 rounded-xl border border-slate-300 px-3 text-sm sm:col-span-2"
+        class="gba-input sm:col-span-2"
       />
       <input
         v-model.number="form.orderIndex"
@@ -99,20 +108,20 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
         min="0"
         :placeholder="t('admin.categories.order')"
         :aria-label="t('admin.categories.order')"
-        class="min-h-11 rounded-xl border border-slate-300 px-3 text-sm"
+        class="gba-input"
       />
       <button
         type="submit"
-        class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+        class="gba-btn gba-btn-primary px-4 text-sm"
       >
-        <Plus class="h-4 w-4" aria-hidden="true" />
+        <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('admin.categories.create') }}</span>
       </button>
     </form>
 
-    <div class="overflow-x-auto rounded-xl border border-slate-200">
-      <table class="w-full text-left text-sm">
-        <thead class="bg-slate-50 text-xs font-semibold uppercase text-slate-600">
+    <div class="gba-table-wrap">
+      <table class="gba-table">
+        <thead>
           <tr>
             <th class="px-4 py-3">{{ t('admin.categories.slug') }}</th>
             <th class="px-4 py-3">{{ t('admin.categories.name') }}</th>
@@ -121,9 +130,9 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
             <th class="px-4 py-3">{{ t('admin.users.colActions') }}</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody>
           <tr v-for="cat in adminStore.categories" :key="cat.id">
-            <td class="px-4 py-3 font-mono text-xs text-slate-700">{{ cat.slug }}</td>
+            <td class="px-4 py-3 font-mono text-xs font-semibold text-[#1E293B]">{{ cat.slug }}</td>
             <td class="px-4 py-3">
               <div v-if="editingId === cat.id" class="space-y-2">
                 <input
@@ -132,22 +141,22 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   type="text"
                   required
                   :aria-label="t('admin.categories.name')"
-                  class="min-h-9 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
+                  class="gba-input text-xs"
                 />
                 <input
                   v-model="editForm.description"
                   :data-testid="`edit-category-desc-${cat.id}`"
                   type="text"
                   :aria-label="t('admin.categories.description')"
-                  class="min-h-9 w-full rounded-lg border border-slate-300 px-2.5 text-xs"
+                  class="gba-input text-xs"
                 />
               </div>
               <template v-else>
-                <div class="font-semibold text-slate-900">{{ cat.name }}</div>
-                <div class="text-xs text-slate-500">{{ cat.description }}</div>
+                <div class="font-bold text-[#1E293B]">{{ cat.name }}</div>
+                <div class="text-xs text-[#475569]">{{ cat.description }}</div>
               </template>
             </td>
-            <td class="px-4 py-3 text-slate-700">
+            <td class="px-4 py-3 font-mono text-sm font-semibold text-[#1E293B]">
               <input
                 v-if="editingId === cat.id"
                 v-model.number="editForm.orderIndex"
@@ -155,14 +164,14 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                 type="number"
                 min="0"
                 :aria-label="t('admin.categories.order')"
-                class="min-h-9 w-20 rounded-lg border border-slate-300 px-2.5 text-xs"
+                class="gba-input w-24 text-xs"
               />
               <span v-else>{{ cat.orderIndex }}</span>
             </td>
             <td class="px-4 py-3">
               <span
-                class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold"
-                :class="cat.isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'"
+                class="gba-badge"
+                :class="cat.isActive ? 'gba-badge-emerald' : 'gba-badge-neutral'"
               >
                 {{ cat.isActive ? t('admin.categories.active') : t('admin.categories.retired') }}
               </span>
@@ -173,18 +182,18 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   <button
                     :data-testid="`save-category-${cat.id}`"
                     type="button"
-                    class="inline-flex min-h-9 items-center gap-1 rounded-lg bg-teal-700 px-3 text-xs font-semibold text-white hover:bg-teal-800"
+                    class="gba-btn gba-btn-emerald px-3 py-1.5 text-sm"
                     @click="saveEdit(cat.id)"
                   >
-                    <Check class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Check class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                     <span>{{ t('admin.categories.save') }}</span>
                   </button>
                   <button
                     type="button"
-                    class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
                     @click="cancelEdit"
                   >
-                    <X class="h-3.5 w-3.5" aria-hidden="true" />
+                    <X class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                     <span>{{ t('admin.categories.cancel') }}</span>
                   </button>
                 </template>
@@ -192,25 +201,25 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   <button
                     :data-testid="`edit-category-${cat.id}`"
                     type="button"
-                    class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
                     @click="startEdit(cat)"
                   >
-                    <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Pencil class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                     <span>{{ t('admin.categories.edit') }}</span>
                   </button>
                   <button
                     type="button"
-                    class="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm"
                     @click="handleToggleActive(cat)"
                   >
                     {{ t('admin.categories.toggleActive') }}
                   </button>
                   <button
                     type="button"
-                    class="inline-flex min-h-9 items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 text-xs font-medium text-red-700 hover:bg-red-100"
+                    class="gba-btn gba-btn-danger px-3 py-1.5 text-sm"
                     @click="adminStore.deleteCategory(cat.id)"
                   >
-                    <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+                    <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
                     <span>{{ t('admin.categories.delete') }}</span>
                   </button>
                 </template>
