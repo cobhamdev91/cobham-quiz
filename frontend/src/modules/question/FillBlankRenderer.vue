@@ -60,8 +60,8 @@ function updateBlank(blankId: string, event: Event): void {
 
 <template>
   <div class="space-y-3">
-    <p v-if="content.text" class="text-sm font-medium text-slate-600">{{ content.text }}</p>
-    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-base leading-loose text-slate-900">
+    <p v-if="content.text" class="text-sm font-semibold text-[#475569]">{{ content.text }}</p>
+    <div class="gba-panel-muted p-4 font-sans text-base leading-loose text-[#1E293B]">
       <template v-for="(seg, idx) in segments" :key="idx">
         <span v-if="seg.type === 'text'">{{ seg.value }}</span>
         <input
@@ -72,11 +72,10 @@ function updateBlank(blankId: string, event: Event): void {
           :value="blankValues[seg.blankId] ?? ''"
           :disabled="disabled"
           :placeholder="t('question.renderer.blankPlaceholder')"
-          class="mx-1.5 inline-block min-h-10 w-36 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-sm font-semibold text-teal-950 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+          class="gba-input mx-1.5 inline-block w-40 border-[#2563EB] bg-[#FFFDF5] font-semibold"
           @input="(e) => updateBlank(seg.blankId!, e)"
         />
       </template>
     </div>
   </div>
 </template>
-

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
-import { CheckCircle2, XCircle } from 'lucide-vue-next'
+import PixelIcon from '@/shared/components/PixelIcon.vue'
 import SingleChoiceRenderer from './SingleChoiceRenderer.vue'
 import MultipleChoiceRenderer from './MultipleChoiceRenderer.vue'
 import TrueFalseRenderer from './TrueFalseRenderer.vue'
@@ -59,14 +59,14 @@ function forwardUpdate(value: QuestionSubmission): void {
           v-if="item.type.startsWith('image/')"
           :src="item.url"
           :alt="item.alt || ''"
-          class="max-h-64 rounded-xl border border-slate-200 bg-white object-contain"
+          class="max-h-64 border-[3px] border-[#1E293B] bg-[#FFFDF5] object-contain shadow-[3px_3px_0_#1E293B]"
         />
         <audio v-else-if="item.type.startsWith('audio/')" controls :src="item.url" class="w-full max-w-md" />
         <video
           v-else-if="item.type.startsWith('video/')"
           controls
           :src="item.url"
-          class="max-h-72 rounded-xl border border-slate-200 bg-black"
+          class="max-h-72 border-[3px] border-[#1E293B] bg-black shadow-[3px_3px_0_#1E293B]"
         />
       </template>
     </div>
@@ -82,7 +82,7 @@ function forwardUpdate(value: QuestionSubmission): void {
 
     <div
       v-else
-      class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+      class="gba-alert-warn px-4 py-3 text-sm font-medium"
     >
       {{ t('question.renderer.unsupported', { type: question.type }) }}
     </div>
@@ -91,18 +91,19 @@ function forwardUpdate(value: QuestionSubmission): void {
       v-if="result"
       data-test="question-feedback"
       role="status"
-      class="space-y-1.5 rounded-xl border px-4 py-3 text-sm"
+      class="space-y-1.5 px-4 py-3 text-sm"
       :class="
         result.isCorrect
-          ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+          ? 'gba-alert-success'
           : result.correctnessRatio > 0
-            ? 'border-amber-300 bg-amber-50 text-amber-950'
-            : 'border-rose-300 bg-rose-50 text-rose-950'
+            ? 'gba-alert-warn'
+            : 'gba-alert-error'
       "
     >
-      <div class="flex items-center gap-2 font-semibold">
-        <CheckCircle2 v-if="result.isCorrect" class="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
-        <XCircle v-else class="h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
+      <div class="flex items-center gap-2 font-bold">
+        <PixelIcon v-if="result.isCorrect" name="coin" size="sm" />
+        <PixelIcon v-else-if="result.correctnessRatio > 0" name="star" size="sm" />
+        <PixelIcon v-else name="heart" size="sm" />
         <span>
           {{
             result.isCorrect
@@ -113,8 +114,7 @@ function forwardUpdate(value: QuestionSubmission): void {
           }}
         </span>
       </div>
-      <p v-if="explanation" class="text-xs leading-relaxed opacity-90">{{ explanation }}</p>
+      <p v-if="explanation" class="text-xs leading-relaxed">{{ explanation }}</p>
     </div>
   </div>
 </template>
-

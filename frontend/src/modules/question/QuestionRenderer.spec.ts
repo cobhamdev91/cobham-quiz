@@ -169,4 +169,33 @@ describe('QuestionRenderer', () => {
     expect(wrapper.find('[data-test="question-feedback"]').exists()).toBe(true)
     expect(wrapper.find('svg').exists()).toBe(true)
   })
+
+  it('renders active pixel cursor marker on checked single_choice option and partial-credit warning banner', () => {
+    const q = makeQuestion({
+      type: 'multiple_choice',
+      content: {
+        text: 'Chọn hai ý đúng',
+        options: [
+          { id: 'a', text: 'Ý A' },
+          { id: 'b', text: 'Ý B' },
+        ],
+      },
+    })
+    const partialWrapper = mount(QuestionRenderer, {
+      props: {
+        question: q,
+        modelValue: { selectedOptionIds: ['a'] },
+        result: {
+          isCorrect: false,
+          correctnessRatio: 0.5,
+          canonicalKey: 'a,b',
+        },
+      },
+    })
+
+    const checkedBtn = partialWrapper.findAll('button[role="checkbox"]')[0]!
+    expect(checkedBtn.attributes('aria-checked')).toBe('true')
+    expect(checkedBtn.find('[data-pixel-cursor="true"]').exists()).toBe(true)
+    expect(partialWrapper.get('[data-test="question-feedback"]').classes()).toContain('gba-alert-warn')
+  })
 })

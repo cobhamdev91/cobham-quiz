@@ -33,7 +33,7 @@ function onInput(event: Event): void {
 
 <template>
   <div class="space-y-3">
-    <label :for="`sa-${question.id}`" class="block text-base font-semibold leading-relaxed text-slate-900">
+    <label :for="`sa-${question.id}`" class="block font-sans text-base font-semibold leading-relaxed text-[#1E293B] sm:text-lg">
       {{ content.text }}
     </label>
     <input
@@ -42,9 +42,8 @@ function onInput(event: Event): void {
       :value="textValue"
       :disabled="disabled"
       :placeholder="content.placeholder || t('question.renderer.shortAnswerPlaceholder')"
-      class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+      class="gba-input"
       @input="onInput"
     />
   </div>
 </template>
-
