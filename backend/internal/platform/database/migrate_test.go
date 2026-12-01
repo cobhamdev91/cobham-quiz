@@ -105,4 +105,22 @@ func TestMigrationsIncludePhase3GameEngine(t *testing.T) {
 	if !strings.Contains(string(downBytes), "DROP INDEX IF EXISTS idx_game_sessions_host_created") {
 		t.Fatalf("expected index drop in 000003 down migration")
 	}
+
+	if apperr.ErrPlayerEliminated != "ERR_PLAYER_ELIMINATED" {
+		t.Fatalf("unexpected ErrPlayerEliminated constant: %s", apperr.ErrPlayerEliminated)
+	}
+	up4Bytes, err := migrations.Files.ReadFile("000004_phase3_survival_freesheet.up.sql")
+	if err != nil {
+		t.Fatalf("read 000004 up migration: %v", err)
+	}
+	down4Bytes, err := migrations.Files.ReadFile("000004_phase3_survival_freesheet.down.sql")
+	if err != nil {
+		t.Fatalf("read 000004 down migration: %v", err)
+	}
+	if !strings.Contains(string(up4Bytes), "free_sheet_drafts JSONB") {
+		t.Fatalf("expected free_sheet_drafts in 000004 up migration")
+	}
+	if !strings.Contains(string(down4Bytes), "DROP COLUMN IF EXISTS free_sheet_drafts") {
+		t.Fatalf("expected DROP COLUMN free_sheet_drafts in 000004 down migration")
+	}
 }

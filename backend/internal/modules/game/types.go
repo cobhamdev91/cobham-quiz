@@ -18,6 +18,26 @@ const (
 	ModePractice = "practice"
 	// ModeTimeAttack runs a global-budget countdown challenge rewarding speed and streak combos.
 	ModeTimeAttack = "time_attack"
+	// ModeSurvival runs sequential timed gameplay where wrong answers or timeouts deduct lives until elimination.
+	ModeSurvival = "survival"
+)
+
+// NavigationMode constants persisted in SessionRules.NavigationMode.
+const (
+	// NavSequential delivers one question at a time in fixed order until answered/skipped/expired.
+	NavSequential = "sequential_locked"
+	// NavFreeSheet delivers all secret-stripped questions upfront for free sheet jumping and draft updates.
+	NavFreeSheet = "free_sheet"
+)
+
+// RevealTiming constants persisted in SessionRules.RevealTiming.
+const (
+	// RevealImmediate discloses correctness and explanation immediately after settling each question.
+	RevealImmediate = "immediate"
+	// RevealOnQuestionEnd discloses correctness once a question phase ends.
+	RevealOnQuestionEnd = "on_question_end"
+	// RevealOnGameEnd defers all answer keys and explanations until the session completes.
+	RevealOnGameEnd = "on_game_end"
 )
 
 // Lifecycle status constants persisted in game_sessions.status.
@@ -73,6 +93,11 @@ type SessionRules struct {
 	QuestionLimit        int      `json:"questionLimit"`
 	TopicIDs             []string `json:"topicIds,omitempty"`
 	ReviewFilter         string   `json:"reviewFilter"`
+	NavigationMode       string   `json:"navigationMode"`
+	AllowAnswerChange    bool     `json:"allowAnswerChange"`
+	RevealTiming         string   `json:"revealTiming"`
+	MaxLives             int      `json:"maxLives"`
+	StopOnLastSurvivor   bool     `json:"stopOnLastSurvivor"`
 	ShuffleQuestions     bool     `json:"shuffleQuestions"`
 	ShuffleOptions       bool     `json:"shuffleOptions"`
 	QuestionTimeLimitSec int      `json:"questionTimeLimitSec"`
@@ -99,6 +124,9 @@ type ModeCapabilities struct {
 	SupportsPause           bool `json:"supportsPause"`
 	SupportsSkip            bool `json:"supportsSkip"`
 	SupportsImmediateReview bool `json:"supportsImmediateReview"`
+	SupportsScoring         bool `json:"supportsScoring"`
+	SupportsSurvival        bool `json:"supportsSurvival"`
+	SupportsFreeSheet       bool `json:"supportsFreeSheet"`
 }
 
 // ModeDescriptor advertises a registered game mode and its normalized defaults to clients.
@@ -154,6 +182,7 @@ type SessionPlayerRecord struct {
 	GuestID         *uuid.UUID `json:"guestId,omitempty"`
 	DisplayName     string     `json:"displayName"`
 	PlayerTokenHash string     `json:"playerTokenHash,omitempty"`
+	RemainingLives  int        `json:"remainingLives"`
 	Status          string     `json:"status"`
 	Score           int        `json:"score"`
 	Streak          int        `json:"streak"`
@@ -206,6 +235,7 @@ type HotSessionState struct {
 	Player               SessionPlayerRecord       `json:"player"`
 	Questions            []SessionQuestionSnapshot `json:"questions"`
 	Answers              []PlayerAnswerRecord      `json:"answers"`
+	FreeSheetDrafts      map[string]json.RawMessage `json:"freeSheetDrafts,omitempty"`
 }
 
 // AnsweredSummaryItem summarizes previously resolved questions inside an active session view.
@@ -251,15 +281,26 @@ type PublicSessionSnapshot struct {
 	SessionDeadlineAt       *time.Time               `json:"sessionDeadlineAt,omitempty"`
 	PausedRemainingMs       int                      `json:"pausedRemainingMs"`
 	Player                  PublicPlayerState        `json:"player"`
-	CurrentQuestion         *PublicQuestionDTO       `json:"currentQuestion,omitempty"`
-	CurrentQuestionFeedback *CurrentQuestionFeedback `json:"currentQuestionFeedback,omitempty"`
-	AnsweredHistory         []AnsweredSummaryItem    `json:"answeredHistory"`
+	CurrentQuestion         *PublicQuestionDTO                 `json:"currentQuestion,omitempty"`
+	CurrentQuestionFeedback *CurrentQuestionFeedback           `json:"currentQuestionFeedback,omitempty"`
+	Questions               []PublicQuestionDTO                `json:"questions,omitempty"`
+	Drafts                  map[string]json.RawMessage         `json:"drafts,omitempty"`
+	CheckedFeedback         map[string]CurrentQuestionFeedback `json:"checkedFeedback,omitempty"`
+	AnsweredHistory         []AnsweredSummaryItem              `json:"answeredHistory"`
+}
+
+// PutDraftInput saves or updates a free-sheet draft submission without finalizing or revealing answers.
+type PutDraftInput struct {
+	SessionQuestionID uuid.UUID       `json:"sessionQuestionId"`
+	Submission        json.RawMessage `json:"submission"`
 }
 
 // PublicPlayerState contains learner-safe scoring and streak telemetry without token hashes.
 type PublicPlayerState struct {
 	ID             uuid.UUID `json:"id"`
 	DisplayName    string    `json:"displayName"`
+	Status         string    `json:"status"`
+	RemainingLives int       `json:"remainingLives"`
 	Score          int       `json:"score"`
 	Streak         int       `json:"streak"`
 	BestStreak     int       `json:"bestStreak"`
@@ -319,6 +360,7 @@ type GameResultSummary struct {
 	AvgLatencyMs      int     `json:"avgLatencyMs"`
 	DurationSec       int     `json:"durationSec"`
 	Rank              string  `json:"rank"`
+	Eliminated        bool    `json:"eliminated"`
 }
 
 // TopicBreakdownItem summarizes accuracy and latency metrics for a single quiz topic.

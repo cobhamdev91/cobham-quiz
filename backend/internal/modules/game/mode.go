@@ -22,6 +22,8 @@ const (
 	maxBonusCap            = 500
 	maxStreakStep          = 200
 	maxStreakCap           = 20
+	defaultSurvivalLives   = 3
+	maxLivesCap            = 10
 )
 
 // ModeHandler defines pluggable behavior, validation rules, timing semantics, and result denomination for a game mode.
@@ -54,12 +56,13 @@ func NewModeRegistry() *ModeRegistry {
 	}
 }
 
-// NewDefaultModeRegistry initializes a ModeRegistry preloaded with Classic, Practice, and Time Attack handlers.
+// NewDefaultModeRegistry initializes a ModeRegistry preloaded with Classic, Practice, Time Attack, and Survival handlers.
 func NewDefaultModeRegistry() *ModeRegistry {
 	r := NewModeRegistry()
 	r.Register(classicModeHandler{})
 	r.Register(practiceModeHandler{})
 	r.Register(timeAttackModeHandler{})
+	r.Register(survivalModeHandler{})
 	return r
 }
 
@@ -103,11 +106,36 @@ func (r *ModeRegistry) List() []ModeDescriptor {
 
 func mergeAndClampRules(defaults SessionRules, raw json.RawMessage, caps ModeCapabilities, caller *contracts.Principal) (SessionRules, error) {
 	rules := defaults
+	rawKeys := map[string]json.RawMessage{}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) > 0 && !bytes.Equal(trimmed, []byte("null")) {
+		if err := json.Unmarshal(trimmed, &rawKeys); err != nil {
+			return SessionRules{}, apperr.Validation(map[string]any{"field": "rules", "reason": "invalid_json"})
+		}
 		if err := json.Unmarshal(trimmed, &rules); err != nil {
 			return SessionRules{}, apperr.Validation(map[string]any{"field": "rules", "reason": "invalid_json"})
 		}
+	}
+
+	rules.NavigationMode = strings.TrimSpace(rules.NavigationMode)
+	if rules.NavigationMode == "" {
+		rules.NavigationMode = NavSequential
+	}
+	switch rules.NavigationMode {
+	case NavSequential, NavFreeSheet:
+	default:
+		return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.navigationMode", "reason": "invalid_value"})
+	}
+	if rules.NavigationMode == NavFreeSheet && !caps.SupportsFreeSheet {
+		return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.navigationMode", "reason": "unsupported_for_mode"})
+	}
+
+	rules.MaxLives = clampInt(rules.MaxLives, 0, maxLivesCap)
+	if rules.MaxLives > 0 && !caps.SupportsSurvival {
+		return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.maxLives", "reason": "unsupported_for_mode"})
+	}
+	if rules.NavigationMode == NavFreeSheet && rules.MaxLives > 0 {
+		return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.maxLives", "reason": "survival_requires_sequential"})
 	}
 
 	rules.ReviewFilter = strings.TrimSpace(rules.ReviewFilter)
@@ -150,6 +178,16 @@ func mergeAndClampRules(defaults SessionRules, raw json.RawMessage, caps ModeCap
 	if rules.QuestionTimeLimitSec > 0 && rules.QuestionTimeLimitSec < minQuestionTimeSec {
 		rules.QuestionTimeLimitSec = minQuestionTimeSec
 	}
+	if rules.NavigationMode == NavFreeSheet {
+		if _, hasExplicit := rawKeys["questionTimeLimitSec"]; hasExplicit && rules.QuestionTimeLimitSec > 0 {
+			return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.questionTimeLimitSec", "reason": "free_sheet_disallows_per_question_timer"})
+		}
+		rules.QuestionTimeLimitSec = 0
+		if !caps.UsesGlobalTimer {
+			rules.SpeedBonusEnabled = false
+		}
+	}
+
 	rules.SpeedBonusMax = clampInt(rules.SpeedBonusMax, 0, maxBonusCap)
 	rules.StreakStepBonus = clampInt(rules.StreakStepBonus, 0, maxStreakStep)
 	rules.StreakMaxCap = clampInt(rules.StreakMaxCap, 1, maxStreakCap)
@@ -167,6 +205,35 @@ func mergeAndClampRules(defaults SessionRules, raw json.RawMessage, caps ModeCap
 		rules.GlobalTimeLimitSec = 0
 	}
 
+	_, hasRevealTiming := rawKeys["revealTiming"]
+	_, hasImmediateFeedback := rawKeys["immediateFeedback"]
+	switch {
+	case hasRevealTiming:
+		rules.RevealTiming = strings.TrimSpace(rules.RevealTiming)
+		switch rules.RevealTiming {
+		case RevealImmediate, RevealOnQuestionEnd, RevealOnGameEnd:
+		default:
+			return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.revealTiming", "reason": "invalid_value"})
+		}
+		rules.ImmediateFeedback = rules.RevealTiming == RevealImmediate
+	case hasImmediateFeedback:
+		if rules.ImmediateFeedback {
+			rules.RevealTiming = RevealImmediate
+		} else {
+			rules.RevealTiming = RevealOnGameEnd
+		}
+	default:
+		rules.RevealTiming = defaults.RevealTiming
+		if rules.RevealTiming == "" {
+			if rules.ImmediateFeedback {
+				rules.RevealTiming = RevealImmediate
+			} else {
+				rules.RevealTiming = RevealOnGameEnd
+			}
+		}
+		rules.ImmediateFeedback = rules.RevealTiming == RevealImmediate
+	}
+
 	if !caps.SupportsPause {
 		rules.AllowPause = false
 	}
@@ -175,6 +242,17 @@ func mergeAndClampRules(defaults SessionRules, raw json.RawMessage, caps ModeCap
 	}
 	if !caps.SupportsImmediateReview {
 		rules.ImmediateFeedback = false
+		if rules.RevealTiming == RevealImmediate {
+			rules.RevealTiming = RevealOnGameEnd
+		}
+	}
+	if rules.AllowAnswerChange {
+		if rules.NavigationMode != NavFreeSheet {
+			return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.allowAnswerChange", "reason": "requires_free_sheet"})
+		}
+		if rules.RevealTiming == RevealImmediate {
+			return SessionRules{}, apperr.Validation(map[string]any{"field": "rules.allowAnswerChange", "reason": "answer_change_requires_deferred_reveal"})
+		}
 	}
 
 	return rules, nil
@@ -217,10 +295,17 @@ func (classicModeHandler) Descriptor() ModeDescriptor {
 			SupportsPause:           true,
 			SupportsSkip:            true,
 			SupportsImmediateReview: true,
+			SupportsScoring:         true,
+			SupportsSurvival:        true,
+			SupportsFreeSheet:       true,
 		},
 		DefaultRules: SessionRules{
 			QuestionLimit:        0,
 			ReviewFilter:         ReviewAll,
+			NavigationMode:       NavSequential,
+			AllowAnswerChange:    false,
+			RevealTiming:         RevealImmediate,
+			MaxLives:             0,
 			ShuffleQuestions:     false,
 			ShuffleOptions:       true,
 			QuestionTimeLimitSec: 0,
@@ -246,10 +331,16 @@ func (h classicModeHandler) NormalizeRules(raw json.RawMessage, caller *contract
 }
 
 func (classicModeHandler) QuestionDuration(rules SessionRules, qSettings contracts.QuestionSettings) time.Duration {
+	if rules.NavigationMode == NavFreeSheet {
+		return 0
+	}
 	return time.Duration(resolvePerQuestionSeconds(rules, qSettings)) * time.Second
 }
 
 func (classicModeHandler) SpeedWindow(rules SessionRules, qSettings contracts.QuestionSettings) time.Duration {
+	if rules.NavigationMode == NavFreeSheet {
+		return 0
+	}
 	return time.Duration(resolvePerQuestionSeconds(rules, qSettings)) * time.Second
 }
 
@@ -278,10 +369,17 @@ func (practiceModeHandler) Descriptor() ModeDescriptor {
 			SupportsPause:           true,
 			SupportsSkip:            true,
 			SupportsImmediateReview: true,
+			SupportsScoring:         false,
+			SupportsSurvival:        false,
+			SupportsFreeSheet:       true,
 		},
 		DefaultRules: SessionRules{
 			QuestionLimit:        0,
 			ReviewFilter:         ReviewAll,
+			NavigationMode:       NavSequential,
+			AllowAnswerChange:    false,
+			RevealTiming:         RevealImmediate,
+			MaxLives:             0,
 			ShuffleQuestions:     false,
 			ShuffleOptions:       false,
 			QuestionTimeLimitSec: 0,
@@ -307,8 +405,10 @@ func (h practiceModeHandler) NormalizeRules(raw json.RawMessage, caller *contrac
 	if err != nil {
 		return SessionRules{}, err
 	}
-	// Practice always guarantees immediate feedback & explanation visibility.
+	// Practice always guarantees immediate feedback & explanation visibility cleanly (locks checked answers).
 	rules.ImmediateFeedback = true
+	rules.RevealTiming = RevealImmediate
+	rules.AllowAnswerChange = false
 	return rules, nil
 }
 
@@ -345,10 +445,17 @@ func (timeAttackModeHandler) Descriptor() ModeDescriptor {
 			SupportsPause:           false,
 			SupportsSkip:            true,
 			SupportsImmediateReview: false,
+			SupportsScoring:         true,
+			SupportsSurvival:        false,
+			SupportsFreeSheet:       true,
 		},
 		DefaultRules: SessionRules{
 			QuestionLimit:        0,
 			ReviewFilter:         ReviewAll,
+			NavigationMode:       NavSequential,
+			AllowAnswerChange:    false,
+			RevealTiming:         RevealOnGameEnd,
+			MaxLives:             0,
 			ShuffleQuestions:     true,
 			ShuffleOptions:       true,
 			QuestionTimeLimitSec: 0,
@@ -378,6 +485,9 @@ func (timeAttackModeHandler) QuestionDuration(SessionRules, contracts.QuestionSe
 }
 
 func (timeAttackModeHandler) SpeedWindow(rules SessionRules, qSettings contracts.QuestionSettings) time.Duration {
+	if rules.NavigationMode == NavFreeSheet {
+		return 0
+	}
 	return time.Duration(resolvePerQuestionSeconds(rules, qSettings)) * time.Second
 }
 
@@ -390,6 +500,81 @@ func (timeAttackModeHandler) SessionDuration(rules SessionRules) time.Duration {
 }
 
 func (timeAttackModeHandler) RequiresTotalDenominator() bool {
+	return false
+}
+
+// survivalModeHandler implements limited-lives sequential gameplay where errors or timeouts deduct lives until elimination.
+type survivalModeHandler struct{}
+
+func (survivalModeHandler) Descriptor() ModeDescriptor {
+	return ModeDescriptor{
+		ID:             ModeSurvival,
+		Group:          "solo",
+		NameKey:        "game.mode.survival.name",
+		DescriptionKey: "game.mode.survival.desc",
+		Capabilities: ModeCapabilities{
+			UsesPerQuestionTimer:    true,
+			UsesGlobalTimer:         false,
+			SupportsTopicFilter:     true,
+			SupportsReviewFilter:    false,
+			SupportsPause:           true,
+			SupportsSkip:            false,
+			SupportsImmediateReview: true,
+			SupportsScoring:         true,
+			SupportsSurvival:        true,
+			SupportsFreeSheet:       false,
+		},
+		DefaultRules: SessionRules{
+			QuestionLimit:        0,
+			ReviewFilter:         ReviewAll,
+			NavigationMode:       NavSequential,
+			AllowAnswerChange:    false,
+			RevealTiming:         RevealImmediate,
+			MaxLives:             defaultSurvivalLives,
+			ShuffleQuestions:     true,
+			ShuffleOptions:       true,
+			QuestionTimeLimitSec: defaultFallbackTimeSec,
+			GlobalTimeLimitSec:   0,
+			SpeedBonusEnabled:    true,
+			SpeedBonusMax:        50,
+			StreakBonusEnabled:   true,
+			StreakStepBonus:      10,
+			StreakMaxCap:         5,
+			DifficultyMultiplier: true,
+			NegativePenalty:      0,
+			MinScore:             0,
+			ImmediateFeedback:    true,
+			AllowPause:           true,
+			AllowSkip:            false,
+		},
+	}
+}
+
+func (h survivalModeHandler) NormalizeRules(raw json.RawMessage, caller *contracts.Principal) (SessionRules, error) {
+	desc := h.Descriptor()
+	rules, err := mergeAndClampRules(desc.DefaultRules, raw, desc.Capabilities, caller)
+	if err != nil {
+		return SessionRules{}, err
+	}
+	if rules.MaxLives <= 0 {
+		rules.MaxLives = 1
+	}
+	return rules, nil
+}
+
+func (survivalModeHandler) QuestionDuration(rules SessionRules, qSettings contracts.QuestionSettings) time.Duration {
+	return time.Duration(resolvePerQuestionSeconds(rules, qSettings)) * time.Second
+}
+
+func (survivalModeHandler) SpeedWindow(rules SessionRules, qSettings contracts.QuestionSettings) time.Duration {
+	return time.Duration(resolvePerQuestionSeconds(rules, qSettings)) * time.Second
+}
+
+func (survivalModeHandler) SessionDuration(SessionRules) time.Duration {
+	return 0
+}
+
+func (survivalModeHandler) RequiresTotalDenominator() bool {
 	return false
 }
 

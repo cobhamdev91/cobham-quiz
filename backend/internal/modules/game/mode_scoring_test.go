@@ -19,8 +19,8 @@ func TestModeRegistryNormalizeRules(t *testing.T) {
 	}
 
 	modes := reg.List()
-	if len(modes) != 3 {
-		t.Fatalf("expected 3 registered modes, got %d", len(modes))
+	if len(modes) != 4 {
+		t.Fatalf("expected 4 registered modes, got %d", len(modes))
 	}
 
 	regUser := &contracts.Principal{UserID: uuid.New(), Role: contracts.RolePlayer}
@@ -81,6 +81,61 @@ func TestModeRegistryNormalizeRules(t *testing.T) {
 	}
 	if prules.ReviewFilter != ReviewWrongOrFlagged || !prules.ImmediateFeedback {
 		t.Fatalf("unexpected practice rules: %+v", prules)
+	}
+
+	// SupportsScoring capabilities check
+	if practice.Descriptor().Capabilities.SupportsScoring {
+		t.Fatalf("expected practice mode SupportsScoring=false")
+	}
+	if !classic.Descriptor().Capabilities.SupportsScoring || !ta.Descriptor().Capabilities.SupportsScoring {
+		t.Fatalf("expected classic and time_attack SupportsScoring=true")
+	}
+
+	// Survival mode & rule invariants
+	surv, ok := reg.Get(ModeSurvival)
+	if !ok {
+		t.Fatalf("expected survival mode registered")
+	}
+	if !surv.Descriptor().Capabilities.SupportsSurvival || !surv.Descriptor().Capabilities.SupportsScoring {
+		t.Fatalf("expected survival mode capabilities enabled")
+	}
+	if surv.Descriptor().Capabilities.SupportsFreeSheet {
+		t.Fatalf("expected survival mode SupportsFreeSheet=false")
+	}
+	srules, err := surv.NormalizeRules(json.RawMessage(`{"maxLives": 99}`), regUser)
+	if err != nil {
+		t.Fatalf("normalize survival: %v", err)
+	}
+	if srules.MaxLives != 10 || srules.NavigationMode != NavSequential || srules.AllowSkip {
+		t.Fatalf("unexpected survival clamped rules: %+v", srules)
+	}
+
+	// Free-sheet invariants across classic, practice, time_attack
+	if _, err := classic.NormalizeRules(json.RawMessage(`{"navigationMode":"free_sheet","allowAnswerChange":true,"revealTiming":"immediate"}`), regUser); err == nil {
+		t.Fatalf("expected free_sheet + allowAnswerChange + immediate reveal to be rejected")
+	}
+	if _, err := classic.NormalizeRules(json.RawMessage(`{"navigationMode":"free_sheet","maxLives":2}`), regUser); err == nil {
+		t.Fatalf("expected free_sheet + maxLives > 0 to be rejected")
+	}
+	if _, err := classic.NormalizeRules(json.RawMessage(`{"navigationMode":"free_sheet","questionTimeLimitSec":30}`), regUser); err == nil {
+		t.Fatalf("expected free_sheet + questionTimeLimitSec > 0 to be rejected")
+	}
+
+	examRules, err := ta.NormalizeRules(json.RawMessage(`{"navigationMode":"free_sheet","allowAnswerChange":true,"revealTiming":"on_game_end","globalTimeLimitSec":900}`), regUser)
+	if err != nil {
+		t.Fatalf("expected valid time_attack free_sheet exam rules: %v", err)
+	}
+	if examRules.NavigationMode != NavFreeSheet || !examRules.AllowAnswerChange || examRules.ImmediateFeedback || examRules.RevealTiming != RevealOnGameEnd {
+		t.Fatalf("unexpected examRules: %+v", examRules)
+	}
+
+	// Legacy immediateFeedback:false without explicit revealTiming derives on_game_end cleanly
+	legacyClassic, err := classic.NormalizeRules(json.RawMessage(`{"immediateFeedback":false}`), regUser)
+	if err != nil {
+		t.Fatalf("legacy immediateFeedback=false: %v", err)
+	}
+	if legacyClassic.ImmediateFeedback || legacyClassic.RevealTiming != RevealOnGameEnd {
+		t.Fatalf("expected legacy immediateFeedback=false -> RevealOnGameEnd, got %+v", legacyClassic)
 	}
 }
 

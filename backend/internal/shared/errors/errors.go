@@ -57,6 +57,8 @@ const (
 	ErrQuestionExpired = "ERR_QUESTION_EXPIRED"
 	// ErrNoMatchingQuestions indicates no playable questions match the quiz or selected filter rules.
 	ErrNoMatchingQuestions = "ERR_NO_MATCHING_QUESTIONS"
+	// ErrPlayerEliminated indicates a survival or knockout participant with zero remaining lives attempted an action.
+	ErrPlayerEliminated = "ERR_PLAYER_ELIMINATED"
 	// ErrInternal indicates an unexpected internal server failure.
 	ErrInternal = "ERR_INTERNAL"
 )
