@@ -18,7 +18,7 @@ const roomStore = useRoomStore()
 const { playSuccess, playError } = useRetroSfx()
 
 const codeParam = computed(() => String(route.params.code ?? ''))
-const nickname = ref(authStore.user?.username ?? '')
+const nickname = ref(authStore.user?.username ?? authStore.user?.guestName ?? '')
 const passcode = ref('')
 const joinBusy = ref(false)
 const joinError = ref<string | null>(null)

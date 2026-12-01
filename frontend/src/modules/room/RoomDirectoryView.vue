@@ -15,7 +15,7 @@ const { playSelect, playSuccess, playError, playNav } = useRetroSfx()
 
 const statusFilter = ref<'all' | 'waiting' | 'playing'>('all')
 const joinCode = ref('')
-const joinNickname = ref(authStore.user?.username ?? '')
+const joinNickname = ref(authStore.user?.username ?? authStore.user?.guestName ?? '')
 const joinPasscode = ref('')
 const joinBusy = ref(false)
 const joinError = ref<string | null>(null)

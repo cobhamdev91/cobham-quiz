@@ -37,6 +37,7 @@ const teamAnswerPolicy = ref<TeamAnswerPolicy>('consensus_coop')
 const consensusRule = ref<ConsensusRule>('majority_vote')
 const teamAggregation = ref<TeamAggregation>('sum')
 const coopTargetScore = ref(0)
+const coopTargetAccuracy = ref(0)
 const creating = ref(false)
 const localError = ref<string | null>(null)
 
@@ -109,6 +110,7 @@ async function handleCreate(): Promise<void> {
           consensusRule: consensusRule.value,
           teamAggregation: teamAggregation.value,
           coopTargetScore: coopTargetScore.value > 0 ? coopTargetScore.value : undefined,
+          coopTargetAccuracy: coopTargetAccuracy.value > 0 ? coopTargetAccuracy.value : undefined,
         },
       },
     })
@@ -286,18 +288,33 @@ async function handleCreate(): Promise<void> {
             </div>
           </div>
 
-          <div>
-            <label for="coop-target" class="mb-1 block text-xs font-bold text-[#1E293B]">
-              {{ t('room.hostModal.targetScoreLabel') }}
-            </label>
-            <input
-              id="coop-target"
-              v-model.number="coopTargetScore"
-              type="number"
-              min="0"
-              max="100000"
-              class="gba-input"
-            />
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label for="coop-target" class="mb-1 block text-xs font-bold text-[#1E293B]">
+                {{ t('room.hostModal.targetScoreLabel') }}
+              </label>
+              <input
+                id="coop-target"
+                v-model.number="coopTargetScore"
+                type="number"
+                min="0"
+                max="100000"
+                class="gba-input"
+              />
+            </div>
+            <div>
+              <label for="coop-target-accuracy" class="mb-1 block text-xs font-bold text-[#1E293B]">
+                {{ t('room.hostModal.targetAccuracyLabel') }}
+              </label>
+              <input
+                id="coop-target-accuracy"
+                v-model.number="coopTargetAccuracy"
+                type="number"
+                min="0"
+                max="100"
+                class="gba-input"
+              />
+            </div>
           </div>
         </div>
 

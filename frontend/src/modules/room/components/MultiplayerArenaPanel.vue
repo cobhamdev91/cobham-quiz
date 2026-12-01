@@ -10,7 +10,12 @@ import { useRoomStore } from '@/shared/stores/roomStore'
 import { t } from '@/shared/i18n/vi'
 import type { AnswerSchema, PublicQuestionItem, QuestionContent, QuestionSubmission } from '@/shared/types/api'
 
-const TEAM_SIGNALS = ['Chắc chắn', 'Phân vân', 'Chờ chút', 'Đồng ý'] as const
+const TEAM_SIGNALS = [
+  { wire: 'Chắc chắn', key: 'room.arena.signals.sure' },
+  { wire: 'Phân vân', key: 'room.arena.signals.unsure' },
+  { wire: 'Chờ chút', key: 'room.arena.signals.wait' },
+  { wire: 'Đồng ý', key: 'room.arena.signals.agree' },
+] as const
 
 const roomStore = useRoomStore()
 const { playSelect, playSuccess, playError } = useRetroSfx()
@@ -65,15 +70,29 @@ const livesRemaining = computed(() => {
   return myLeaderboardRow.value?.remainingLives ?? room.value.config.rules.maxLives
 })
 
-const alignedServerNow = computed(() => new Date(Date.now() + roomStore.clockOffsetMs).toISOString())
+const alignedServerNow = computed(() => {
+  void sess.value?.version
+  void sess.value?.questionStartedAt
+  void currentQ.value?.id
+  return new Date(Date.now() + roomStore.clockOffsetMs).toISOString()
+})
 const maxLives = computed(() => room.value.config.rules.maxLives)
 
 const questionDisabled = computed(() => {
   if (roundPhase.value !== 'question_active') return true
   if (isSpectatingHost.value || isEliminated.value) return true
-  if (!isConsensusCoop.value && snap.value.mySubmitted) return true
+  if (snap.value.mySubmitted) return true
   return false
 })
+
+const hasRevealSchema = computed(
+  () =>
+    Boolean(
+      snap.value.lastReveal?.answerSchema &&
+        typeof snap.value.lastReveal.answerSchema === 'object' &&
+        Object.keys(snap.value.lastReveal.answerSchema).length > 0,
+    ),
+)
 
 const hasValidSubmission = computed(() => {
   if (!submission.value || typeof submission.value !== 'object') return false
@@ -271,7 +290,7 @@ async function handleCaptainLock(): Promise<void> {
               <span
                 v-for="d in snap.teamDrafts ?? []"
                 :key="d.memberId"
-                class="border border-[#1E293B] bg-[#FFFDF5] px-2.5 py-1 text-xs font-semibold text-[#1E293B]"
+                class="max-w-full break-all border border-[#1E293B] bg-[#FFFDF5] px-2.5 py-1 text-xs font-semibold text-[#1E293B]"
               >
                 {{ d.displayName }}: {{ d.canonicalKey }}
               </span>
@@ -281,12 +300,12 @@ async function handleCaptainLock(): Promise<void> {
               <span class="text-xs font-bold text-[#475569]">{{ t('room.arena.signalLabel') }}</span>
               <button
                 v-for="sig in TEAM_SIGNALS"
-                :key="sig"
+                :key="sig.wire"
                 type="button"
                 class="border-2 border-[#1E293B] bg-[#FFFDF5] px-2.5 py-1 text-xs font-bold text-[#1E293B] hover:bg-[#DBEAFE]"
-                @click="playSelect(); roomStore.sendTeamSignal(sig)"
+                @click="playSelect(); roomStore.sendTeamSignal(sig.wire)"
               >
-                {{ sig }}
+                {{ t(sig.key) }}
               </button>
             </div>
 
@@ -300,8 +319,11 @@ async function handleCaptainLock(): Promise<void> {
               </p>
             </div>
 
+            <p v-if="snap.mySubmitted" class="gba-alert-success p-3 text-sm font-bold">
+              {{ t('room.arena.youSubmitted') }}
+            </p>
             <button
-              v-if="isCaptain && !isEliminated"
+              v-else-if="isCaptain && !isEliminated"
               type="button"
               :disabled="submitting"
               class="gba-btn gba-btn-gold w-full"
@@ -338,12 +360,15 @@ async function handleCaptainLock(): Promise<void> {
           />
 
           <AnswerRevealBox
-            v-if="currentQ"
+            v-if="currentQ && hasRevealSchema"
             :type="currentQ.type"
             :content="currentQ.content as unknown as QuestionContent"
             :answer-schema="snap.lastReveal.answerSchema as AnswerSchema"
             :explanation="snap.lastReveal.explanation"
           />
+          <p v-else class="border-2 border-[#1E293B] bg-[#FEF9E7] px-3 py-2 text-xs font-semibold text-[#475569]">
+            {{ t('room.arena.revealAtGameEnd') }}
+          </p>
 
           <div
             v-if="snap.lastReveal.optionCounts && snap.lastReveal.optionCounts.length > 0"
@@ -379,11 +404,11 @@ async function handleCaptainLock(): Promise<void> {
             <div
               v-for="tm in snap.teamLeaderboard"
               :key="tm.teamId"
-              class="flex items-center justify-between border-2 border-[#1E293B] bg-[#FFFDF5] px-3 py-2 text-sm"
+              class="flex items-center justify-between gap-2 border-2 border-[#1E293B] bg-[#FFFDF5] px-3 py-2 text-sm"
               :style="{ borderLeftWidth: '6px', borderLeftColor: tm.color }"
             >
-              <span class="font-bold text-[#1E293B]">#{{ tm.rank }} {{ tm.name }}</span>
-              <span class="font-pixel text-lg font-extrabold text-[#1E293B]">
+              <span class="min-w-0 truncate font-bold text-[#1E293B]">#{{ tm.rank }} {{ tm.name }}</span>
+              <span class="shrink-0 font-pixel text-lg font-extrabold text-[#1E293B]">
                 {{ t('room.arena.pointsDelta', { delta: tm.score }) }}
               </span>
             </div>
@@ -404,7 +429,9 @@ async function handleCaptainLock(): Promise<void> {
             >
               <span class="min-w-0 truncate font-bold text-[#1E293B]">
                 #{{ entry.rank }} {{ entry.displayName }}
-                <span v-if="entry.status === 'eliminated'" class="text-xs text-[#DC2626]">(KO)</span>
+                <span v-if="entry.status === 'eliminated'" class="text-xs text-[#DC2626]">
+                  {{ t('room.arena.eliminatedShort') }}
+                </span>
               </span>
               <span class="shrink-0 font-pixel text-lg font-extrabold text-[#1E293B]">
                 {{ entry.score }}

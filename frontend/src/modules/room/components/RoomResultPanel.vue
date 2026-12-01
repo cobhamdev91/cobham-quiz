@@ -112,18 +112,18 @@ async function handlePlayAgain(): Promise<void> {
           class="flex items-center justify-between gap-3 border-2 border-[#1E293B] p-3"
           :class="row.rank === 1 ? 'bg-[#FEF9E7] shadow-[3px_3px_0_#1E293B]' : 'bg-[#FFFDF5]'"
         >
-          <div class="flex items-center gap-3">
-            <span class="flex h-8 w-8 items-center justify-center border-2 border-[#1E293B] bg-[#2563EB] font-pixel text-lg font-extrabold text-white">
+          <div class="flex min-w-0 items-center gap-3">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#1E293B] bg-[#2563EB] font-pixel text-lg font-extrabold text-white">
               #{{ row.rank }}
             </span>
-            <div>
-              <p class="font-bold text-[#1E293B]">{{ row.displayName }}</p>
+            <div class="min-w-0">
+              <p class="truncate font-bold text-[#1E293B]">{{ row.displayName }}</p>
               <p class="text-xs text-[#475569]">
-                {{ row.correctCount }}/{{ row.answeredCount }} đúng · {{ row.totalLatencyMs }} ms
+                {{ t('room.result.answersSummary', { correct: row.correctCount, answered: row.answeredCount, ms: row.totalLatencyMs }) }}
               </p>
             </div>
           </div>
-          <span class="font-pixel text-2xl font-extrabold text-[#1E293B]">
+          <span class="shrink-0 font-pixel text-2xl font-extrabold text-[#1E293B]">
             {{ row.score }}
           </span>
         </div>

@@ -288,6 +288,12 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     const lockBtn = wrapper.findAll('button').find((b) => b.text().includes('Chốt đáp án chung'))!
     await lockBtn.trigger('click')
     expect(lockSpy).toHaveBeenCalledWith('room-1', 'q1', undefined)
+
+    // Once team locks (`mySubmitted = true`), Captain Lock hides and locked notice renders cleanly!
+    store.activeRoom = { ...store.activeRoom, mySubmitted: true }
+    await flushPromises()
+    expect(wrapper.text()).toContain('Bạn đã khóa đáp án')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('Chốt đáp án chung'))).toBeUndefined()
   })
 
   it('displays forfeit banner, co-op target achievement, and Reset replay CTA in RoomResultPanel', async () => {

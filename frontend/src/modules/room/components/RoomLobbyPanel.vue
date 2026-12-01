@@ -168,7 +168,7 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
               :class="room.allowLateJoin ? 'gba-btn-primary' : 'gba-btn-ghost'"
               @click="handleToggleLateJoin"
             >
-              {{ t('room.lobby.allowLateJoin') }}: {{ room.allowLateJoin ? 'ON' : 'OFF' }}
+              {{ t('room.lobby.allowLateJoin') }}: {{ room.allowLateJoin ? t('room.lobby.on') : t('room.lobby.off') }}
             </button>
 
             <button
@@ -228,7 +228,7 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
             :class="room.teamsLocked ? 'gba-btn-gold' : 'gba-btn-ghost'"
             @click="handleToggleTeamsLock"
           >
-            {{ t('room.lobby.lockTeams') }}: {{ room.teamsLocked ? 'ON' : 'OFF' }}
+            {{ t('room.lobby.lockTeams') }}: {{ room.teamsLocked ? t('room.lobby.on') : t('room.lobby.off') }}
           </button>
         </div>
       </div>
@@ -251,17 +251,17 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
               :key="m.id"
               class="flex items-center justify-between gap-1.5 rounded border border-[#E7DEC0] bg-[#FEF9E7] px-2 py-1"
             >
-              <span class="flex items-center gap-1 font-medium text-[#1E293B]">
-                <Crown v-if="tm.captainMemberId === m.id" class="h-3.5 w-3.5 text-[#D97706]" />
-                <span>{{ m.displayName }}</span>
+              <span class="flex min-w-0 items-center gap-1 font-medium text-[#1E293B]">
+                <Crown v-if="tm.captainMemberId === m.id" class="h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                <span class="truncate">{{ m.displayName }}</span>
               </span>
               <button
                 v-if="isHost && tm.captainMemberId !== m.id"
                 type="button"
-                class="text-[11px] font-bold text-[#2563EB] hover:underline"
+                class="shrink-0 text-[11px] font-bold text-[#2563EB] hover:underline"
                 @click="roomStore.manageTeams(room.id, { action: 'set_captain', teamId: tm.id, memberId: m.id })"
               >
-                {{ t('room.lobby.captainBadge') }}
+                {{ t('room.lobby.setCaptainBtn') }}
               </button>
             </li>
           </ul>

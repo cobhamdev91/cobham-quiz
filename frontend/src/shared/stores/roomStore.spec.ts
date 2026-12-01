@@ -32,6 +32,21 @@ describe('useRoomStore multi-tab tokens, WS dispatch, and clock sync', () => {
           { status: 200 },
         )
       }
+      if (url.endsWith('/api/v1/rooms/OTHER9')) {
+        return new Response(
+          JSON.stringify({
+            serverTime: new Date().toISOString(),
+            room: { id: 'r-other', code: 'OTHER9', mode: 'speed_race', status: 'waiting', quizTitle: 'Other Quiz', hasPasscode: false, hostParticipates: true, allowLateJoin: true, isLocked: false, teamsLocked: false, maxPlayers: 50, networkMode: 'lan', config: { rules: {}, teamConfig: {} } },
+            members: [],
+            teams: [],
+            submittedCount: 0,
+            activePlayerCount: 1,
+            mySubmitted: false,
+            networkInfo: { networkMode: 'lan', joinBaseUrl: '', joinUrl: '/rooms/OTHER9', needsHostIpConfirmation: true },
+          }),
+          { status: 200 },
+        )
+      }
       return new Response(JSON.stringify({}), { status: 200 })
     })
     vi.stubGlobal('fetch', mockFetch)
@@ -69,5 +84,78 @@ describe('useRoomStore multi-tab tokens, WS dispatch, and clock sync', () => {
     })
     expect(store.kickedBanner).toBeTruthy()
     expect(store.wsStatus).toBe('disconnected')
+
+    // Switching to another room in the same tab MUST NOT leak r1's token header!
+    await store.fetchRoom('OTHER9')
+    const thirdCallInit = mockFetch.mock.calls[2]?.[1] as RequestInit
+    const thirdHdrs = thirdCallInit.headers as Headers
+    expect(thirdHdrs.has('X-Room-Member-Token')).toBe(false)
+
+    // Receiving a waiting snapshot after ResetRoom clears lastResult for non-host clients too!
+    store.lastResult = {
+      roomId: 'r1',
+      roomCode: 'CODE12',
+      sessionId: 's1',
+      quizTitle: 'Quiz 1',
+      mode: 'speed_race',
+      hostParticipates: true,
+      completedAt: new Date().toISOString(),
+      summary: {
+        totalQuestions: 1,
+        answeredCount: 1,
+        correctCount: 1,
+        partialCount: 0,
+        incorrectCount: 0,
+        skippedCount: 0,
+        timedOutCount: 0,
+        unansweredCount: 0,
+        score: 100,
+        maxPossibleScore: 100,
+        accuracyPercent: 100,
+        bestStreak: 1,
+        totalLatencyMs: 1000,
+        avgLatencyMs: 1000,
+        durationSec: 10,
+        rank: 'S',
+        eliminated: false,
+      },
+      rankings: [],
+      topicBreakdown: [],
+      questionReviews: [],
+    }
+    store.handleWSEvent({
+      event: 'room:state',
+      version: 3,
+      roomId: 'r1',
+      sequence: 6,
+      serverTime: new Date().toISOString(),
+      payload: {
+        serverTime: new Date().toISOString(),
+        room: {
+          id: 'r1',
+          code: 'CODE12',
+          mode: 'one_vs_one',
+          status: 'waiting',
+          quizTitle: 'Quiz 1',
+          hasPasscode: false,
+          hostParticipates: true,
+          allowLateJoin: false,
+          isLocked: false,
+          teamsLocked: false,
+          maxPlayers: 2,
+          networkMode: 'lan',
+          config: { rules: {}, teamConfig: {} },
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+        members: [],
+        teams: [],
+        submittedCount: 0,
+        activePlayerCount: 1,
+        mySubmitted: false,
+        networkInfo: { networkMode: 'lan', joinBaseUrl: '', joinUrl: '/rooms/CODE12', needsHostIpConfirmation: true },
+      },
+    })
+    expect(store.lastResult).toBeNull()
   })
 })

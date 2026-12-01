@@ -35,4 +35,14 @@ describe('pure TS ISO/IEC 18004 QR encoder', () => {
     expect(longSvg).toContain('<svg ')
     expect(longSvg.endsWith('</svg>')).toBe(true)
   })
+
+  it('preserves final byte cleanly at ISO Version 1-9 exact capacity boundaries (14, 26, 42 bytes)', () => {
+    for (const prefixLen of [13, 25, 41]) {
+      const a = 'A'.repeat(prefixLen) + '1'
+      const b = 'A'.repeat(prefixLen) + '2'
+      const mA = encodeQrMatrix(a)
+      const mB = encodeQrMatrix(b)
+      expect(mA.modules.some((val, idx) => val !== mB.modules[idx])).toBe(true)
+    }
+  })
 })

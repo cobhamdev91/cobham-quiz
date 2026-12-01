@@ -382,7 +382,8 @@ export function encodeQrMatrix(text: string): { size: number; modules: Uint8Arra
     return bytes.length + overhead <= capBytes
   }) ?? VERSION_TABLE[VERSION_TABLE.length - 1]!
 
-  const cappedBytes = bytes.slice(0, spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw - 3)
+  const overhead = spec.version <= 9 ? 2 : 3
+  const cappedBytes = bytes.slice(0, spec.g1Blocks * spec.g1DataCw + spec.g2Blocks * spec.g2DataCw - overhead)
   const codewords = encodeByteModeData(cappedBytes, spec)
   const { modules: base, reserved } = buildFunctionGrid(spec)
 

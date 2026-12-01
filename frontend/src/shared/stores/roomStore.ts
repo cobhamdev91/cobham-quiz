@@ -66,11 +66,21 @@ export const useRoomStore = defineStore('room', () => {
   const isHost = computed(() => currentMember.value?.role === 'host')
 
   function roomHeaders(roomIdOrCode?: string): Record<string, string> | undefined {
-    let tok = memberToken.value
-    if (!tok && roomIdOrCode) {
+    let tok: string | null = null
+    if (roomIdOrCode) {
       const mappedId = readSessionStorage(`${CODE_ROOM_MAP_PREFIX}${roomIdOrCode.toUpperCase()}`) ?? roomIdOrCode
       tok = readSessionStorage(`${TOKEN_STORAGE_PREFIX}${mappedId}`)
-      if (tok) memberToken.value = tok
+      if (tok) {
+        memberToken.value = tok
+      }
+    }
+    if (
+      !tok &&
+      (!roomIdOrCode ||
+        activeRoom.value?.room?.id === roomIdOrCode ||
+        activeRoom.value?.room?.code?.toUpperCase() === roomIdOrCode.toUpperCase())
+    ) {
+      tok = memberToken.value
     }
     return tok ? { 'X-Room-Member-Token': tok } : undefined
   }
@@ -91,6 +101,15 @@ export const useRoomStore = defineStore('room', () => {
     activeRoom.value = snap
     if (snap.room?.id && snap.room?.code) {
       writeSessionStorage(`${CODE_ROOM_MAP_PREFIX}${snap.room.code.toUpperCase()}`, snap.room.id)
+    }
+    if (snap.room?.status === 'waiting') {
+      lastResult.value = null
+      opponentSubmitted.value = false
+      recentSignals.value = []
+    } else if (snap.room?.mode === 'one_vs_one' && snap.currentMember && snap.leaderboard) {
+      opponentSubmitted.value = snap.leaderboard.some(
+        (entry) => entry.memberId !== snap.currentMember!.id && entry.hasSubmitted,
+      )
     }
   }
 
@@ -182,11 +201,10 @@ export const useRoomStore = defineStore('room', () => {
       socketClient.disconnect()
       socketClient = null
     }
-    const headers = roomHeaders(roomId)
     socketClient = new RoomWebSocketClient({
       roomId,
-      accessToken: authStore.accessToken,
-      memberToken: headers?.['X-Room-Member-Token'] ?? memberToken.value,
+      getAccessToken: () => authStore.accessToken,
+      getMemberToken: () => roomHeaders(roomId)?.['X-Room-Member-Token'] ?? memberToken.value,
       onStateChange: (status) => {
         wsStatus.value = status
       },

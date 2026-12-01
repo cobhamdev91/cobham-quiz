@@ -6,6 +6,8 @@ export interface RoomSocketOptions {
   roomId: string
   accessToken?: string | null
   memberToken?: string | null
+  getAccessToken?: () => string | null
+  getMemberToken?: () => string | null
   onStateChange?: (status: SocketConnectionState) => void
   onEvent: (env: RoomWSEnvelope) => void
 }
@@ -62,11 +64,13 @@ export class RoomWebSocketClient {
     const url = `${proto}//${host}/ws?roomId=${encodeURIComponent(this.opts.roomId)}`
 
     const protocols: string[] = [WS_BASE_PROTOCOL]
-    if (this.opts.accessToken) {
-      protocols.push(`bearer.${this.opts.accessToken}`)
+    const accessTok = this.opts.getAccessToken ? this.opts.getAccessToken() : this.opts.accessToken
+    const memberTok = this.opts.getMemberToken ? this.opts.getMemberToken() : this.opts.memberToken
+    if (accessTok) {
+      protocols.push(`bearer.${accessTok}`)
     }
-    if (this.opts.memberToken) {
-      protocols.push(`member.${this.opts.memberToken}`)
+    if (memberTok) {
+      protocols.push(`member.${memberTok}`)
     }
 
     const socket = new WebSocket(url, protocols)
