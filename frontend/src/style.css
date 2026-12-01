@@ -1,3 +1,7 @@
+@import "@fontsource/handjet/500.css";
+@import "@fontsource/handjet/600.css";
+@import "@fontsource/handjet/700.css";
+@import "@fontsource/handjet/800.css";
 @import "@fontsource/be-vietnam-pro/400.css";
 @import "@fontsource/be-vietnam-pro/500.css";
 @import "@fontsource/be-vietnam-pro/600.css";
@@ -7,24 +11,52 @@
 @import "@fontsource/noto-sans/600.css";
 @import "@fontsource/noto-sans/700.css";
 @import "tailwindcss";
+@import "./shared/styles/gba-theme.css";
+
+@theme {
+  --font-pixel: "Handjet", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", "Noto Sans", system-ui, -apple-system, sans-serif;
+}
 
 :root {
-  --color-primary: #0d9488;
-  --color-primary-hover: #0f766e;
-  --color-accent: #d97706;
-  --color-background: #f0fdfa;
-  --color-surface: #ffffff;
-  --color-foreground: #0f172a;
-  --color-muted: #475569;
-  --color-border: #cbd5e1;
-  --color-danger: #dc2626;
+  --gba-bg: #f6f1dc;
+  --gba-surface: #fffdf5;
+  --gba-surface-alt: #e7dec0;
+  --gba-ink: #1e293b;
+  --gba-muted: #475569;
+  --gba-primary: #2563eb;
+  --gba-primary-hover: #1d4ed8;
+  --gba-primary-soft: #dbeafe;
+  --gba-gold: #f59e0b;
+  --gba-gold-hover: #d97706;
+  --gba-gold-soft: #fef3c7;
+  --gba-gold-ink: #78350f;
+  --gba-success: #15803d;
+  --gba-success-bar: #16a34a;
+  --gba-success-soft: #dcfce7;
+  --gba-success-ink: #14532d;
+  --gba-danger: #dc2626;
+  --gba-danger-hover: #b91c1c;
+  --gba-danger-soft: #fee2e2;
+  --gba-danger-ink: #991b1b;
+
+  /* Compatibility aliases synchronized with GBA palette */
+  --color-primary: var(--gba-primary);
+  --color-primary-hover: var(--gba-primary-hover);
+  --color-accent: var(--gba-gold);
+  --color-background: var(--gba-bg);
+  --color-surface: var(--gba-surface);
+  --color-foreground: var(--gba-ink);
+  --color-muted: var(--gba-muted);
+  --color-border: var(--gba-ink);
+  --color-danger: var(--gba-danger);
 }
 
 @layer base {
-  html {
-    font-family: "Be Vietnam Pro", "Noto Sans", system-ui, -apple-system, sans-serif;
-    background-color: #f8fafc;
-    color: var(--color-foreground);
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--gba-bg);
+    color: var(--gba-ink);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -33,6 +65,11 @@
   select,
   summary {
     cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--gba-primary);
+    outline-offset: 2px;
   }
 }
 
@@ -46,4 +83,3 @@
     scroll-behavior: auto !important;
   }
 }
-

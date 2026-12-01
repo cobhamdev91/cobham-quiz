@@ -6,6 +6,7 @@
       "name": "cobham-quiz-frontend",
       "dependencies": {
         "@fontsource/be-vietnam-pro": "^5.2.5",
+        "@fontsource/handjet": "^5.3.1",
         "@fontsource/noto-sans": "^5.2.5",
         "lucide-vue-next": "^0.511.0",
         "pinia": "^3.0.2",
@@ -98,6 +99,8 @@
     "@floating-ui/vue": ["@floating-ui/vue@2.0.1", "", { "dependencies": { "@floating-ui/dom": "^1.8.0", "@floating-ui/utils": "^0.2.12" }, "peerDependencies": { "vue": ">=3.3.0" } }, "sha512-043dyEKD9TDSfz080YH2vobubgg+NIo/9Fw4RAl7sEMpD8Am1DNrrSTl/GpMBjyGHoD/FbJY2QLawY+HSQsEIA=="],
 
     "@fontsource/be-vietnam-pro": ["@fontsource/be-vietnam-pro@5.3.0", "", {}, "sha512-xhAQBGHDxP5BF8IJxedy5MoWUmc1DlPCcZbMLhvnPkf8TaYCbbUVs3LjpuJ4BYdTrdiCLaewNaY8z+owq/FqFw=="],
+
+    "@fontsource/handjet": ["@fontsource/handjet@5.3.1", "", {}, "sha512-8n2ZgQ2ppR6vsNZxcDdU+owdZtLXkMWExglVvv6nqLI0dcz6B0lHV0YJYRn1sIwDKS+xqv4EIJrlcOdXumk6bA=="],
 
     "@fontsource/noto-sans": ["@fontsource/noto-sans@5.3.0", "", {}, "sha512-fBCog2PY7DiVVTEEqtI/Qdinx/knobHYfoGpjFXdfBX5RoJaBp1Prw2G75p0OIsdlMZg3cLo0c+YbIUYOxnQJw=="],
 
