@@ -564,7 +564,17 @@ export interface QuestionInput {
 /**
  * Built-in Solo game mode identifiers supported by the backend ModeRegistry.
  */
-export type GameModeId = 'classic' | 'practice' | 'time_attack' | string
+export type GameModeId = 'classic' | 'practice' | 'time_attack' | 'survival' | string
+
+/**
+ * Navigation strategies supported by SessionRules.
+ */
+export type NavigationMode = 'sequential_locked' | 'free_sheet'
+
+/**
+ * Feedback reveal timings supported by SessionRules.
+ */
+export type RevealTiming = 'immediate' | 'on_question_end' | 'on_game_end'
 
 /**
  * Game session lifecycle statuses synchronized between server and client.
@@ -588,6 +598,11 @@ export interface SessionRules {
   questionLimit: number
   topicIds?: string[]
   reviewFilter: ReviewFilter
+  navigationMode?: NavigationMode
+  allowAnswerChange?: boolean
+  revealTiming?: RevealTiming
+  maxLives?: number
+  stopOnLastSurvivor?: boolean
   shuffleQuestions: boolean
   shuffleOptions: boolean
   questionTimeLimitSec: number
@@ -616,6 +631,9 @@ export interface ModeCapabilities {
   supportsPause: boolean
   supportsSkip: boolean
   supportsImmediateReview: boolean
+  supportsScoring: boolean
+  supportsSurvival: boolean
+  supportsFreeSheet: boolean
 }
 
 /**
@@ -659,6 +677,8 @@ export interface GameQuestionDTO {
 export interface GamePlayerState {
   id: string
   displayName: string
+  status?: string
+  remainingLives?: number
   score: number
   streak: number
   bestStreak: number
@@ -718,6 +738,9 @@ export interface GameSessionSnapshot {
   player: GamePlayerState
   currentQuestion?: GameQuestionDTO
   currentQuestionFeedback?: CurrentQuestionFeedback
+  questions?: GameQuestionDTO[]
+  drafts?: Record<string, QuestionSubmission>
+  checkedFeedback?: Record<string, CurrentQuestionFeedback>
   answeredHistory: AnsweredSummaryItem[]
 }
 
@@ -773,6 +796,7 @@ export interface GameResultSummary {
   avgLatencyMs: number
   durationSec: number
   rank: 'S' | 'A' | 'B' | 'C' | 'D' | string
+  eliminated?: boolean
 }
 
 /**

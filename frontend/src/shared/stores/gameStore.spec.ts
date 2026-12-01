@@ -30,6 +30,9 @@ describe('useGameStore and Phase 3 router guards', () => {
             supportsPause: true,
             supportsSkip: true,
             supportsImmediateReview: true,
+            supportsScoring: true,
+            supportsSurvival: true,
+            supportsFreeSheet: true,
           },
           defaultRules: {
             questionLimit: 0,
@@ -85,6 +88,9 @@ describe('useGameStore and Phase 3 router guards', () => {
         supportsPause: true,
         supportsSkip: true,
         supportsImmediateReview: true,
+        supportsScoring: true,
+        supportsSurvival: true,
+        supportsFreeSheet: true,
       },
       rules: {
         questionLimit: 0,
@@ -136,6 +142,9 @@ describe('useGameStore and Phase 3 router guards', () => {
       .mockResolvedValueOnce({ session: sampleSession })
       .mockResolvedValueOnce({ result: { sessionId: 'sess-123', summary: { rank: 'S' } } })
 
+    const putSpy = vi.spyOn(apiClient, 'put')
+      .mockResolvedValueOnce({ session: { ...sampleSession, drafts: { q1: { value: true } } } })
+
     const store = useGameStore()
     await store.startSession({ quizId: 'quiz-1', mode: 'classic', displayName: 'Khách' })
     expect(postSpy).toHaveBeenNthCalledWith(1, '/sessions', { quizId: 'quiz-1', mode: 'classic', displayName: 'Khách' })
@@ -143,6 +152,13 @@ describe('useGameStore and Phase 3 router guards', () => {
     const expectedHeaders = { headers: { 'X-Session-Player-Token': 'secret-tok-abc' } }
     await store.fetchSession('sess-123')
     expect(getSpy).toHaveBeenNthCalledWith(1, '/sessions/sess-123', expectedHeaders)
+
+    await store.putDraft('sess-123', 'q1', { value: true })
+    expect(putSpy).toHaveBeenCalledWith(
+      '/sessions/sess-123/drafts',
+      { sessionQuestionId: 'q1', submission: { value: true } },
+      expectedHeaders,
+    )
 
     await store.submitAnswer('sess-123', 'q1', { value: true }, 'idemp-1')
     expect(postSpy).toHaveBeenNthCalledWith(
@@ -173,6 +189,7 @@ describe('useGameStore and Phase 3 router guards', () => {
     expect(t('ERR_SESSION_COMPLETED')).not.toBe('ERR_SESSION_COMPLETED')
     expect(t('ERR_GAME_MODE_NOT_FOUND')).not.toBe('ERR_GAME_MODE_NOT_FOUND')
     expect(t('ERR_NO_MATCHING_QUESTIONS')).not.toBe('ERR_NO_MATCHING_QUESTIONS')
+    expect(t('ERR_PLAYER_ELIMINATED')).not.toBe('ERR_PLAYER_ELIMINATED')
 
     const systemStore = useSystemStore()
     systemStore.loaded = true

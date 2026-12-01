@@ -7,6 +7,7 @@ import GameTimerBar from './components/GameTimerBar.vue'
 import PlaySetupView from './PlaySetupView.vue'
 import GameSessionView from './GameSessionView.vue'
 import GameResultView from './GameResultView.vue'
+import GameHistoryView from './GameHistoryView.vue'
 import { __resetRetroSfxForTests } from '@/shared/audio/useRetroSfx'
 import { ApiError, apiClient } from '@/shared/api/client'
 import { useAuthStore } from '@/shared/stores/authStore'
@@ -51,6 +52,9 @@ function makeModes(): GameModeDescriptor[] {
         supportsPause: true,
         supportsSkip: true,
         supportsImmediateReview: true,
+        supportsScoring: true,
+        supportsSurvival: true,
+        supportsFreeSheet: true,
       },
     },
     {
@@ -76,6 +80,9 @@ function makeModes(): GameModeDescriptor[] {
         supportsPause: true,
         supportsSkip: true,
         supportsImmediateReview: true,
+        supportsScoring: false,
+        supportsSurvival: false,
+        supportsFreeSheet: true,
       },
     },
     {
@@ -97,6 +104,33 @@ function makeModes(): GameModeDescriptor[] {
         supportsPause: false,
         supportsSkip: true,
         supportsImmediateReview: false,
+        supportsScoring: true,
+        supportsSurvival: false,
+        supportsFreeSheet: true,
+      },
+    },
+    {
+      id: 'survival',
+      group: 'solo',
+      nameKey: 'game.mode.survival.name',
+      descriptionKey: 'game.mode.survival.desc',
+      defaultRules: {
+        ...baseRules,
+        maxLives: 3,
+        questionTimeLimitSec: 20,
+        allowSkip: false,
+      },
+      capabilities: {
+        usesPerQuestionTimer: true,
+        usesGlobalTimer: false,
+        supportsTopicFilter: true,
+        supportsReviewFilter: false,
+        supportsPause: true,
+        supportsSkip: false,
+        supportsImmediateReview: true,
+        supportsScoring: true,
+        supportsSurvival: true,
+        supportsFreeSheet: false,
       },
     },
   ]
@@ -534,5 +568,138 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
       }),
     )
     expect(router.currentRoute.value.path).toBe('/sessions/sess-practice')
+  })
+
+  it('GameSessionView renders Survival hearts HUD and Free-Sheet grid navigation with draft persistence', async () => {
+    const authStore = useAuthStore()
+    authStore.initialized = true
+    authStore.accessToken = 'jwt'
+    authStore.user = { id: 'u1', role: 'player', isGuest: false, capabilities: { can_play_public_solo: true } }
+
+    const modes = makeModes()
+    const freeSheetSnap: GameSessionSnapshot = {
+      id: 'sess-fs',
+      quizId: 'quiz-1',
+      quizTitle: 'Exam Sheet',
+      mode: 'time_attack',
+      rules: {
+        ...modes[2].defaultRules,
+        navigationMode: 'free_sheet',
+        allowAnswerChange: true,
+        revealTiming: 'on_game_end',
+        maxLives: 3,
+      },
+      capabilities: modes[2].capabilities,
+      status: 'in_progress',
+      version: 1,
+      currentQuestionIndex: 0,
+      totalQuestions: 2,
+      awaitingNext: false,
+      hasMoreQuestions: true,
+      serverNow: '2026-12-01T10:00:00Z',
+      pausedRemainingMs: 0,
+      player: {
+        id: 'p1',
+        displayName: 'Player',
+        status: 'active',
+        remainingLives: 2,
+        score: 0,
+        streak: 0,
+        bestStreak: 0,
+        correctCount: 0,
+        answeredCount: 0,
+        totalLatencyMs: 0,
+      },
+      questions: [
+        {
+          id: 'sq1',
+          sourceQuestionId: 'q1',
+          topicTitle: 'Topic A',
+          orderIndex: 0,
+          type: 'true_false',
+          content: { text: 'Question 1?' },
+          settings: { difficulty: 'easy', basePoints: 100, timeLimit: 0, partialCredit: false },
+        },
+        {
+          id: 'sq2',
+          sourceQuestionId: 'q2',
+          topicTitle: 'Topic A',
+          orderIndex: 1,
+          type: 'true_false',
+          content: { text: 'Question 2?' },
+          settings: { difficulty: 'easy', basePoints: 100, timeLimit: 0, partialCredit: false },
+        },
+      ],
+      drafts: {},
+      answeredHistory: [],
+    }
+
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ session: freeSheetSnap })
+    const putSpy = vi.spyOn(apiClient, 'put').mockResolvedValue({ session: { ...freeSheetSnap, drafts: { sq1: { value: true } } } })
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ session: { ...freeSheetSnap, status: 'completed' } })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/sessions/:id', name: 'game-session', component: GameSessionView },
+        { path: '/sessions/:id/result', name: 'game-result', component: { template: '<div>Result</div>' } },
+      ],
+    })
+    await router.push('/sessions/sess-fs')
+    await router.isReady()
+
+    const wrapper = mount(GameSessionView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="survival-lives-hud"]').text()).toContain('2/3')
+    expect(wrapper.get('[data-test="sheet-nav-0"]').text()).toContain('1')
+    expect(wrapper.get('[data-test="sheet-nav-1"]').text()).toContain('2')
+
+    // Pick Q1 answer then jump to Q2 -> flushes putDraft cleanly
+    await wrapper.findAll('button').find((b) => b.text().includes('Đúng'))?.trigger('click')
+    await wrapper.get('[data-test="sheet-nav-1"]').trigger('click')
+    await flushPromises()
+    expect(putSpy).toHaveBeenCalledWith('/sessions/sess-fs/drafts', { sessionQuestionId: 'sq1', submission: { value: true } }, undefined)
+    expect(wrapper.text()).toContain('Question 2?')
+
+    // Open Finish modal & confirm
+    await wrapper.get('[data-test="game-finish-btn"]').trigger('click')
+    await wrapper.get('[role="dialog"]').findAll('button')[1].trigger('click')
+    await flushPromises()
+    expect(postSpy).toHaveBeenCalledWith('/sessions/sess-fs/finish', {}, undefined)
+    expect(router.currentRoute.value.path).toBe('/sessions/sess-fs/result')
+  })
+
+  it('GameHistoryView supports pagination controls when total exceeds page size', async () => {
+    const authStore = useAuthStore()
+    authStore.initialized = true
+    authStore.accessToken = 'jwt'
+    authStore.user = { id: 'u1', role: 'player', isGuest: false, capabilities: {} }
+
+    const getSpy = vi.spyOn(apiClient, 'get')
+      .mockResolvedValueOnce({
+        items: [{ sessionId: 's1', quizTitle: 'Quiz 1', mode: 'survival', status: 'completed', score: 100, accuracyPercent: 80, correctCount: 4, answeredCount: 5, totalQuestions: 5, rank: 'A', createdAt: '2026-12-01T10:00:00Z' }],
+        total: 25,
+      })
+      .mockResolvedValueOnce({ items: [], total: 25 })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/history', name: 'game-history', component: GameHistoryView },
+        { path: '/sessions/:id/result', component: { template: '<div>Result</div>' } },
+      ],
+    })
+    await router.push('/history')
+    await router.isReady()
+
+    const wrapper = mount(GameHistoryView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('1–1')
+    expect(wrapper.text()).toContain('25')
+    await wrapper.get('[data-test="history-next-btn"]').trigger('click')
+    await flushPromises()
+    expect(getSpy).toHaveBeenLastCalledWith('/sessions/history?limit=20&offset=20')
   })
 })

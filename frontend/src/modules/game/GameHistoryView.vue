@@ -10,19 +10,35 @@ import { t } from '@/shared/i18n/vi'
 const gameStore = useGameStore()
 const { playSelect, playNav } = useRetroSfx()
 const selectedMode = ref('')
+const currentPage = ref(0)
+const PAGE_SIZE = 20
 
-async function loadHistory(modeFilter = selectedMode.value): Promise<void> {
+async function loadHistory(modeFilter = selectedMode.value, page = 0): Promise<void> {
   selectedMode.value = modeFilter
-  await gameStore.fetchHistory({ mode: modeFilter || undefined, limit: 30 })
+  currentPage.value = Math.max(0, page)
+  await gameStore.fetchHistory({
+    mode: modeFilter || undefined,
+    limit: PAGE_SIZE,
+    offset: currentPage.value * PAGE_SIZE,
+  })
 }
 
 function handleFilter(modeFilter: string): void {
   playSelect()
-  void loadHistory(modeFilter)
+  void loadHistory(modeFilter, 0)
+}
+
+function handlePage(delta: number): void {
+  const next = currentPage.value + delta
+  if (next < 0) {
+    return
+  }
+  playSelect()
+  void loadHistory(selectedMode.value, next)
 }
 
 onMounted(async () => {
-  await loadHistory('')
+  await loadHistory('', 0)
 })
 </script>
 
@@ -46,6 +62,7 @@ onMounted(async () => {
             { id: 'classic', label: t('game.mode.classic.name') },
             { id: 'practice', label: t('game.mode.practice.name') },
             { id: 'time_attack', label: t('game.mode.time_attack.name') },
+            { id: 'survival', label: t('game.mode.survival.name') },
           ]"
           :key="opt.id"
           type="button"
@@ -110,6 +127,41 @@ onMounted(async () => {
           <span>{{ t('game.history.resumeBtn') }}</span>
         </RouterLink>
       </article>
+
+      <div
+        v-if="gameStore.historyTotal > PAGE_SIZE || currentPage > 0"
+        class="gba-panel-muted flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-[#1E293B]"
+      >
+        <span>
+          {{
+            t('game.history.pageSummary', {
+              from: currentPage * PAGE_SIZE + 1,
+              to: Math.min(gameStore.historyTotal, currentPage * PAGE_SIZE + gameStore.historyItems.length),
+              total: gameStore.historyTotal,
+            })
+          }}
+        </span>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            data-test="history-prev-btn"
+            :disabled="currentPage === 0 || gameStore.loading"
+            class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
+            @click="handlePage(-1)"
+          >
+            {{ t('game.history.prevPage') }}
+          </button>
+          <button
+            type="button"
+            data-test="history-next-btn"
+            :disabled="(currentPage + 1) * PAGE_SIZE >= gameStore.historyTotal || gameStore.loading"
+            class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
+            @click="handlePage(1)"
+          >
+            {{ t('game.history.nextPage') }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>

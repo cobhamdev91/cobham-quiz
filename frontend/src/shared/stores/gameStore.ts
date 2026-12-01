@@ -84,6 +84,7 @@ export const useGameStore = defineStore('game', () => {
   const flaggedQuestions = ref<Record<string, boolean>>({})
   const loading = ref(false)
   const mutating = ref(false)
+  const savingDraft = ref(false)
   const errorMessage = ref<string | null>(null)
 
   async function runWithBusy<T>(flag: { value: boolean }, fn: () => Promise<T>): Promise<T> {
@@ -100,12 +101,20 @@ export const useGameStore = defineStore('game', () => {
   }
 
   function syncFlagFromSession(snap: GameSessionSnapshot | null): void {
-    const q = snap?.currentQuestion
-    if (q?.sourceQuestionId && typeof q.isFlagged === 'boolean') {
-      flaggedQuestions.value = {
-        ...flaggedQuestions.value,
-        [q.sourceQuestionId]: q.isFlagged,
+    const nextFlags: Record<string, boolean> = { ...flaggedQuestions.value }
+    let changed = false
+    if (snap?.currentQuestion?.sourceQuestionId && typeof snap.currentQuestion.isFlagged === 'boolean') {
+      nextFlags[snap.currentQuestion.sourceQuestionId] = snap.currentQuestion.isFlagged
+      changed = true
+    }
+    for (const q of snap?.questions ?? []) {
+      if (q.sourceQuestionId && typeof q.isFlagged === 'boolean') {
+        nextFlags[q.sourceQuestionId] = q.isFlagged
+        changed = true
       }
+    }
+    if (changed) {
+      flaggedQuestions.value = nextFlags
     }
   }
 
@@ -177,6 +186,27 @@ export const useGameStore = defineStore('game', () => {
     return runWithBusy(loading, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.get<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}`, opts)
+      activeSession.value = res.session
+      syncFlagFromSession(res.session)
+      return res.session
+    })
+  }
+
+  /**
+   * Saves or updates an editable free-sheet draft without revealing answer correctness.
+   */
+  async function putDraft(
+    sessionId: string,
+    sessionQuestionId: string,
+    submission: QuestionSubmission | null,
+  ): Promise<GameSessionSnapshot> {
+    return runWithBusy(savingDraft, async () => {
+      const opts = getSessionTokenHeaders(sessionId)
+      const res = await apiClient.put<{ session: GameSessionSnapshot }>(
+        `/sessions/${sessionId}/drafts`,
+        { sessionQuestionId, submission },
+        opts,
+      )
       activeSession.value = res.session
       syncFlagFromSession(res.session)
       return res.session
@@ -329,12 +359,14 @@ export const useGameStore = defineStore('game', () => {
     flaggedQuestions,
     loading,
     mutating,
+    savingDraft,
     errorMessage,
     clearActiveSession,
     clearError,
     fetchModes,
     startSession,
     fetchSession,
+    putDraft,
     submitAnswer,
     nextOrSkip,
     pauseSession,

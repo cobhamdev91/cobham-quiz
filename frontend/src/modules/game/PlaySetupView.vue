@@ -37,9 +37,14 @@ const disabledReason = computed(() =>
 const selectedMode = ref<GameModeId>('classic')
 const displayName = ref('')
 const selectedTopicIds = ref<string[]>([])
+const appliedDefaultsNotice = ref(false)
 const rulesForm = reactive<SessionRules>({
   questionLimit: 0,
   reviewFilter: 'all',
+  navigationMode: 'sequential_locked',
+  allowAnswerChange: false,
+  revealTiming: 'immediate',
+  maxLives: 0,
   shuffleQuestions: false,
   shuffleOptions: true,
   questionTimeLimitSec: 0,
@@ -61,14 +66,24 @@ const currentDescriptor = computed<GameModeDescriptor | null>(
   () => gameStore.modes.find((m) => m.id === selectedMode.value) ?? gameStore.modes[0] ?? null,
 )
 
+const hasQuizDefaultRules = computed(() => {
+  const def = quizStore.currentPublicQuiz?.defaultRules
+  return Boolean(def && typeof def === 'object' && Object.keys(def).length > 0)
+})
+
 function applyModeDefaults(modeId: GameModeId): void {
   const desc = gameStore.modes.find((m) => m.id === modeId)
   if (!desc) {
     return
   }
+  appliedDefaultsNotice.value = false
   const d = desc.defaultRules
   rulesForm.questionLimit = d.questionLimit
   rulesForm.reviewFilter = 'all'
+  rulesForm.navigationMode = d.navigationMode ?? 'sequential_locked'
+  rulesForm.allowAnswerChange = Boolean(d.allowAnswerChange)
+  rulesForm.revealTiming = d.revealTiming ?? (d.immediateFeedback ? 'immediate' : 'on_game_end')
+  rulesForm.maxLives = d.maxLives ?? 0
   rulesForm.shuffleQuestions = d.shuffleQuestions
   rulesForm.shuffleOptions = d.shuffleOptions
   rulesForm.questionTimeLimitSec = d.questionTimeLimitSec
@@ -84,6 +99,56 @@ function applyModeDefaults(modeId: GameModeId): void {
   rulesForm.immediateFeedback = d.immediateFeedback
   rulesForm.allowPause = d.allowPause
   rulesForm.allowSkip = d.allowSkip
+}
+
+function applyQuizDefaultPreset(): void {
+  const def = quizStore.currentPublicQuiz?.defaultRules
+  if (!def || typeof def !== 'object') {
+    return
+  }
+  playSelect()
+  const rawMode = typeof def.mode === 'string' ? def.mode : ''
+  if (rawMode && gameStore.modes.some((m) => m.id === rawMode)) {
+    selectedMode.value = rawMode
+    applyModeDefaults(rawMode)
+  }
+  if (typeof def.navigationMode === 'string' && (def.navigationMode === 'free_sheet' || def.navigationMode === 'sequential_locked')) {
+    rulesForm.navigationMode = def.navigationMode
+  }
+  if (typeof def.allowAnswerChange === 'boolean') {
+    rulesForm.allowAnswerChange = def.allowAnswerChange
+  }
+  if (typeof def.maxLives === 'number') {
+    rulesForm.maxLives = Math.max(0, Math.min(10, def.maxLives))
+  }
+  if (typeof def.questionLimit === 'number') {
+    rulesForm.questionLimit = Math.max(0, Math.min(200, def.questionLimit))
+  }
+  if (typeof def.globalTimeLimitSec === 'number' && def.globalTimeLimitSec > 0) {
+    rulesForm.globalTimeLimitSec = def.globalTimeLimitSec
+  }
+  if (typeof def.questionTimeLimitSec === 'number') {
+    rulesForm.questionTimeLimitSec = def.questionTimeLimitSec
+  }
+  if (typeof def.shuffleQuestions === 'boolean') {
+    rulesForm.shuffleQuestions = def.shuffleQuestions
+  }
+  if (typeof def.shuffleOptions === 'boolean') {
+    rulesForm.shuffleOptions = def.shuffleOptions
+  }
+  if (typeof def.immediateFeedback === 'boolean') {
+    rulesForm.immediateFeedback = def.immediateFeedback
+    rulesForm.revealTiming = def.immediateFeedback ? 'immediate' : 'on_game_end'
+  }
+  if (rulesForm.navigationMode === 'free_sheet') {
+    rulesForm.maxLives = 0
+    rulesForm.questionTimeLimitSec = 0
+  }
+  if (rulesForm.allowAnswerChange && rulesForm.immediateFeedback) {
+    rulesForm.immediateFeedback = false
+    rulesForm.revealTiming = 'on_game_end'
+  }
+  appliedDefaultsNotice.value = true
 }
 
 function selectMode(modeId: GameModeId): void {
@@ -102,9 +167,33 @@ function toggleTopic(topicId: string): void {
   }
 }
 
+function selectNavSequential(): void {
+  rulesForm.navigationMode = 'sequential_locked'
+  rulesForm.allowAnswerChange = false
+  playSelect()
+}
+
+function selectNavFreeSheet(): void {
+  rulesForm.navigationMode = 'free_sheet'
+  rulesForm.maxLives = 0
+  rulesForm.questionTimeLimitSec = 0
+  if (currentDescriptor.value?.id !== 'practice') {
+    rulesForm.allowAnswerChange = true
+    rulesForm.immediateFeedback = false
+  }
+  playSelect()
+}
+
+function handleAllowAnswerChange(): void {
+  if (rulesForm.allowAnswerChange) {
+    rulesForm.immediateFeedback = false
+  }
+}
+
 function modeIcon(id: GameModeId): PixelIconName {
   if (id === 'practice') return 'book'
   if (id === 'time_attack') return 'bolt'
+  if (id === 'survival') return 'heart'
   return 'controller'
 }
 
@@ -127,15 +216,32 @@ async function handleStartSession(): Promise<void> {
   }
   playSelect()
   const caps = currentDescriptor.value?.capabilities
+  const effectiveNav = caps?.supportsFreeSheet && (rulesForm.maxLives ?? 0) === 0
+    ? (rulesForm.navigationMode ?? 'sequential_locked')
+    : 'sequential_locked'
+  const effectiveLives = caps?.supportsSurvival && effectiveNav !== 'free_sheet'
+    ? Math.max(0, Number(rulesForm.maxLives) || 0)
+    : 0
+  const allowChange = effectiveNav === 'free_sheet' && Boolean(rulesForm.allowAnswerChange) && selectedMode.value !== 'practice'
+  const immediate = selectedMode.value === 'practice'
+    ? true
+    : allowChange
+      ? false
+      : rulesForm.immediateFeedback
+
   const payloadRules: Partial<SessionRules> = {
     questionLimit: Number(rulesForm.questionLimit) || 0,
+    navigationMode: effectiveNav,
+    allowAnswerChange: allowChange,
+    revealTiming: immediate ? 'immediate' : 'on_game_end',
+    maxLives: effectiveLives,
     shuffleQuestions: rulesForm.shuffleQuestions,
     shuffleOptions: rulesForm.shuffleOptions,
     speedBonusEnabled: rulesForm.speedBonusEnabled,
     streakBonusEnabled: rulesForm.streakBonusEnabled,
     difficultyMultiplier: rulesForm.difficultyMultiplier,
     negativePenalty: Number(rulesForm.negativePenalty) || 0,
-    immediateFeedback: rulesForm.immediateFeedback,
+    immediateFeedback: immediate,
   }
   if (caps?.supportsTopicFilter && selectedTopicIds.value.length > 0) {
     payloadRules.topicIds = [...selectedTopicIds.value]
@@ -143,7 +249,7 @@ async function handleStartSession(): Promise<void> {
   if (caps?.supportsReviewFilter) {
     payloadRules.reviewFilter = isRegisteredUser.value ? rulesForm.reviewFilter : 'all'
   }
-  if (caps?.usesPerQuestionTimer) {
+  if (caps?.usesPerQuestionTimer && effectiveNav !== 'free_sheet') {
     payloadRules.questionTimeLimitSec = Number(rulesForm.questionTimeLimitSec) || 0
   }
   if (caps?.usesGlobalTimer) {
@@ -246,7 +352,7 @@ onMounted(async () => {
       <h2 class="font-pixel text-xl font-bold uppercase tracking-[0.02em] text-[#1E293B]">
         {{ t('game.setup.selectModeTitle') }}
       </h2>
-      <div class="grid gap-4 md:grid-cols-3">
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <button
           v-for="mode in gameStore.modes"
           :key="mode.id"
@@ -294,11 +400,25 @@ onMounted(async () => {
     </section>
 
     <section v-if="currentDescriptor" class="gba-panel space-y-5 p-6">
-      <div class="flex items-center gap-2 border-b-2 border-[#E7DEC0] pb-3">
-        <Sliders class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
-        <h2 class="font-pixel text-xl font-bold uppercase tracking-[0.02em] text-[#1E293B]">
-          {{ t('game.setup.customizeTitle') }}
-        </h2>
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#E7DEC0] pb-3">
+        <div class="flex items-center gap-2">
+          <Sliders class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+          <h2 class="font-pixel text-xl font-bold uppercase tracking-[0.02em] text-[#1E293B]">
+            {{ t('game.setup.customizeTitle') }}
+          </h2>
+        </div>
+        <button
+          v-if="hasQuizDefaultRules"
+          type="button"
+          data-test="apply-quiz-defaults-btn"
+          class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
+          @click="applyQuizDefaultPreset"
+        >
+          {{ t('game.setup.applyQuizDefaultsBtn') }}
+        </button>
+      </div>
+      <div v-if="appliedDefaultsNotice" class="gba-alert-success px-3 py-2 text-xs font-medium">
+        {{ t('game.setup.quizDefaultsApplied') }}
       </div>
 
       <div class="grid gap-5 md:grid-cols-2">
@@ -342,7 +462,7 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div v-if="currentDescriptor.capabilities.usesPerQuestionTimer">
+        <div v-if="currentDescriptor.capabilities.usesPerQuestionTimer && rulesForm.navigationMode !== 'free_sheet'">
           <label for="question-duration" class="mb-1.5 block text-xs font-bold text-[#1E293B]">
             {{ t('game.setup.questionDurationLabel') }}
           </label>
@@ -354,6 +474,57 @@ onMounted(async () => {
             max="600"
             class="gba-input"
           />
+        </div>
+
+        <div v-if="currentDescriptor.capabilities.supportsSurvival && rulesForm.navigationMode !== 'free_sheet'">
+          <label for="max-lives" class="mb-1.5 block text-xs font-bold text-[#1E293B]">
+            {{ t('game.setup.maxLivesLabel') }}
+          </label>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-for="lv in (currentDescriptor.id === 'survival' ? [1, 3, 5] : [0, 1, 3, 5])"
+              :key="lv"
+              type="button"
+              :data-test="`lives-preset-${lv}`"
+              class="gba-btn gba-btn-compact px-3 py-1.5"
+              :class="rulesForm.maxLives === lv ? 'gba-btn-primary' : 'gba-btn-secondary'"
+              @click="rulesForm.maxLives = lv; playSelect()"
+            >
+              {{ lv === 0 ? '∞' : `♥ ${lv}` }}
+            </button>
+            <input
+              id="max-lives"
+              v-model.number="rulesForm.maxLives"
+              type="number"
+              :min="currentDescriptor.id === 'survival' ? 1 : 0"
+              max="10"
+              class="gba-input w-20"
+            />
+          </div>
+        </div>
+
+        <div v-if="currentDescriptor.capabilities.supportsFreeSheet && (rulesForm.maxLives ?? 0) === 0">
+          <span class="mb-1.5 block text-xs font-bold text-[#1E293B]">{{ t('game.setup.navigationModeLabel') }}</span>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-test="nav-sequential-btn"
+              class="gba-btn gba-btn-compact px-3 py-1.5"
+              :class="rulesForm.navigationMode !== 'free_sheet' ? 'gba-btn-primary' : 'gba-btn-secondary'"
+              @click="selectNavSequential"
+            >
+              {{ t('game.setup.navSequential') }}
+            </button>
+            <button
+              type="button"
+              data-test="nav-freesheet-btn"
+              class="gba-btn gba-btn-compact px-3 py-1.5"
+              :class="rulesForm.navigationMode === 'free_sheet' ? 'gba-btn-primary' : 'gba-btn-secondary'"
+              @click="selectNavFreeSheet"
+            >
+              {{ t('game.setup.navFreeSheet') }}
+            </button>
+          </div>
         </div>
 
         <div>
@@ -370,7 +541,7 @@ onMounted(async () => {
           />
         </div>
 
-        <div v-if="currentDescriptor.id !== 'practice'">
+        <div v-if="currentDescriptor.capabilities.supportsScoring">
           <label for="negative-penalty" class="mb-1.5 block text-xs font-bold text-[#1E293B]">
             {{ t('game.setup.negativePenaltyLabel') }}
           </label>
@@ -439,7 +610,7 @@ onMounted(async () => {
           <input v-model="rulesForm.shuffleOptions" type="checkbox" class="h-4 w-4 accent-[#2563EB]" />
           <span>{{ t('game.setup.shuffleOptions') }}</span>
         </label>
-        <template v-if="currentDescriptor.id !== 'practice'">
+        <template v-if="currentDescriptor.capabilities.supportsScoring">
           <label class="flex items-center gap-2 text-xs font-semibold text-[#1E293B]">
             <input v-model="rulesForm.speedBonusEnabled" type="checkbox" class="h-4 w-4 accent-[#2563EB]" />
             <span>{{ t('game.setup.speedBonus') }}</span>
@@ -454,7 +625,20 @@ onMounted(async () => {
           </label>
         </template>
         <label
-          v-if="currentDescriptor.capabilities.supportsImmediateReview && currentDescriptor.id === 'classic'"
+          v-if="rulesForm.navigationMode === 'free_sheet' && currentDescriptor.id !== 'practice'"
+          class="flex items-center gap-2 text-xs font-semibold text-[#1E293B]"
+        >
+          <input
+            v-model="rulesForm.allowAnswerChange"
+            data-test="allow-answer-change-checkbox"
+            type="checkbox"
+            class="h-4 w-4 accent-[#2563EB]"
+            @change="handleAllowAnswerChange"
+          />
+          <span>{{ t('game.setup.allowAnswerChange') }}</span>
+        </label>
+        <label
+          v-if="currentDescriptor.capabilities.supportsImmediateReview && currentDescriptor.id === 'classic' && !rulesForm.allowAnswerChange"
           class="flex items-center gap-2 text-xs font-semibold text-[#1E293B]"
         >
           <input v-model="rulesForm.immediateFeedback" type="checkbox" class="h-4 w-4 accent-[#2563EB]" />

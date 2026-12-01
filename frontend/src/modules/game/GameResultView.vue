@@ -129,6 +129,9 @@ onMounted(async () => {
             <div class="flex flex-wrap items-center gap-2">
               <span class="gba-badge gba-badge-cobalt">{{ t(`game.mode.${detail.mode}.name`) }}</span>
               <span class="gba-badge gba-badge-neutral">{{ t('game.result.badge') }}</span>
+              <span v-if="detail.summary.eliminated" data-test="eliminated-badge" class="gba-badge gba-badge-danger">
+                {{ t('game.result.eliminatedBadge') }}
+              </span>
             </div>
             <h1 class="font-pixel text-3xl font-extrabold tracking-[0.02em] text-[#1E293B]">
               {{ detail.quizTitle }}

@@ -27,6 +27,7 @@ export const viMessages: Record<string, string> = {
   ERR_SESSION_NOT_PAUSED: 'Phiên chơi hiện không ở trạng thái tạm dừng.',
   ERR_QUESTION_EXPIRED: 'Câu hỏi này đã hết thời gian hoặc đã được xử lý trước đó.',
   ERR_NO_MATCHING_QUESTIONS: 'Không có câu hỏi nào phù hợp với bộ lọc hoặc bộ đề này.',
+  ERR_PLAYER_ELIMINATED: 'Bạn đã hết mạng trong chế độ Sinh tồn.',
   ERR_INTERNAL: 'Hệ thống gặp sự cố tạm thời. Vui lòng thử lại sau.',
 
   // Brand & navigation
@@ -317,6 +318,8 @@ export const viMessages: Record<string, string> = {
   'game.mode.practice.desc': 'Không giới hạn thời gian, lọc chuyên đề hoặc câu sai/đánh dấu kèm giải thích ngay.',
   'game.mode.time_attack.name': 'Time Attack (Đua tốc độ)',
   'game.mode.time_attack.desc': 'Trả lời liên hoàn trong tổng thời gian giới hạn, tính điểm nhanh và chuỗi combo.',
+  'game.mode.survival.name': 'Sinh tồn (Survival)',
+  'game.mode.survival.desc': 'Giới hạn số mạng trái tim — trả lời sai hoặc hết giờ sẽ mất 1 mạng cho tới khi bị loại.',
   'game.mode.badge.perQuestionTimer': 'Tính giờ từng câu',
   'game.mode.badge.globalTimer': 'Đồng hồ tổng',
   'game.mode.badge.untimed': 'Tự do không tính giờ',
@@ -339,6 +342,13 @@ export const viMessages: Record<string, string> = {
   'game.setup.difficultyMultiplier': 'Nhân điểm theo độ khó câu hỏi',
   'game.setup.immediateFeedback': 'Hiện kết quả & đáp án ngay sau mỗi câu',
   'game.setup.negativePenaltyLabel': 'Điểm trừ khi sai (0 = tắt)',
+  'game.setup.maxLivesLabel': 'Số mạng Sinh tồn (0 = vô hạn)',
+  'game.setup.navigationModeLabel': 'Kiểu làm bài',
+  'game.setup.navSequential': 'Tuần tự từng câu',
+  'game.setup.navFreeSheet': 'Tự do cả bài (Free-Sheet)',
+  'game.setup.allowAnswerChange': 'Cho phép sửa đáp án trước khi nộp bài (ẩn kết quả đến cuối)',
+  'game.setup.applyQuizDefaultsBtn': 'Dùng luật mặc định của bộ đề',
+  'game.setup.quizDefaultsApplied': 'Đã áp dụng cấu hình mặc định từ tác giả bộ đề.',
   'game.setup.topicsFilterTitle': 'Lọc theo chuyên đề (bỏ chọn hết = toàn bộ)',
   'game.setup.reviewFilterTitle': 'Chế độ ôn tập cá nhân',
   'game.setup.reviewFilter.all': 'Tất cả câu hỏi',
@@ -351,6 +361,15 @@ export const viMessages: Record<string, string> = {
   'game.setup.soloDisabledNotice': 'Quản trị viên hiện đã tắt quyền chơi Solo cho tài khoản của bạn.',
 
   'game.hud.questionCounter': 'Câu {current} / {total}',
+  'game.hud.livesLabel': 'Mạng còn lại: {lives}/{max}',
+  'game.hud.freeSheetGridTitle': 'Bảng điều hướng câu hỏi ({drafted}/{total} đã chọn)',
+  'game.hud.prevQuestionBtn': 'Câu trước',
+  'game.hud.checkQuestionBtn': 'Kiểm tra câu này',
+  'game.hud.finishExamBtn': 'Nộp toàn bộ bài',
+  'game.hud.draftSaving': 'Đang lưu nháp...',
+  'game.hud.draftSaved': 'Đã lưu nháp tự động',
+  'game.hud.eliminatedNotice': 'Bạn đã hết mạng! Phiên chơi Sinh tồn kết thúc.',
+  'game.hud.confirmFinishFreeSheetDesc': 'Bạn đã chọn {answered}/{total} câu (còn {unanswered} câu trống). Xác nhận nộp bài để chấm điểm ngay?',
   'game.hud.scoreLabel': 'Điểm',
   'game.hud.streakLabel': 'COMBO x{count}',
   'game.hud.timerLabel': 'Thời gian',
@@ -400,6 +419,7 @@ export const viMessages: Record<string, string> = {
   'game.reveal.emptyAnswer': '(Chưa chọn / Để trống)',
 
   'game.result.badge': 'Bảng tổng kết phiên chơi',
+  'game.result.eliminatedBadge': 'Hết mạng (Survival)',
   'game.result.rankLabel': 'Hạng {rank}',
   'game.result.rankTitle.S': 'Huyền thoại RPG!',
   'game.result.rankTitle.A': 'Xuất sắc!',
@@ -440,6 +460,9 @@ export const viMessages: Record<string, string> = {
   'game.history.resumeBtn': 'Tiếp tục chơi',
   'game.history.viewResultBtn': 'Xem kết quả',
   'game.history.metaSummary': '{correct}/{answered} đúng · Tổng {total} câu · {score} điểm',
+  'game.history.prevPage': 'Trang trước',
+  'game.history.nextPage': 'Trang sau',
+  'game.history.pageSummary': 'Hiển thị {from}–{to} trên tổng {total} phiên',
 }
 
 /**
