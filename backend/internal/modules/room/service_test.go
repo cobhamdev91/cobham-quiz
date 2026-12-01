@@ -260,6 +260,12 @@ func (r *memRoomRepo) GetUserRole(_ context.Context, userID uuid.UUID) (string, 
 
 func newTestRoomEnv(t *testing.T) (*room.Service, *memRoomRepo, *stubSystemProvider, *clock.FixedClock, *room.RealtimeBroker, uuid.UUID, *contracts.Principal) {
 	t.Helper()
+	svc, repo, sys, clk, broker, _, quizID, host := newTestRoomEnvWithHub(t)
+	return svc, repo, sys, clk, broker, quizID, host
+}
+
+func newTestRoomEnvWithHub(t *testing.T) (*room.Service, *memRoomRepo, *stubSystemProvider, *clock.FixedClock, *room.RealtimeBroker, *room.WSHub, uuid.UUID, *contracts.Principal) {
+	t.Helper()
 	hostUserID := uuid.New()
 	quizID := uuid.New()
 	q1ID := uuid.New()
@@ -315,7 +321,7 @@ func newTestRoomEnv(t *testing.T) (*room.Service, *memRoomRepo, *stubSystemProvi
 		Username: "hostmaster",
 		Role:     contracts.RoleCreator,
 	}
-	return svc, repo, sys, clk, broker, quizID, hostPrincipal
+	return svc, repo, sys, clk, broker, hub, quizID, hostPrincipal
 }
 
 func TestRoomService_SpeedRaceReplayAndPreservedHistory(t *testing.T) {

@@ -167,13 +167,30 @@ func (b *RealtimeBroker) Publish(ctx context.Context, env WSEnvelope) {
 	}
 }
 
+type cachedHotRoomState struct {
+	State        HotRoomState         `json:"state"`
+	PasscodeHash string               `json:"passcodeHash,omitempty"`
+	MemberHashes map[uuid.UUID]string `json:"memberHashes,omitempty"`
+}
+
 // SetState stores HotRoomState in Redis (when enabled) and in local fallback cache.
 func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
 	b.mu.Lock()
 	b.memStates[state.Room.ID] = state
 	b.mu.Unlock()
 	if b.rdb != nil {
-		if raw, err := json.Marshal(state); err == nil {
+		memberHashes := make(map[uuid.UUID]string, len(state.Members))
+		for _, m := range state.Members {
+			if m.PlayerTokenHash != "" {
+				memberHashes[m.ID] = m.PlayerTokenHash
+			}
+		}
+		envelope := cachedHotRoomState{
+			State:        state,
+			PasscodeHash: state.Room.PasscodeHash,
+			MemberHashes: memberHashes,
+		}
+		if raw, err := json.Marshal(envelope); err == nil {
 			_ = b.rdb.Set(ctx, roomStateCacheKey(state.Room.ID), raw, roomStateTTL).Err()
 		}
 	}
@@ -183,9 +200,16 @@ func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
 func (b *RealtimeBroker) GetState(ctx context.Context, roomID uuid.UUID) (HotRoomState, bool) {
 	if b.rdb != nil {
 		if raw, err := b.rdb.Get(ctx, roomStateCacheKey(roomID)).Bytes(); err == nil && len(raw) > 0 {
-			var state HotRoomState
-			if json.Unmarshal(raw, &state) == nil {
-				return state, true
+			var envelope cachedHotRoomState
+			if json.Unmarshal(raw, &envelope) == nil && envelope.State.Room.ID != uuid.Nil {
+				st := envelope.State
+				st.Room.PasscodeHash = envelope.PasscodeHash
+				for i := range st.Members {
+					if h, ok := envelope.MemberHashes[st.Members[i].ID]; ok {
+						st.Members[i].PlayerTokenHash = h
+					}
+				}
+				return st, true
 			}
 		}
 	}

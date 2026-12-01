@@ -10,11 +10,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
+	"github.com/gorilla/websocket"
 
 	server "github.com/cobhamdev91/cobham-quiz/backend/cmd/server"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/auth"
@@ -959,5 +961,205 @@ func TestPhase3SoloGameEngineEndToEnd(t *testing.T) {
 	fsFinish := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+fsEnv.Session.ID+"/finish", map[string]any{}, playerToken)
 	if fsFinish.Code != http.StatusOK || !bytes.Contains(fsFinish.Body.Bytes(), []byte(`"correctCount":1`)) {
 		t.Fatalf("expected cold PG free_sheet finish to grade 1 draft correct (%d): %s", fsFinish.Code, fsFinish.Body.String())
+	}
+}
+
+func TestPhase4MultiplayerRoomsAndRealWebSocketE2E(t *testing.T) {
+	pool, _ := testdb.Setup(t, true)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	q := database.NewQueries(pool)
+	if _, err := seed.Run(ctx, q); err != nil {
+		t.Fatalf("seed.Run: %v", err)
+	}
+	if err := auth.EnsureBootstrapAdmin(ctx, q, "admin@cobham.local", "admin", "AdminPass123!"); err != nil {
+		t.Fatalf("EnsureBootstrapAdmin: %v", err)
+	}
+
+	var rdb *goredis.Client
+	if redisURL := os.Getenv("TEST_REDIS_URL"); redisURL != "" {
+		var err error
+		rdb, err = platformredis.NewClient(redisURL)
+		if err != nil {
+			t.Fatalf("connect TEST_REDIS_URL: %v", err)
+		}
+		_ = rdb.Del(ctx, "system:access_policy").Err()
+		t.Cleanup(func() { _ = rdb.Close() })
+	}
+
+	cfg := config.Config{
+		NetworkMode:            config.NetworkModeLAN,
+		JWTSecret:              "integration-test-secret-at-least-32-bytes",
+		JWTAccessTTL:           15 * time.Minute,
+		JWTRefreshTTL:          7 * 24 * time.Hour,
+		CookieSecure:           false,
+		AllowPrivateLANOrigins: true,
+		ProxyPort:              80,
+		LogLevel:               "error",
+	}
+	clk := clock.RealClock{}
+	router, _ := server.NewRuntimeWithStorage(ctx, cfg, logger.New(cfg.LogLevel), pool, rdb, clk, newTestMemObjectStore(), true)
+	srv := httptest.NewServer(router)
+	defer srv.Close()
+
+	// Admin logs in + creates a published single_choice quiz for multiplayer.
+	adminToken, _, _ := loginAs(t, router, "admin", "AdminPass123!")
+	quizRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/quizzes", map[string]any{
+		"categorySlug": "study",
+		"title":        "Phase 4 WS E2E Quiz",
+		"visibility":   "public",
+	}, adminToken)
+	if quizRec.Code != http.StatusCreated {
+		t.Fatalf("create quiz (%d): %s", quizRec.Code, quizRec.Body.String())
+	}
+	var qzResp struct {
+		Quiz struct {
+			ID string `json:"id"`
+		} `json:"quiz"`
+	}
+	_ = json.Unmarshal(quizRec.Body.Bytes(), &qzResp)
+	addQ := doJSONRequest(t, router, http.MethodPost, "/api/v1/quizzes/"+qzResp.Quiz.ID+"/questions", map[string]any{
+		"type": contracts.QuestionTypeSingleChoice,
+		"content": map[string]any{
+			"text":    "Capital of Japan?",
+			"options": []map[string]any{{"id": "tk", "text": "Tokyo"}, {"id": "os", "text": "Osaka"}},
+		},
+		"answerSchema": map[string]any{"correctOptionId": "tk"},
+		"settings":     map[string]any{"difficulty": "easy", "basePoints": 100, "timeLimit": 20},
+	}, adminToken)
+	if addQ.Code != http.StatusCreated {
+		t.Fatalf("add question (%d): %s", addQ.Code, addQ.Body.String())
+	}
+	if pub := doJSONRequest(t, router, http.MethodPost, "/api/v1/quizzes/"+qzResp.Quiz.ID+"/publish", nil, adminToken); pub.Code != http.StatusOK {
+		t.Fatalf("publish (%d): %s", pub.Code, pub.Body.String())
+	}
+
+	// Host creates speed_race room.
+	crRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"quizId": qzResp.Quiz.ID,
+		"mode":   "speed_race",
+	}, adminToken)
+	if crRec.Code != http.StatusCreated {
+		t.Fatalf("create room (%d): %s", crRec.Code, crRec.Body.String())
+	}
+	var crEnv struct {
+		Room struct {
+			Room struct {
+				ID   string `json:"id"`
+				Code string `json:"code"`
+			} `json:"room"`
+		} `json:"room"`
+		MemberToken string `json:"memberToken"`
+	}
+	_ = json.Unmarshal(crRec.Body.Bytes(), &crEnv)
+
+	// Directory lists the open waiting room cleanly.
+	dirRec := doJSONRequest(t, router, http.MethodGet, "/api/v1/rooms?status=waiting", nil, "")
+	if dirRec.Code != http.StatusOK || !bytes.Contains(dirRec.Body.Bytes(), []byte(crEnv.Room.Room.Code)) {
+		t.Fatalf("expected room %s in directory (%d): %s", crEnv.Room.Room.Code, dirRec.Code, dirRec.Body.String())
+	}
+
+	// Guest joins room by invite code.
+	joinRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms/join", map[string]any{
+		"code":     crEnv.Room.Room.Code,
+		"nickname": "GuestWSE2E",
+	}, "")
+	if joinRec.Code != http.StatusOK {
+		t.Fatalf("join room (%d): %s", joinRec.Code, joinRec.Body.String())
+	}
+	var jEnv struct {
+		MemberToken string `json:"memberToken"`
+	}
+	_ = json.Unmarshal(joinRec.Body.Bytes(), &jEnv)
+
+	// Dial live HTTP server over real /ws through middleware stack (Hijacker test!).
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws?roomId=" + crEnv.Room.Room.ID
+	hostWS, _, err := (&websocket.Dialer{Subprotocols: []string{"cobham-ws", "bearer." + adminToken}}).Dial(wsURL, nil)
+	if err != nil {
+		t.Fatalf("host dial real /ws through chi middleware: %v", err)
+	}
+	defer func() { _ = hostWS.Close() }()
+
+	guestWS, _, err := (&websocket.Dialer{Subprotocols: []string{"cobham-ws", "member." + jEnv.MemberToken}}).Dial(wsURL, nil)
+	if err != nil {
+		t.Fatalf("guest dial real /ws through chi middleware: %v", err)
+	}
+	defer func() { _ = guestWS.Close() }()
+
+	// Start match via REST -> read question:show over guestWS -> submit via WS -> host submits via REST -> auto-reveal -> finish -> reset!
+	startRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms/"+crEnv.Room.Room.ID+"/start", map[string]any{}, adminToken)
+	if startRec.Code != http.StatusOK {
+		t.Fatalf("start room (%d): %s", startRec.Code, startRec.Body.String())
+	}
+
+	var questionID string
+	_ = guestWS.SetReadDeadline(time.Now().Add(3 * time.Second))
+	for i := 0; i < 8; i++ {
+		_, raw, err := guestWS.ReadMessage()
+		if err != nil {
+			t.Fatalf("guest read WS frame failed: %v", err)
+		}
+		var env struct {
+			Event   string          `json:"event"`
+			Payload json.RawMessage `json:"payload"`
+		}
+		if json.Unmarshal(raw, &env) == nil && env.Event == "question:show" {
+			var qShow struct {
+				Question struct {
+					ID string `json:"id"`
+				} `json:"question"`
+			}
+			_ = json.Unmarshal(env.Payload, &qShow)
+			questionID = qShow.Question.ID
+			break
+		}
+	}
+	if questionID == "" {
+		t.Fatal("guest did not receive question:show over real /ws")
+	}
+
+	// Guest submits right answer via WebSocket!
+	_ = guestWS.WriteJSON(map[string]any{
+		"action": "answer:submit",
+		"payload": map[string]any{
+			"questionId":     questionID,
+			"idempotencyKey": "ws-guest-q1",
+			"submission":     map[string]any{"selectedOptionId": "tk"},
+		},
+	})
+	// Host submits wrong answer via REST -> early close triggers answer:result -> Guest finishes #1!
+	hostAns := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms/"+crEnv.Room.Room.ID+"/answers", map[string]any{
+		"questionId":     questionID,
+		"idempotencyKey": "rest-host-q1",
+		"submission":     map[string]any{"selectedOptionId": "os"},
+	}, adminToken)
+	if hostAns.Code != http.StatusOK {
+		t.Fatalf("host submit answer (%d): %s", hostAns.Code, hostAns.Body.String())
+	}
+
+	finRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms/"+crEnv.Room.Room.ID+"/finish", map[string]any{}, adminToken)
+	if finRec.Code != http.StatusOK {
+		t.Fatalf("finish room (%d): %s", finRec.Code, finRec.Body.String())
+	}
+	resRec := doJSONRequest(t, router, http.MethodGet, "/api/v1/rooms/"+crEnv.Room.Room.ID+"/result", nil, adminToken)
+	if resRec.Code != http.StatusOK || !bytes.Contains(resRec.Body.Bytes(), []byte(`"GuestWSE2E"`)) {
+		t.Fatalf("expected room result containing GuestWSE2E (%d): %s", resRec.Code, resRec.Body.String())
+	}
+
+	// Verify /rooms/history contains this room match AND Solo /sessions/history excludes it!
+	rhRec := doJSONRequest(t, router, http.MethodGet, "/api/v1/rooms/history", nil, adminToken)
+	if rhRec.Code != http.StatusOK || !bytes.Contains(rhRec.Body.Bytes(), []byte(crEnv.Room.Room.Code)) {
+		t.Fatalf("expected room history to contain %s (%d): %s", crEnv.Room.Room.Code, rhRec.Code, rhRec.Body.String())
+	}
+	soloHist := doJSONRequest(t, router, http.MethodGet, "/api/v1/sessions/history", nil, adminToken)
+	if soloHist.Code != http.StatusOK || bytes.Contains(soloHist.Body.Bytes(), []byte("Phase 4 WS E2E Quiz")) {
+		t.Fatalf("SECURITY/ISOLATION VIOLATION: room match leaked into solo history (%d): %s", soloHist.Code, soloHist.Body.String())
+	}
+
+	// Reset room back to waiting lobby.
+	rstRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms/"+crEnv.Room.Room.ID+"/reset", map[string]any{}, adminToken)
+	if rstRec.Code != http.StatusOK || !bytes.Contains(rstRec.Body.Bytes(), []byte(`"status":"waiting"`)) {
+		t.Fatalf("reset room failed (%d): %s", rstRec.Code, rstRec.Body.String())
 	}
 }

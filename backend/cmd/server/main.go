@@ -27,6 +27,7 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/media"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/quiz"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/seed"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/system"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
@@ -71,6 +72,21 @@ func NewRouterWithStorage(
 	clk clock.Clock,
 	store storage.ObjectStore,
 ) http.Handler {
+	r, _ := NewRuntimeWithStorage(context.Background(), cfg, log, pool, rdb, clk, store, false)
+	return r
+}
+
+// NewRuntimeWithStorage builds the HTTP/WS router and optionally launches the room Pub/Sub & deadline loop tied to ctx.
+func NewRuntimeWithStorage(
+	ctx context.Context,
+	cfg config.Config,
+	log *slog.Logger,
+	pool *pgxpool.Pool,
+	rdb *goredis.Client,
+	clk clock.Clock,
+	store storage.ObjectStore,
+	startRoomLoops bool,
+) (http.Handler, *room.Service) {
 	if clk == nil {
 		clk = clock.RealClock{}
 	}
@@ -111,12 +127,43 @@ func NewRouterWithStorage(
 	)
 	gameHandler := game.NewHandler(gameSvc, cfg.CookieSecure)
 
+	roomRepo := room.NewPostgresRepository(pool)
+	wsHub := room.NewWSHub(log)
+	roomBroker := room.NewRealtimeBroker(rdb, wsHub, log)
+	roomSvc := room.NewService(roomRepo, gameRepo, qEngine, sysSvc, roomBroker, wsHub, clk)
+	roomHandler := room.NewHandler(
+		roomSvc,
+		roomBroker,
+		wsHub,
+		authSvc,
+		func(origin string) bool { return isOriginAllowed(origin, cfg) },
+		cfg.CookieSecure,
+	)
+
+	if startRoomLoops {
+		roomBroker.StartPubSubLoop(ctx)
+		go func() {
+			ticker := time.NewTicker(500 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+					_ = roomSvc.TickDeadlines(ctx)
+				}
+			}
+		}()
+	}
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
 	r.Use(requestLoggerMiddleware(log, clk))
 	r.Use(corsMiddleware(cfg))
 	r.Use(rateLimitMiddleware(limiter, cfg, authSvc))
+
+	roomHandler.RegisterWS(r)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		sysHandler.RegisterRoutes(api)
@@ -125,9 +172,10 @@ func NewRouterWithStorage(
 		quizHandler.RegisterRoutes(api, authMW)
 		mediaHandler.RegisterRoutes(api, r, authMW)
 		gameHandler.RegisterRoutes(api, authMW)
+		roomHandler.RegisterRoutes(api, authMW)
 	})
 
-	return r
+	return r, roomSvc
 }
 
 func main() {
@@ -222,7 +270,10 @@ func runServe(cfg config.Config, log *slog.Logger) {
 		os.Exit(1)
 	}
 
-	router := NewRouterWithStorage(cfg, log, pool, rdb, clock.RealClock{}, store)
+	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	router, _ := NewRuntimeWithStorage(sigCtx, cfg, log, pool, rdb, clock.RealClock{}, store, true)
 	srv := &http.Server{
 		Addr:              cfg.ServerAddr,
 		Handler:           router,
@@ -237,9 +288,6 @@ func runServe(cfg config.Config, log *slog.Logger) {
 			errCh <- err
 		}
 	}()
-
-	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	select {
 	case err := <-errCh:
@@ -258,6 +306,10 @@ func runServe(cfg config.Config, log *slog.Logger) {
 func requestLoggerMiddleware(log *slog.Logger, clk clock.Clock) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+				next.ServeHTTP(w, r)
+				return
+			}
 			start := clk.Now()
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
@@ -281,7 +333,7 @@ func corsMiddleware(cfg config.Config) func(http.Handler) http.Handler {
 				w.Header().Set("Vary", "Origin")
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Session-Player-Token")
+				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Session-Player-Token, X-Room-Member-Token")
 			}
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
