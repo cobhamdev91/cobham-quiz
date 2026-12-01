@@ -40,13 +40,23 @@ type QuizSource struct {
 	Progress   map[uuid.UUID]QuestionProgressEntry
 }
 
+// ProgressMutation records a user question mastery update emitted within MutateSession.
+type ProgressMutation struct {
+	UserID     uuid.UUID
+	QuestionID uuid.UUID
+	Status     string
+	AnsweredAt time.Time
+}
+
 // MutationChanges describes atomic database updates produced inside a MutateSession callback.
 type MutationChanges struct {
 	StateChanged       bool
 	NewAnswer          *PlayerAnswerRecord
+	NewAnswers         []PlayerAnswerRecord
 	ProgressUserID     *uuid.UUID
 	ProgressQuestionID *uuid.UUID
 	ProgressStatus     string
+	ProgressUpdates    []ProgressMutation
 	ResultSummary      *GameResultSummary
 	TopicBreakdown     []TopicBreakdownItem
 	EndedAt            *time.Time

@@ -133,6 +133,11 @@ func (r *PostgresRepository) CreateSession(ctx context.Context, state HotSession
 		return apperr.Internal(fmt.Errorf("marshal rules: %w", err))
 	}
 
+	draftsJSON, err := marshalDrafts(state.FreeSheetDrafts)
+	if err != nil {
+		return apperr.Internal(fmt.Errorf("marshal free_sheet_drafts: %w", err))
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return apperr.Internal(err)
@@ -144,18 +149,18 @@ func (r *PostgresRepository) CreateSession(ctx context.Context, state HotSession
 			id, quiz_id, quiz_title, host_user_id, mode, rules, status,
 			version, current_question_index, total_questions, shuffle_seed,
 			started_at, ended_at, question_started_at, question_deadline_at,
-			session_deadline_at, paused_remaining_ms, created_at
+			session_deadline_at, paused_remaining_ms, free_sheet_drafts, created_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6, $7,
 			$8, $9, $10, $11,
 			$12, $13, $14, $15,
-			$16, $17, $18
+			$16, $17, $18, $19
 		)
 	`,
 		state.ID, state.QuizID, state.QuizTitle, state.HostUserID, state.Mode, rulesJSON, state.Status,
 		state.Version, state.CurrentQuestionIndex, state.TotalQuestions, state.ShuffleSeed,
 		state.StartedAt, state.EndedAt, state.QuestionStartedAt, state.QuestionDeadlineAt,
-		state.SessionDeadlineAt, state.PausedRemainingMs, state.CreatedAt,
+		state.SessionDeadlineAt, state.PausedRemainingMs, draftsJSON, state.CreatedAt,
 	)
 	if err != nil {
 		return apperr.Internal(err)
@@ -164,15 +169,15 @@ func (r *PostgresRepository) CreateSession(ctx context.Context, state HotSession
 	_, err = tx.Exec(ctx, `
 		INSERT INTO session_players (
 			id, session_id, user_id, guest_id, display_name, player_token_hash,
-			status, score, streak, best_streak, correct_count, answered_count, total_latency_ms, joined_at
+			remaining_lives, status, score, streak, best_streak, correct_count, answered_count, total_latency_ms, joined_at
 		) VALUES (
 			$1, $2, $3, $4, $5, $6,
-			$7, $8, $9, $10, $11, $12, $13, $14
+			$7, $8, $9, $10, $11, $12, $13, $14, $15
 		)
 	`,
 		state.Player.ID, state.Player.SessionID, state.Player.UserID, state.Player.GuestID,
 		state.Player.DisplayName, state.Player.PlayerTokenHash,
-		state.Player.Status, state.Player.Score, state.Player.Streak,
+		state.Player.RemainingLives, state.Player.Status, state.Player.Score, state.Player.Streak,
 		state.Player.BestStreak, state.Player.CorrectCount, state.Player.AnsweredCount,
 		state.Player.TotalLatencyMs, state.Player.JoinedAt,
 	)
@@ -246,6 +251,10 @@ func (r *PostgresRepository) MutateSession(
 
 	if changes.StateChanged {
 		state.Version++
+		draftsJSON, err := marshalDrafts(state.FreeSheetDrafts)
+		if err != nil {
+			return HotSessionState{}, apperr.Internal(err)
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE game_sessions
 			SET status = $2,
@@ -256,28 +265,31 @@ func (r *PostgresRepository) MutateSession(
 			    question_started_at = $7,
 			    question_deadline_at = $8,
 			    session_deadline_at = $9,
-			    paused_remaining_ms = $10
+			    paused_remaining_ms = $10,
+			    free_sheet_drafts = $11
 			WHERE id = $1
 		`,
 			state.ID, state.Status, state.Version, state.CurrentQuestionIndex,
 			state.StartedAt, state.EndedAt, state.QuestionStartedAt,
 			state.QuestionDeadlineAt, state.SessionDeadlineAt, state.PausedRemainingMs,
+			draftsJSON,
 		); err != nil {
 			return HotSessionState{}, apperr.Internal(err)
 		}
 
 		if _, err := tx.Exec(ctx, `
 			UPDATE session_players
-			SET status = $2,
-			    score = $3,
-			    streak = $4,
-			    best_streak = $5,
-			    correct_count = $6,
-			    answered_count = $7,
-			    total_latency_ms = $8
+			SET remaining_lives = $2,
+			    status = $3,
+			    score = $4,
+			    streak = $5,
+			    best_streak = $6,
+			    correct_count = $7,
+			    answered_count = $8,
+			    total_latency_ms = $9
 			WHERE id = $1
 		`,
-			state.Player.ID, state.Player.Status, state.Player.Score, state.Player.Streak,
+			state.Player.ID, state.Player.RemainingLives, state.Player.Status, state.Player.Score, state.Player.Streak,
 			state.Player.BestStreak, state.Player.CorrectCount, state.Player.AnsweredCount,
 			state.Player.TotalLatencyMs,
 		); err != nil {
@@ -285,72 +297,38 @@ func (r *PostgresRepository) MutateSession(
 		}
 	}
 
+	pendingAnswers := make([]PlayerAnswerRecord, 0, 1+len(changes.NewAnswers))
 	if changes.NewAnswer != nil {
-		ans := changes.NewAnswer
-		breakdownJSON, err := json.Marshal(ans.ScoreBreakdown)
-		if err != nil {
-			return HotSessionState{}, apperr.Internal(err)
+		pendingAnswers = append(pendingAnswers, *changes.NewAnswer)
+	}
+	if len(changes.NewAnswers) > 0 {
+		pendingAnswers = append(pendingAnswers, changes.NewAnswers...)
+	}
+	if len(pendingAnswers) > 0 {
+		if err := persistAnswersAndEvents(ctx, tx, pendingAnswers); err != nil {
+			return HotSessionState{}, err
 		}
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO player_answers (
-				id, session_id, session_question_id, session_player_id,
-				idempotency_key, submission, is_correct, correctness_ratio,
-				latency_ms, points_awarded, score_breakdown, timed_out, skipped, answered_at
-			) VALUES (
-				$1, $2, $3, $4,
-				$5, $6, $7, $8,
-				$9, $10, $11, $12, $13, $14
-			)
-			ON CONFLICT DO NOTHING
-		`,
-			ans.ID, ans.SessionID, ans.SessionQuestionID, ans.SessionPlayerID,
-			ans.IdempotencyKey, []byte(ans.Submission), ans.IsCorrect, ans.CorrectnessRatio,
-			ans.LatencyMs, ans.PointsAwarded, breakdownJSON, ans.TimedOut, ans.Skipped, ans.AnsweredAt,
-		); err != nil {
-			return HotSessionState{}, apperr.Internal(err)
-		}
+	}
 
-		if len(ans.ScoreBreakdown) > 0 {
-			evBatch := &pgx.Batch{}
-			for _, item := range ans.ScoreBreakdown {
-				metaJSON, err := json.Marshal(map[string]any{"component": item.Component})
-				if err != nil {
-					return HotSessionState{}, apperr.Internal(err)
-				}
-				evBatch.Queue(`
-					INSERT INTO score_events (
-						id, session_id, session_player_id, session_question_id,
-						points_delta, reason, metadata, created_at
-					) VALUES (
-						$1, $2, $3, $4,
-						$5, $6, $7, $8
-					)
-				`,
-					uuid.New(), ans.SessionID, ans.SessionPlayerID, ans.SessionQuestionID,
-					item.Delta, item.Component, metaJSON, ans.AnsweredAt,
-				)
-			}
-			evRes := tx.SendBatch(ctx, evBatch)
-			for range ans.ScoreBreakdown {
-				if _, err := evRes.Exec(); err != nil {
-					_ = evRes.Close()
-					return HotSessionState{}, apperr.Internal(err)
-				}
-			}
-			if err := evRes.Close(); err != nil {
-				return HotSessionState{}, apperr.Internal(err)
-			}
+	pendingProgress := make([]ProgressMutation, 0, 1+len(changes.ProgressUpdates))
+	if changes.ProgressUserID != nil && changes.ProgressQuestionID != nil && changes.ProgressStatus != "" {
+		answeredAt := state.CreatedAt
+		if len(pendingAnswers) > 0 {
+			answeredAt = pendingAnswers[0].AnsweredAt
 		}
-
-		if changes.ProgressUserID != nil && changes.ProgressQuestionID != nil && changes.ProgressStatus != "" {
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO user_question_progress (id, user_id, question_id, status, is_flagged, last_answered_at)
-				VALUES ($1, $2, $3, $4, FALSE, $5)
-				ON CONFLICT (user_id, question_id)
-				DO UPDATE SET status = EXCLUDED.status, last_answered_at = EXCLUDED.last_answered_at
-			`, uuid.New(), *changes.ProgressUserID, *changes.ProgressQuestionID, changes.ProgressStatus, ans.AnsweredAt); err != nil {
-				return HotSessionState{}, apperr.Internal(err)
-			}
+		pendingProgress = append(pendingProgress, ProgressMutation{
+			UserID:     *changes.ProgressUserID,
+			QuestionID: *changes.ProgressQuestionID,
+			Status:     changes.ProgressStatus,
+			AnsweredAt: answeredAt,
+		})
+	}
+	if len(changes.ProgressUpdates) > 0 {
+		pendingProgress = append(pendingProgress, changes.ProgressUpdates...)
+	}
+	if len(pendingProgress) > 0 {
+		if err := persistProgressBatch(ctx, tx, pendingProgress); err != nil {
+			return HotSessionState{}, err
 		}
 	}
 
@@ -581,8 +559,9 @@ func (r *PostgresRepository) GetQuizProgressSummary(ctx context.Context, userID,
 
 func loadSessionFromExecutor(ctx context.Context, q queryExecutor, sessionID uuid.UUID, forUpdate bool) (HotSessionState, error) {
 	var (
-		state    HotSessionState
-		rulesRaw []byte
+		state     HotSessionState
+		rulesRaw  []byte
+		draftsRaw []byte
 	)
 	lockClause := ""
 	if forUpdate {
@@ -594,13 +573,13 @@ func loadSessionFromExecutor(ctx context.Context, q queryExecutor, sessionID uui
 			id, quiz_id, quiz_title, host_user_id, mode, rules, status,
 			version, current_question_index, total_questions, shuffle_seed,
 			started_at, ended_at, question_started_at, question_deadline_at,
-			session_deadline_at, paused_remaining_ms, created_at
+			session_deadline_at, paused_remaining_ms, free_sheet_drafts, created_at
 		FROM game_sessions
 		WHERE id = $1`+lockClause, sessionID).Scan(
 		&state.ID, &state.QuizID, &state.QuizTitle, &state.HostUserID, &state.Mode, &rulesRaw, &state.Status,
 		&state.Version, &state.CurrentQuestionIndex, &state.TotalQuestions, &state.ShuffleSeed,
 		&state.StartedAt, &state.EndedAt, &state.QuestionStartedAt, &state.QuestionDeadlineAt,
-		&state.SessionDeadlineAt, &state.PausedRemainingMs, &state.CreatedAt,
+		&state.SessionDeadlineAt, &state.PausedRemainingMs, &draftsRaw, &state.CreatedAt,
 	)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -613,18 +592,23 @@ func loadSessionFromExecutor(ctx context.Context, q queryExecutor, sessionID uui
 			return HotSessionState{}, apperr.Internal(err)
 		}
 	}
+	if len(draftsRaw) > 0 {
+		if drafts, err := unmarshalDrafts(draftsRaw); err == nil && len(drafts) > 0 {
+			state.FreeSheetDrafts = drafts
+		}
+	}
 
 	err = q.QueryRow(ctx, `
 		SELECT
 			id, session_id, user_id, guest_id, display_name, player_token_hash,
-			status, score, streak, best_streak, correct_count, answered_count, total_latency_ms, joined_at
+			remaining_lives, status, score, streak, best_streak, correct_count, answered_count, total_latency_ms, joined_at
 		FROM session_players
 		WHERE session_id = $1
 		ORDER BY joined_at ASC
 		LIMIT 1
 	`, sessionID).Scan(
 		&state.Player.ID, &state.Player.SessionID, &state.Player.UserID, &state.Player.GuestID,
-		&state.Player.DisplayName, &state.Player.PlayerTokenHash, &state.Player.Status,
+		&state.Player.DisplayName, &state.Player.PlayerTokenHash, &state.Player.RemainingLives, &state.Player.Status,
 		&state.Player.Score, &state.Player.Streak, &state.Player.BestStreak,
 		&state.Player.CorrectCount, &state.Player.AnsweredCount, &state.Player.TotalLatencyMs,
 		&state.Player.JoinedAt,
@@ -713,5 +697,117 @@ func decodeQuestionSettings(raw []byte) contracts.QuestionSettings {
 		_ = json.Unmarshal(raw, &settings)
 	}
 	return settings
+}
+
+func marshalDrafts(drafts map[string]json.RawMessage) ([]byte, error) {
+	if len(drafts) == 0 {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(drafts)
+}
+
+func unmarshalDrafts(raw []byte) (map[string]json.RawMessage, error) {
+	var out map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func persistAnswersAndEvents(ctx context.Context, tx pgx.Tx, answers []PlayerAnswerRecord) error {
+	ansBatch := &pgx.Batch{}
+	evBatch := &pgx.Batch{}
+	evCount := 0
+
+	for _, ans := range answers {
+		breakdownJSON, err := json.Marshal(ans.ScoreBreakdown)
+		if err != nil {
+			return apperr.Internal(err)
+		}
+		ansBatch.Queue(`
+			INSERT INTO player_answers (
+				id, session_id, session_question_id, session_player_id,
+				idempotency_key, submission, is_correct, correctness_ratio,
+				latency_ms, points_awarded, score_breakdown, timed_out, skipped, answered_at
+			) VALUES (
+				$1, $2, $3, $4,
+				$5, $6, $7, $8,
+				$9, $10, $11, $12, $13, $14
+			)
+			ON CONFLICT DO NOTHING
+		`,
+			ans.ID, ans.SessionID, ans.SessionQuestionID, ans.SessionPlayerID,
+			ans.IdempotencyKey, []byte(ans.Submission), ans.IsCorrect, ans.CorrectnessRatio,
+			ans.LatencyMs, ans.PointsAwarded, breakdownJSON, ans.TimedOut, ans.Skipped, ans.AnsweredAt,
+		)
+
+		for _, item := range ans.ScoreBreakdown {
+			metaJSON, err := json.Marshal(map[string]any{"component": item.Component})
+			if err != nil {
+				return apperr.Internal(err)
+			}
+			evBatch.Queue(`
+				INSERT INTO score_events (
+					id, session_id, session_player_id, session_question_id,
+					points_delta, reason, metadata, created_at
+				) VALUES (
+					$1, $2, $3, $4,
+					$5, $6, $7, $8
+				)
+			`,
+				uuid.New(), ans.SessionID, ans.SessionPlayerID, ans.SessionQuestionID,
+				item.Delta, item.Component, metaJSON, ans.AnsweredAt,
+			)
+			evCount++
+		}
+	}
+
+	ar := tx.SendBatch(ctx, ansBatch)
+	for range answers {
+		if _, err := ar.Exec(); err != nil {
+			_ = ar.Close()
+			return apperr.Internal(err)
+		}
+	}
+	if err := ar.Close(); err != nil {
+		return apperr.Internal(err)
+	}
+
+	if evCount > 0 {
+		er := tx.SendBatch(ctx, evBatch)
+		for i := 0; i < evCount; i++ {
+			if _, err := er.Exec(); err != nil {
+				_ = er.Close()
+				return apperr.Internal(err)
+			}
+		}
+		if err := er.Close(); err != nil {
+			return apperr.Internal(err)
+		}
+	}
+	return nil
+}
+
+func persistProgressBatch(ctx context.Context, tx pgx.Tx, items []ProgressMutation) error {
+	batch := &pgx.Batch{}
+	for _, p := range items {
+		batch.Queue(`
+			INSERT INTO user_question_progress (id, user_id, question_id, status, is_flagged, last_answered_at)
+			VALUES ($1, $2, $3, $4, FALSE, $5)
+			ON CONFLICT (user_id, question_id)
+			DO UPDATE SET status = EXCLUDED.status, last_answered_at = EXCLUDED.last_answered_at
+		`, uuid.New(), p.UserID, p.QuestionID, p.Status, p.AnsweredAt)
+	}
+	br := tx.SendBatch(ctx, batch)
+	for range items {
+		if _, err := br.Exec(); err != nil {
+			_ = br.Close()
+			return apperr.Internal(err)
+		}
+	}
+	if err := br.Close(); err != nil {
+		return apperr.Internal(err)
+	}
+	return nil
 }
 

@@ -2,6 +2,7 @@ package game
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"testing"
 	"time"
@@ -50,14 +51,18 @@ func TestRedisHotStateCacheRoundTrip(t *testing.T) {
 		StartedAt:            &now,
 		CreatedAt:            now,
 		Player: SessionPlayerRecord{
-			ID:          uuid.New(),
-			SessionID:   sid,
-			UserID:      &uid,
-			DisplayName: "tester",
-			Status:      "active",
-			Score:       150,
-			Streak:      1,
-			JoinedAt:    now,
+			ID:             uuid.New(),
+			SessionID:      sid,
+			UserID:         &uid,
+			DisplayName:    "tester",
+			RemainingLives: 2,
+			Status:         "active",
+			Score:          150,
+			Streak:         1,
+			JoinedAt:       now,
+		},
+		FreeSheetDrafts: map[string]json.RawMessage{
+			qid.String(): []byte(`{"selectedOptionId":"a"}`),
 		},
 		Questions: []SessionQuestionSnapshot{
 			{
@@ -97,7 +102,7 @@ func TestRedisHotStateCacheRoundTrip(t *testing.T) {
 		if err != nil || !ok {
 			t.Fatalf("redis Get = (%v, %v), want true/nil", ok, err)
 		}
-		if got.ID != expected.ID || got.QuizTitle != expected.QuizTitle || got.Player.Score != 150 || len(got.Questions) != 1 {
+		if got.ID != expected.ID || got.QuizTitle != expected.QuizTitle || got.Player.Score != 150 || got.Player.RemainingLives != 2 || len(got.FreeSheetDrafts) != 1 || len(got.Questions) != 1 {
 			t.Fatalf("round-trip mismatch: %+v", got)
 		}
 		return
@@ -115,7 +120,7 @@ func TestRedisHotStateCacheRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unmarshalHotState: %v", err)
 	}
-	if got.ID != expected.ID || got.Version != 2 || string(got.Questions[0].PublicContent) != `{"text":"Sky is blue"}` {
+	if got.ID != expected.ID || got.Version != 2 || got.Player.RemainingLives != 2 || len(got.FreeSheetDrafts) != 1 || string(got.Questions[0].PublicContent) != `{"text":"Sky is blue"}` {
 		t.Fatalf("codec round-trip mismatch: %+v", got)
 	}
 	var _ *goredis.Client
