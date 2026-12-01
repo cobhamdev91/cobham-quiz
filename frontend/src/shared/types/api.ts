@@ -650,6 +650,7 @@ export interface GameQuestionDTO {
   type: QuestionType
   content: QuestionContent
   settings: QuestionSettings
+  isFlagged?: boolean
 }
 
 /**
@@ -810,6 +811,7 @@ export interface QuestionReviewItem {
   correctnessRatio: number
   latencyMs: number
   pointsAwarded: number
+  isFlagged?: boolean
   scoreBreakdown?: ScoreDelta[]
 }
 
@@ -865,6 +867,7 @@ export interface QuizProgressSummary {
   quizId: string
   wrongCount: number
   flaggedCount: number
+  wrongOrFlaggedCount: number
   masteredCount: number
 }
 

@@ -245,3 +245,4 @@ func rankFromAccuracy(accuracy float64, answeredCount int) string {
 		return "D"
 	}
 }
+

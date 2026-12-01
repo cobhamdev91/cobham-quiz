@@ -12,6 +12,7 @@ const props = withDefaults(
     totalDurationSec?: number
     paused?: boolean
     pausedRemainingMs?: number
+    graceMs?: number
   }>(),
   {
     startedAt: undefined,
@@ -20,6 +21,7 @@ const props = withDefaults(
     totalDurationSec: 0,
     paused: false,
     pausedRemainingMs: 0,
+    graceMs: 1200,
   },
 )
 
@@ -69,7 +71,7 @@ function syncFromProps(): void {
   totalMs.value = computeTotalWindowMs(Math.max(0, deadlineMs - (Date.now() + clockOffsetMs)))
   updateRemaining(deadlineMs)
 
-  if (remainingMs.value > 0) {
+  if (lastEmittedDeadline.value !== props.deadlineAt) {
     timerHandle = setInterval(() => updateRemaining(deadlineMs), 100)
   }
 }
@@ -91,7 +93,8 @@ function updateRemaining(deadlineMs: number): void {
   const correctedNow = Date.now() + clockOffsetMs
   const nextRem = Math.max(0, deadlineMs - correctedNow)
   remainingMs.value = nextRem
-  if (nextRem <= 0) {
+  const expireThreshold = deadlineMs + Math.max(0, props.graceMs ?? 1200)
+  if (correctedNow >= expireThreshold) {
     stopTicker()
     if (props.deadlineAt && lastEmittedDeadline.value !== props.deadlineAt) {
       lastEmittedDeadline.value = props.deadlineAt
@@ -162,3 +165,4 @@ onBeforeUnmount(stopTicker)
     </div>
   </div>
 </template>
+

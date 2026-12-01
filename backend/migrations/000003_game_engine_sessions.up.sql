@@ -33,3 +33,11 @@ CREATE INDEX IF NOT EXISTS idx_player_answers_session_player_time
 
 CREATE INDEX IF NOT EXISTS idx_user_question_progress_user_filter
     ON user_question_progress (user_id, status, is_flagged);
+
+ALTER TABLE user_question_progress
+    DROP CONSTRAINT IF EXISTS user_question_progress_status_check;
+
+ALTER TABLE user_question_progress
+    ADD CONSTRAINT user_question_progress_status_check
+    CHECK (status IN ('unseen', 'wrong', 'mastered'));
+

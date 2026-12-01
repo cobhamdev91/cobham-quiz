@@ -46,6 +46,8 @@ const (
 
 // Question progress mastery statuses stored in user_question_progress.status.
 const (
+	// ProgressStatusUnseen records a flagged/bookmarked question with no graded attempt yet.
+	ProgressStatusUnseen = "unseen"
 	// ProgressStatusWrong records the latest evaluated attempt was not fully correct.
 	ProgressStatusWrong = "wrong"
 	// ProgressStatusMastered records the latest evaluated attempt was fully correct.
@@ -141,6 +143,7 @@ type PublicQuestionDTO struct {
 	Type             string                     `json:"type"`
 	Content          json.RawMessage            `json:"content"`
 	Settings         contracts.QuestionSettings `json:"settings"`
+	IsFlagged        bool                       `json:"isFlagged"`
 }
 
 // SessionPlayerRecord tracks participant progress, ownership binding, and cumulative score metrics.
@@ -346,11 +349,12 @@ type QuestionReviewItem struct {
 	Skipped           bool                       `json:"skipped"`
 	TimedOut          bool                       `json:"timedOut"`
 	Submission        json.RawMessage            `json:"submission,omitempty"`
-	IsCorrect         bool                       `json:"isCorrect"`
-	CorrectnessRatio  float64                    `json:"correctnessRatio"`
-	LatencyMs         int                        `json:"latencyMs"`
-	PointsAwarded     int                        `json:"pointsAwarded"`
-	ScoreBreakdown    []ScoreDelta               `json:"scoreBreakdown,omitempty"`
+	IsCorrect        bool                       `json:"isCorrect"`
+	CorrectnessRatio float64                    `json:"correctnessRatio"`
+	LatencyMs        int                        `json:"latencyMs"`
+	PointsAwarded    int                        `json:"pointsAwarded"`
+	IsFlagged        bool                       `json:"isFlagged"`
+	ScoreBreakdown   []ScoreDelta               `json:"scoreBreakdown,omitempty"`
 }
 
 // GameResultDetail returns finalized summary, topic analytics, and full question review items for a completed session.
@@ -402,8 +406,10 @@ type GameHistoryResult struct {
 
 // QuizProgressSummary reports authenticated user mastery counts for a quiz prior to Practice configuration.
 type QuizProgressSummary struct {
-	QuizID        uuid.UUID `json:"quizId"`
-	WrongCount    int       `json:"wrongCount"`
-	FlaggedCount  int       `json:"flaggedCount"`
-	MasteredCount int       `json:"masteredCount"`
+	QuizID              uuid.UUID `json:"quizId"`
+	WrongCount          int       `json:"wrongCount"`
+	FlaggedCount        int       `json:"flaggedCount"`
+	WrongOrFlaggedCount int       `json:"wrongOrFlaggedCount"`
+	MasteredCount       int       `json:"masteredCount"`
 }
+

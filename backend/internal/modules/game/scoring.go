@@ -233,3 +233,4 @@ func (negativePenaltyStrategy) Compute(ctx *ScoringContext) int {
 	}
 	return -allowedDrop
 }
+

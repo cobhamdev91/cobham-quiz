@@ -99,6 +99,41 @@ export const useGameStore = defineStore('game', () => {
     }
   }
 
+  function syncFlagFromSession(snap: GameSessionSnapshot | null): void {
+    const q = snap?.currentQuestion
+    if (q?.sourceQuestionId && typeof q.isFlagged === 'boolean') {
+      flaggedQuestions.value = {
+        ...flaggedQuestions.value,
+        [q.sourceQuestionId]: q.isFlagged,
+      }
+    }
+  }
+
+  function syncFlagsFromResult(detail: GameResultDetail | null): void {
+    if (!detail?.questionReviews?.length) {
+      return
+    }
+    const next = { ...flaggedQuestions.value }
+    let changed = false
+    for (const item of detail.questionReviews) {
+      if (item.sourceQuestionId && typeof item.isFlagged === 'boolean') {
+        next[item.sourceQuestionId] = item.isFlagged
+        changed = true
+      }
+    }
+    if (changed) {
+      flaggedQuestions.value = next
+    }
+  }
+
+  /**
+   * Clears active session snapshot safely when switching routes/sessions.
+   */
+  function clearActiveSession(): void {
+    activeSession.value = null
+    lastOutcome.value = null
+  }
+
   /**
    * Clears any visible error banner in game flows.
    */
@@ -128,6 +163,7 @@ export const useGameStore = defineStore('game', () => {
         saveSessionToken(res.session.id, res.playerToken)
       }
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       lastOutcome.value = null
       result.value = null
       return res
@@ -142,6 +178,7 @@ export const useGameStore = defineStore('game', () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.get<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}`, opts)
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       return res.session
     })
   }
@@ -167,6 +204,7 @@ export const useGameStore = defineStore('game', () => {
         opts,
       )
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       lastOutcome.value = res
       return res
     })
@@ -180,6 +218,7 @@ export const useGameStore = defineStore('game', () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/next`, { skip }, opts)
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       lastOutcome.value = null
       return res.session
     })
@@ -193,6 +232,7 @@ export const useGameStore = defineStore('game', () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/pause`, {}, opts)
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       return res.session
     })
   }
@@ -205,6 +245,7 @@ export const useGameStore = defineStore('game', () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/resume`, {}, opts)
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       return res.session
     })
   }
@@ -217,6 +258,7 @@ export const useGameStore = defineStore('game', () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/finish`, {}, opts)
       activeSession.value = res.session
+      syncFlagFromSession(res.session)
       return res.session
     })
   }
@@ -229,6 +271,7 @@ export const useGameStore = defineStore('game', () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.get<{ result: GameResultDetail }>(`/sessions/${sessionId}/result`, opts)
       result.value = res.result
+      syncFlagsFromResult(res.result)
       return res.result
     })
   }
@@ -287,6 +330,7 @@ export const useGameStore = defineStore('game', () => {
     loading,
     mutating,
     errorMessage,
+    clearActiveSession,
     clearError,
     fetchModes,
     startSession,
@@ -302,3 +346,4 @@ export const useGameStore = defineStore('game', () => {
     setQuestionFlag,
   }
 })
+

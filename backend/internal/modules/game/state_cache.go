@@ -12,6 +12,7 @@ import (
 
 const (
 	sessionCacheKeyPrefix = "game:session:"
+	flagsCacheKeyPrefix   = "game:flags:"
 	sessionCacheTTL       = 2 * time.Hour
 )
 
@@ -82,3 +83,69 @@ func (c *RedisHotStateCache) Delete(ctx context.Context, sessionID uuid.UUID) er
 	_ = c.rdb.Del(ctx, sessionCacheKey(sessionID)).Err()
 	return nil
 }
+
+func flagsCacheKey(userID uuid.UUID) string {
+	return flagsCacheKeyPrefix + userID.String()
+}
+
+// GetUserFlags loads cached flagged question IDs for userID from Redis.
+func (c *RedisHotStateCache) GetUserFlags(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]bool, bool, error) {
+	if c == nil || c.rdb == nil {
+		return nil, false, nil
+	}
+	raw, err := c.rdb.Get(ctx, flagsCacheKey(userID)).Bytes()
+	if err != nil {
+		return nil, false, nil
+	}
+	if len(raw) == 0 {
+		return nil, false, nil
+	}
+	var strMap map[string]bool
+	if err := json.Unmarshal(raw, &strMap); err != nil {
+		return nil, false, nil
+	}
+	out := make(map[uuid.UUID]bool, len(strMap))
+	for k, v := range strMap {
+		if id, parseErr := uuid.Parse(k); parseErr == nil && v {
+			out[id] = true
+		}
+	}
+	return out, true, nil
+}
+
+// SetUserFlags caches the complete flagged question map for userID in Redis.
+func (c *RedisHotStateCache) SetUserFlags(ctx context.Context, userID uuid.UUID, flags map[uuid.UUID]bool) error {
+	if c == nil || c.rdb == nil {
+		return nil
+	}
+	strMap := make(map[string]bool, len(flags))
+	for k, v := range flags {
+		if v {
+			strMap[k.String()] = true
+		}
+	}
+	encoded, err := json.Marshal(strMap)
+	if err != nil {
+		return err
+	}
+	_ = c.rdb.Set(ctx, flagsCacheKey(userID), encoded, sessionCacheTTL).Err()
+	return nil
+}
+
+// SetUserFlag mutates a single question flag entry in Redis if a cached map exists.
+func (c *RedisHotStateCache) SetUserFlag(ctx context.Context, userID, questionID uuid.UUID, flagged bool) error {
+	if c == nil || c.rdb == nil {
+		return nil
+	}
+	flags, ok, err := c.GetUserFlags(ctx, userID)
+	if err != nil || !ok {
+		return nil
+	}
+	if flagged {
+		flags[questionID] = true
+	} else {
+		delete(flags, questionID)
+	}
+	return c.SetUserFlags(ctx, userID, flags)
+}
+

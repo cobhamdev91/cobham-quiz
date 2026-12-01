@@ -239,3 +239,4 @@ func BenchmarkScoringPipeline(b *testing.B) {
 		_ = pipeline.Evaluate(in)
 	}
 }
+

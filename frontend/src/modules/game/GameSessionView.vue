@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bookmark, Check, ChevronRight, Flag, Pause, Play, SkipForward } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
@@ -26,8 +26,44 @@ const isRegisteredUser = computed(() => authStore.isAuthenticated && !authStore.
 const submission = ref<QuestionSubmission | undefined>(undefined)
 const showFinishModal = ref(false)
 const expiredNotice = ref<string | null>(null)
+let expiredRetryTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearExpiredRetryTimer(): void {
+  if (expiredRetryTimer !== null) {
+    clearTimeout(expiredRetryTimer)
+    expiredRetryTimer = null
+  }
+}
 
 const session = computed(() => gameStore.activeSession)
+
+const hasValidSubmission = computed(() => {
+  const sub = submission.value as Record<string, unknown> | undefined
+  if (!sub || !currentQuestionProp.value) {
+    return false
+  }
+  switch (currentQuestionProp.value.type) {
+    case 'single_choice':
+      return typeof sub.selectedOptionId === 'string' && sub.selectedOptionId.trim().length > 0
+    case 'multiple_choice':
+      return Array.isArray(sub.selectedOptionIds) && sub.selectedOptionIds.length > 0
+    case 'true_false':
+      return typeof sub.value === 'boolean'
+    case 'short_answer':
+      return typeof sub.text === 'string' && sub.text.trim().length > 0
+    case 'fill_blank': {
+      const blanks = (sub.blanks as Record<string, string> | undefined) ?? {}
+      const values = Object.values(blanks)
+      return values.length > 0 && values.every((v) => typeof v === 'string' && v.trim().length > 0)
+    }
+    case 'matching': {
+      const pairs = (sub.pairs as Record<string, string> | undefined) ?? {}
+      return Object.keys(pairs).length > 0
+    }
+    default:
+      return true
+  }
+})
 
 const currentQuestionProp = computed<PublicQuestionItem | null>(() => {
   const s = session.value
@@ -111,10 +147,23 @@ const activeTimerConfig = computed(() => {
 })
 
 async function syncAndRouteIfCompleted(): Promise<void> {
+  clearExpiredRetryTimer()
   try {
     const snap = await gameStore.fetchSession(sessionId.value)
     if (snap.status === 'completed') {
       await router.replace(`/sessions/${sessionId.value}/result`)
+      return
+    }
+    if (snap.status === 'in_progress') {
+      const serverMs = Date.parse(snap.serverNow)
+      const qDead = snap.questionDeadlineAt ? Date.parse(snap.questionDeadlineAt) : NaN
+      const sDead = snap.sessionDeadlineAt ? Date.parse(snap.sessionDeadlineAt) : NaN
+      const activeDead = Number.isFinite(qDead) ? qDead : sDead
+      if (Number.isFinite(serverMs) && Number.isFinite(activeDead) && serverMs >= activeDead - 100) {
+        expiredRetryTimer = setTimeout(() => {
+          void syncAndRouteIfCompleted()
+        }, 1200)
+      }
     }
   } catch {
     // Store error message handles banner display cleanly
@@ -166,6 +215,7 @@ async function handleNext(skip = false): Promise<void> {
       await router.push(`/sessions/${snap.id}/result`)
     }
   } catch (err) {
+    playError()
     if (err instanceof ApiError && err.code === 'ERR_SESSION_COMPLETED') {
       await router.replace(`/sessions/${session.value.id}/result`)
     }
@@ -177,10 +227,14 @@ async function handlePauseToggle(): Promise<void> {
     return
   }
   playSelect()
-  if (isPaused.value) {
-    await gameStore.resumeSession(session.value.id)
-  } else {
-    await gameStore.pauseSession(session.value.id)
+  try {
+    if (isPaused.value) {
+      await gameStore.resumeSession(session.value.id)
+    } else {
+      await gameStore.pauseSession(session.value.id)
+    }
+  } catch {
+    playError()
   }
 }
 
@@ -190,8 +244,12 @@ async function handleConfirmFinish(): Promise<void> {
   }
   playNav()
   showFinishModal.value = false
-  const snap = await gameStore.finishSession(session.value.id)
-  await router.push(`/sessions/${snap.id}/result`)
+  try {
+    const snap = await gameStore.finishSession(session.value.id)
+    await router.push(`/sessions/${snap.id}/result`)
+  } catch {
+    playError()
+  }
 }
 
 async function handleToggleFlag(): Promise<void> {
@@ -199,12 +257,29 @@ async function handleToggleFlag(): Promise<void> {
     return
   }
   playSelect()
-  await gameStore.setQuestionFlag(currentSourceQuestionId.value, !isFlagged.value)
+  try {
+    await gameStore.setQuestionFlag(currentSourceQuestionId.value, !isFlagged.value)
+  } catch {
+    playError()
+  }
 }
 
 async function handleTimerExpired(): Promise<void> {
   await syncAndRouteIfCompleted()
 }
+
+watch(
+  () => sessionId.value,
+  (newId) => {
+    clearExpiredRetryTimer()
+    submission.value = undefined
+    expiredNotice.value = null
+    if (gameStore.activeSession && gameStore.activeSession.id !== newId) {
+      gameStore.clearActiveSession()
+    }
+    void syncAndRouteIfCompleted()
+  },
+)
 
 watch(
   () => session.value?.currentQuestion?.id,
@@ -215,8 +290,13 @@ watch(
   },
 )
 
+onBeforeUnmount(clearExpiredRetryTimer)
+
 onMounted(async () => {
   gameStore.clearError()
+  if (gameStore.activeSession && gameStore.activeSession.id !== sessionId.value) {
+    gameStore.clearActiveSession()
+  }
   await syncAndRouteIfCompleted()
 })
 </script>
@@ -292,6 +372,7 @@ onMounted(async () => {
           aria-valuemin="0"
           aria-valuemax="100"
           :aria-valuenow="progressPercent"
+          :aria-label="t('game.hud.questionCounter', { current: Math.min(session.currentQuestionIndex + 1, session.totalQuestions), total: session.totalQuestions })"
           class="gba-progress-track"
         >
           <div class="gba-progress-fill bg-[#2563EB]" :style="{ width: `${progressPercent}%` }" />
@@ -351,6 +432,7 @@ onMounted(async () => {
         </div>
 
         <QuestionRenderer
+          :key="currentQuestionProp.id"
           v-model="submission"
           :question="currentQuestionProp"
           :disabled="Boolean(feedbackInfo) || gameStore.mutating"
@@ -389,7 +471,7 @@ onMounted(async () => {
             v-if="!session.awaitingNext"
             type="button"
             data-test="game-submit-btn"
-            :disabled="!submission || gameStore.mutating"
+            :disabled="!hasValidSubmission || gameStore.mutating"
             class="gba-btn gba-btn-primary px-6 py-2.5"
             @click="handleSubmit"
           >
@@ -438,3 +520,4 @@ onMounted(async () => {
     </div>
   </div>
 </template>
+

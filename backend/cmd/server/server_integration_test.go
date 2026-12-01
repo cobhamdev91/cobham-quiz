@@ -850,7 +850,7 @@ func TestPhase3SoloGameEngineEndToEnd(t *testing.T) {
 		t.Fatalf("POST flag failed (%d): %s", flagRec.Code, flagRec.Body.String())
 	}
 	progRec := doJSONRequest(t, handler, http.MethodGet, "/api/v1/quizzes/"+quizID+"/progress-summary", nil, playerToken)
-	if progRec.Code != http.StatusOK || !bytes.Contains(progRec.Body.Bytes(), []byte(`"flaggedCount":1`)) {
+	if progRec.Code != http.StatusOK || !bytes.Contains(progRec.Body.Bytes(), []byte(`"flaggedCount":1`)) || !bytes.Contains(progRec.Body.Bytes(), []byte(`"wrongOrFlaggedCount":1`)) {
 		t.Fatalf("progress summary mismatch (%d): %s", progRec.Code, progRec.Body.String())
 	}
 

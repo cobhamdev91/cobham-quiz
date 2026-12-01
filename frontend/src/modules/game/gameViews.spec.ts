@@ -8,7 +8,7 @@ import PlaySetupView from './PlaySetupView.vue'
 import GameSessionView from './GameSessionView.vue'
 import GameResultView from './GameResultView.vue'
 import { __resetRetroSfxForTests } from '@/shared/audio/useRetroSfx'
-import { ApiError } from '@/shared/api/client'
+import { ApiError, apiClient } from '@/shared/api/client'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useGameStore } from '@/shared/stores/gameStore'
 import { useQuizStore } from '@/shared/stores/quizStore'
@@ -166,7 +166,7 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     }
   })
 
-  it('GameTimerBar renders accessible progressbar, danger state below 25%, and emits expired cleanly', async () => {
+  it('GameTimerBar renders accessible progressbar, danger state below 25%, and emits expired after grace window', async () => {
     vi.useFakeTimers()
     const baseMs = Date.UTC(2026, 11, 1, 10, 0, 0)
     vi.setSystemTime(baseMs)
@@ -186,7 +186,14 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     expect(wrapper.text()).toContain('00:03')
     expect(wrapper.html()).toContain('bg-[#DC2626]')
 
-    vi.advanceTimersByTime(3_500)
+    // At +3100ms (past deadline, inside server 1000ms submissionGrace), timer shows 00:00 and has NOT prematurely emitted expired
+    vi.advanceTimersByTime(3_100)
+    await flushPromises()
+    expect(wrapper.text()).toContain('00:00')
+    expect(wrapper.emitted('expired')).toBeFalsy()
+
+    // Past 1200ms client grace window (+4400ms total), expired fires cleanly once
+    vi.advanceTimersByTime(1_300)
     await flushPromises()
     expect(wrapper.emitted('expired')).toBeTruthy()
     expect(wrapper.emitted('expired')?.length).toBe(1)
@@ -241,7 +248,8 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     const progSummary = {
       quizId: 'quiz-1',
       wrongCount: 2,
-      flaggedCount: 1,
+      flaggedCount: 2,
+      wrongOrFlaggedCount: 3,
       masteredCount: 2,
     }
     vi.spyOn(gameStore, 'fetchQuizProgress').mockImplementation(async () => {
@@ -255,6 +263,7 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
+        { path: '/', name: 'home', component: { template: '<div>Home</div>' } },
         { path: '/play/:quizId', name: 'play-setup', component: PlaySetupView },
         { path: '/sessions/:id', name: 'game-session', component: { template: '<div>Session</div>' } },
       ],
@@ -269,7 +278,7 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     const practiceBtn = wrapper.get('[data-test="mode-card-practice"]')
     await practiceBtn.trigger('click')
     expect(wrapper.text()).toContain('Chuyên đề 1')
-    expect(wrapper.text()).toContain('2')
+    expect(wrapper.text()).toContain(t('game.setup.reviewFilter.wrong_or_flagged', { count: 3 }))
 
     // Select wrong_or_flagged radio and submit start
     await wrapper.get('[data-test="review-filter-wrong_or_flagged"]').setValue(true)
@@ -389,13 +398,36 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     await wrapper.get('[data-test="game-flag-btn"]').trigger('click')
     expect(flagSpy).toHaveBeenCalledWith('src-q1', true)
 
-    // Verify 409 ERR_QUESTION_EXPIRED refreshes session cleanly
+    // Verify 409 ERR_QUESTION_EXPIRED refreshes session cleanly & short-answer cleared submission disables submit button
     submitSpy.mockRejectedValueOnce(new ApiError(409, 'ERR_QUESTION_EXPIRED'))
     gameStore.activeSession = snap
     await flushPromises()
     await wrapper.get('[data-test="game-submit-btn"]').trigger('click')
     await flushPromises()
     expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
+
+    // Hydrated initial flag + empty short_answer guards
+    const shortQSnap: GameSessionSnapshot = {
+      ...snap,
+      id: 'sess-short',
+      currentQuestion: {
+        id: 'sq-short',
+        sourceQuestionId: 'src-short',
+        topicTitle: 'Short',
+        orderIndex: 0,
+        type: 'short_answer',
+        content: { text: 'Enter ISO code' },
+        settings: { difficulty: 'easy', basePoints: 100, timeLimit: 20, partialCredit: false },
+        isFlagged: true,
+      },
+    }
+    fetchSpy.mockRestore()
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ session: shortQSnap })
+    await router.push('/sessions/sess-short')
+    await flushPromises()
+    expect(wrapper.get('[data-test="game-flag-btn"]').text()).toContain(t('game.hud.flaggedQuestion'))
+    await wrapper.get('input[type="text"]').setValue('   ')
+    expect((wrapper.get('[data-test="game-submit-btn"]').element as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('GameResultView renders rank crest, topic breakdown bars, question reviews, and wrong-question practice launch', async () => {
@@ -475,6 +507,9 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
+        { path: '/', name: 'home', component: { template: '<div>Home</div>' } },
+        { path: '/play/:quizId', name: 'play-setup', component: { template: '<div>Setup</div>' } },
+        { path: '/history', name: 'game-history', component: { template: '<div>History</div>' } },
         { path: '/sessions/:id/result', name: 'game-result', component: GameResultView },
         { path: '/sessions/:id', name: 'game-session', component: { template: '<div>Session</div>' } },
       ],

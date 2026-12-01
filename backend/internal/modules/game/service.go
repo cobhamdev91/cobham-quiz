@@ -216,8 +216,10 @@ func (s *Service) CreateSession(ctx context.Context, caller *contracts.Principal
 	}
 	_ = s.cache.Set(ctx, state)
 
+	userFlags := s.ensureUserFlagsLoaded(ctx, regUserID)
+
 	return CreateSessionResponse{
-		Session:     s.toPublicSnapshot(state, handler, now),
+		Session:     s.toPublicSnapshot(state, handler, now, userFlags),
 		PlayerToken: playerToken,
 	}, nil
 }
@@ -251,7 +253,8 @@ func (s *Service) GetSession(ctx context.Context, caller *contracts.Principal, s
 		_ = s.cache.Set(ctx, state)
 	}
 
-	return s.toPublicSnapshot(state, handler, now), nil
+	userFlags := s.ensureUserFlagsLoaded(ctx, state.Player.UserID)
+	return s.toPublicSnapshot(state, handler, now, userFlags), nil
 }
 
 // SubmitAnswer grades the current question idempotently, computes scoring deltas, updates progress, and advances state.
@@ -292,7 +295,13 @@ func (s *Service) SubmitAnswer(
 
 		// Idempotent replay check before status checks so late retries on final question return stored result cleanly.
 		if existing, found := findAnswerByKey(state.Answers, idempKey); found && !existing.TimedOut && !existing.Skipped {
-			outcome = buildReplayOutcome(*state, existing, s.toPublicSnapshot(*state, handler, s.clock.Now().UTC()))
+			if existing.SessionQuestionID != input.SessionQuestionID {
+				return MutationChanges{}, apperr.Conflict(apperr.ErrConflict, map[string]any{
+					"reason":            "idempotency_key_question_mismatch",
+					"sessionQuestionId": input.SessionQuestionID.String(),
+				})
+			}
+			outcome = buildReplayOutcome(*state, existing, s.toPublicSnapshot(*state, handler, s.clock.Now().UTC(), nil))
 			return MutationChanges{}, nil
 		}
 
@@ -423,7 +432,7 @@ func (s *Service) SubmitAnswer(
 		}
 
 		shouldCache = true
-		snap := s.toPublicSnapshot(*state, handler, now)
+		snap := s.toPublicSnapshot(*state, handler, now, nil)
 		outcome = SubmitAnswerOutcome{
 			IdempotentReplay:  false,
 			SessionQuestionID: currQ.ID,
@@ -451,10 +460,9 @@ func (s *Service) SubmitAnswer(
 		return SubmitAnswerOutcome{}, postCommitErr
 	}
 
-	if outcome.Session.ID == uuid.Nil {
-		handler, _ := s.modes.Get(updatedState.Mode)
-		outcome.Session = s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC())
-	}
+	handler, _ := s.modes.Get(updatedState.Mode)
+	userFlags := s.ensureUserFlagsLoaded(ctx, updatedState.Player.UserID)
+	outcome.Session = s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC(), userFlags)
 	return outcome, nil
 }
 
@@ -565,7 +573,7 @@ func (s *Service) NextOrSkip(
 	}
 
 	handler, _ := s.modes.Get(updatedState.Mode)
-	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC()), nil
+	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC(), s.ensureUserFlagsLoaded(ctx, updatedState.Player.UserID)), nil
 }
 
 // PauseSession suspends an active session that allows pausing, preserving remaining timer milliseconds.
@@ -611,7 +619,7 @@ func (s *Service) PauseSession(ctx context.Context, caller *contracts.Principal,
 
 	_ = s.cache.Set(ctx, updatedState)
 	handler, _ := s.modes.Get(updatedState.Mode)
-	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC()), nil
+	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC(), s.ensureUserFlagsLoaded(ctx, updatedState.Player.UserID)), nil
 }
 
 // ResumeSession resumes a paused session and restores server-authoritative deadlines without penalizing pause time.
@@ -663,7 +671,7 @@ func (s *Service) ResumeSession(ctx context.Context, caller *contracts.Principal
 
 	_ = s.cache.Set(ctx, updatedState)
 	handler, _ := s.modes.Get(updatedState.Mode)
-	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC()), nil
+	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC(), s.ensureUserFlagsLoaded(ctx, updatedState.Player.UserID)), nil
 }
 
 // FinishSession explicitly completes an active or paused session early and persists game_results.
@@ -695,7 +703,7 @@ func (s *Service) FinishSession(ctx context.Context, caller *contracts.Principal
 
 	_ = s.cache.Set(ctx, updatedState)
 	handler, _ := s.modes.Get(updatedState.Mode)
-	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC()), nil
+	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC(), s.ensureUserFlagsLoaded(ctx, updatedState.Player.UserID)), nil
 }
 
 // GetResult returns complete summary, topic analytics, and ordered question reviews once the session is completed.
@@ -738,6 +746,8 @@ func (s *Service) GetResult(ctx context.Context, caller *contracts.Principal, se
 		persisted = PersistedResult{Summary: sum, TopicBreakdown: topics}
 	}
 
+	userFlags := s.ensureUserFlagsLoaded(ctx, state.Player.UserID)
+
 	answerByQ := make(map[uuid.UUID]PlayerAnswerRecord, len(state.Answers))
 	for _, ans := range state.Answers {
 		answerByQ[ans.SessionQuestionID] = ans
@@ -745,6 +755,10 @@ func (s *Service) GetResult(ctx context.Context, caller *contracts.Principal, se
 
 	reviews := make([]QuestionReviewItem, 0, len(state.Questions))
 	for _, q := range state.Questions {
+		isFlagged := false
+		if q.SourceQuestionID != nil && userFlags != nil {
+			isFlagged = userFlags[*q.SourceQuestionID]
+		}
 		item := QuestionReviewItem{
 			SessionQuestionID: q.ID,
 			SourceQuestionID:  q.SourceQuestionID,
@@ -756,6 +770,7 @@ func (s *Service) GetResult(ctx context.Context, caller *contracts.Principal, se
 			AnswerSchema:      q.AnswerSchema,
 			Settings:          q.Settings,
 			Explanation:       q.Explanation,
+			IsFlagged:         isFlagged,
 		}
 		if ans, has := answerByQ[q.ID]; has {
 			item.Answered = !ans.Skipped && !ans.TimedOut
@@ -794,7 +809,7 @@ func (s *Service) ListHistory(ctx context.Context, caller contracts.Principal, f
 	return s.repo.ListHistory(ctx, caller.UserID, filter)
 }
 
-// SetQuestionFlag toggles persistent bookmark flag for registered accounts on a question in user_question_progress.
+// SetQuestionFlag toggles persistent bookmark flag for registered accounts on an accessible question in user_question_progress.
 func (s *Service) SetQuestionFlag(ctx context.Context, caller *contracts.Principal, questionID uuid.UUID, flagged bool) (bool, error) {
 	if caller == nil {
 		return false, apperr.Unauthorized(apperr.ErrUnauthorized)
@@ -805,7 +820,34 @@ func (s *Service) SetQuestionFlag(ctx context.Context, caller *contracts.Princip
 	if questionID == uuid.Nil {
 		return false, apperr.Validation(map[string]any{"field": "questionId", "reason": "required"})
 	}
-	return s.repo.SetQuestionFlag(ctx, caller.UserID, questionID, flagged, s.clock.Now().UTC())
+	qMeta, err := s.repo.LoadQuestionPlayableInfo(ctx, questionID)
+	if err != nil {
+		return false, err
+	}
+	if err := ensureQuizPlayable(qMeta, caller, &caller.UserID); err != nil {
+		return false, err
+	}
+	res, err := s.repo.SetQuestionFlag(ctx, caller.UserID, questionID, flagged, s.clock.Now().UTC())
+	if err != nil {
+		return false, err
+	}
+	_ = s.cache.SetUserFlag(ctx, caller.UserID, questionID, res)
+	return res, nil
+}
+
+func (s *Service) ensureUserFlagsLoaded(ctx context.Context, userID *uuid.UUID) map[uuid.UUID]bool {
+	if userID == nil || *userID == uuid.Nil {
+		return nil
+	}
+	if cached, ok, _ := s.cache.GetUserFlags(ctx, *userID); ok {
+		return cached
+	}
+	flags, err := s.repo.GetUserQuestionFlags(ctx, *userID)
+	if err != nil {
+		return nil
+	}
+	_ = s.cache.SetUserFlags(ctx, *userID, flags)
+	return flags
 }
 
 // GetQuizProgressSummary returns wrong/flagged/mastered counts on quizID for registered accounts.
@@ -866,7 +908,7 @@ func (s *Service) reconcileExpiredDeadline(ctx context.Context, caller *contract
 	})
 }
 
-func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, now time.Time) PublicSessionSnapshot {
+func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, now time.Time, userFlags map[uuid.UUID]bool) PublicSessionSnapshot {
 	var caps ModeCapabilities
 	if handler != nil {
 		caps = handler.Descriptor().Capabilities
@@ -901,6 +943,10 @@ func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, n
 	if state.Status != SessionStatusCompleted && state.Status != SessionStatusCancelled &&
 		state.CurrentQuestionIndex >= 0 && state.CurrentQuestionIndex < len(state.Questions) {
 		currQ := state.Questions[state.CurrentQuestionIndex]
+		isFlagged := false
+		if currQ.SourceQuestionID != nil && userFlags != nil {
+			isFlagged = userFlags[*currQ.SourceQuestionID]
+		}
 		currPublic = &PublicQuestionDTO{
 			ID:               currQ.ID,
 			SourceQuestionID: currQ.SourceQuestionID,
@@ -910,6 +956,7 @@ func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, n
 			Type:             currQ.Type,
 			Content:          currQ.PublicContent,
 			Settings:         currQ.Settings,
+			IsFlagged:        isFlagged,
 		}
 		if ans, settled := answerByQID[currQ.ID]; settled {
 			awaitingNext = true

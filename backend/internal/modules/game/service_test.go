@@ -26,15 +26,19 @@ func (s *stubPolicyProvider) Capabilities(context.Context) (contracts.AccessPoli
 }
 
 type memHotCache struct {
-	mu      sync.Mutex
-	entries map[uuid.UUID]HotSessionState
-	gets    int
-	hits    int
-	sets    int
+	mu        sync.Mutex
+	entries   map[uuid.UUID]HotSessionState
+	userFlags map[uuid.UUID]map[uuid.UUID]bool
+	gets      int
+	hits      int
+	sets      int
 }
 
 func newMemHotCache() *memHotCache {
-	return &memHotCache{entries: make(map[uuid.UUID]HotSessionState)}
+	return &memHotCache{
+		entries:   make(map[uuid.UUID]HotSessionState),
+		userFlags: make(map[uuid.UUID]map[uuid.UUID]bool),
+	}
 }
 
 func (m *memHotCache) Get(_ context.Context, id uuid.UUID) (HotSessionState, bool, error) {
@@ -60,6 +64,41 @@ func (m *memHotCache) Delete(_ context.Context, id uuid.UUID) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.entries, id)
+	return nil
+}
+
+func (m *memHotCache) GetUserFlags(_ context.Context, userID uuid.UUID) (map[uuid.UUID]bool, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	fm, ok := m.userFlags[userID]
+	if !ok {
+		return nil, false, nil
+	}
+	out := make(map[uuid.UUID]bool, len(fm))
+	for k, v := range fm {
+		out[k] = v
+	}
+	return out, true, nil
+}
+
+func (m *memHotCache) SetUserFlags(_ context.Context, userID uuid.UUID, flags map[uuid.UUID]bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[uuid.UUID]bool, len(flags))
+	for k, v := range flags {
+		out[k] = v
+	}
+	m.userFlags[userID] = out
+	return nil
+}
+
+func (m *memHotCache) SetUserFlag(_ context.Context, userID, questionID uuid.UUID, flagged bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.userFlags[userID] == nil {
+		m.userFlags[userID] = make(map[uuid.UUID]bool)
+	}
+	m.userFlags[userID][questionID] = flagged
 	return nil
 }
 
@@ -208,6 +247,27 @@ func (r *memGameRepo) ListHistory(_ context.Context, userID uuid.UUID, filter Ga
 func (r *memGameRepo) SetQuestionFlag(_ context.Context, userID, questionID uuid.UUID, flagged bool, _ time.Time) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	var (
+		foundQuiz *QuizSource
+		found     bool
+	)
+	for _, qz := range r.quizzes {
+		for _, qu := range qz.Questions {
+			if qu.ID == questionID {
+				qCopy := qz
+				foundQuiz = &qCopy
+				found = true
+				break
+			}
+		}
+		if found {
+			break
+		}
+	}
+	if !found {
+		return false, apperr.NotFound(map[string]any{"resource": "question"})
+	}
+	_ = foundQuiz
 	pm := r.progress[userID]
 	if pm == nil {
 		pm = make(map[uuid.UUID]QuestionProgressEntry)
@@ -215,11 +275,36 @@ func (r *memGameRepo) SetQuestionFlag(_ context.Context, userID, questionID uuid
 	}
 	entry := pm[questionID]
 	if entry.Status == "" {
-		entry.Status = ProgressStatusWrong
+		entry.Status = ProgressStatusUnseen
 	}
 	entry.IsFlagged = flagged
 	pm[questionID] = entry
 	return flagged, nil
+}
+
+func (r *memGameRepo) LoadQuestionPlayableInfo(_ context.Context, questionID uuid.UUID) (QuizSource, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, qz := range r.quizzes {
+		for _, qu := range qz.Questions {
+			if qu.ID == questionID {
+				return qz, nil
+			}
+		}
+	}
+	return QuizSource{}, apperr.NotFound(map[string]any{"resource": "question"})
+}
+
+func (r *memGameRepo) GetUserQuestionFlags(_ context.Context, userID uuid.UUID) (map[uuid.UUID]bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[uuid.UUID]bool)
+	for qID, e := range r.progress[userID] {
+		if e.IsFlagged {
+			out[qID] = true
+		}
+	}
+	return out, nil
 }
 
 func (r *memGameRepo) GetQuizProgressSummary(_ context.Context, userID, quizID uuid.UUID) (QuizProgressSummary, error) {
@@ -243,6 +328,9 @@ func (r *memGameRepo) GetQuizProgressSummary(_ context.Context, userID, quizID u
 		}
 		if e.IsFlagged {
 			sum.FlaggedCount++
+		}
+		if e.Status == ProgressStatusWrong || e.IsFlagged {
+			sum.WrongOrFlaggedCount++
 		}
 	}
 	return sum, nil
@@ -701,6 +789,97 @@ func TestSessionOwnershipEnforcement(t *testing.T) {
 	}
 	if _, err := svc.SubmitAnswer(ctx, nil, anonSess.Session.ID, "wrong", SubmitAnswerInput{SessionQuestionID: anonSess.Session.CurrentQuestion.ID, Submission: json.RawMessage(`{"value":true}`)}); apperr.FromError(err).Code != apperr.ErrForbidden {
 		t.Fatalf("expected wrong playerToken SubmitAnswer forbidden, got %v", err)
+	}
+}
+
+func TestFlagUnseenStatusHydrationUnionCountAndIdempMismatch(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, _, _ := newTestGameService(true)
+	ownerID := uuid.New()
+	user := &contracts.Principal{
+		UserID:       uuid.New(),
+		Username:     "flagger",
+		Role:         contracts.RolePlayer,
+		Capabilities: map[string]bool{contracts.CapPlayPublicSolo: true},
+	}
+	quizID, _, _ := seedTestQuiz(repo, ownerID, "public", "published")
+	privateDraftID, _, _ := seedTestQuiz(repo, ownerID, "private", "draft")
+	q1SrcID := repo.quizzes[quizID].Questions[0].ID
+	privateQID := repo.quizzes[privateDraftID].Questions[0].ID
+
+	// 1. Flagging private/draft question by non-owner is rejected with 403 ERR_FORBIDDEN
+	if _, err := svc.SetQuestionFlag(ctx, user, privateQID, true); apperr.FromError(err).Code != apperr.ErrForbidden {
+		t.Fatalf("expected 403 flagging private/draft question, got %v", err)
+	}
+
+	// 2. Flagging unanswered question uses ProgressStatusUnseen (never 'wrong') and wrongOrFlaggedCount doesn't double-count
+	if flagged, err := svc.SetQuestionFlag(ctx, user, q1SrcID, true); err != nil || !flagged {
+		t.Fatalf("SetQuestionFlag: (%v, %v)", flagged, err)
+	}
+	if gotStatus := repo.progress[user.UserID][q1SrcID].Status; gotStatus != ProgressStatusUnseen {
+		t.Fatalf("expected new flagged row status=%s, got %s", ProgressStatusUnseen, gotStatus)
+	}
+	sum, err := svc.GetQuizProgressSummary(ctx, user, quizID)
+	if err != nil || sum.WrongCount != 0 || sum.FlaggedCount != 1 || sum.WrongOrFlaggedCount != 1 {
+		t.Fatalf("unexpected union progress summary after flag only: %+v (err=%v)", sum, err)
+	}
+
+	// Mark wrong too -> overlap counted ONCE in WrongOrFlaggedCount!
+	e := repo.progress[user.UserID][q1SrcID]
+	e.Status = ProgressStatusWrong
+	repo.progress[user.UserID][q1SrcID] = e
+	sumOverlap, _ := svc.GetQuizProgressSummary(ctx, user, quizID)
+	if sumOverlap.WrongCount != 1 || sumOverlap.FlaggedCount != 1 || sumOverlap.WrongOrFlaggedCount != 1 {
+		t.Fatalf("expected overlapping wrong+flagged count=1, got %+v", sumOverlap)
+	}
+
+	// 3. Flag hydrates onto CurrentQuestion.IsFlagged & QuestionReviews cleanly on reload
+	created, err := svc.CreateSession(ctx, user, CreateSessionInput{QuizID: quizID, Mode: ModeClassic})
+	if err != nil {
+		t.Fatalf("CreateSession: %v", err)
+	}
+	if !created.Session.CurrentQuestion.IsFlagged {
+		t.Fatalf("expected CurrentQuestion.IsFlagged=true from persisted flag")
+	}
+
+	// Answer Q1 with idempotency key k-shared, advance to Q2, then reuse k-shared on Q2 -> rejected with 409 ERR_CONFLICT
+	if _, err := svc.SubmitAnswer(ctx, user, created.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: created.Session.CurrentQuestion.ID,
+		IdempotencyKey:    "k-shared",
+		Submission:        json.RawMessage(`{"value":true}`),
+	}); err != nil {
+		t.Fatalf("SubmitAnswer q1: %v", err)
+	}
+	s2, err := svc.NextOrSkip(ctx, user, created.Session.ID, "", false)
+	if err != nil {
+		t.Fatalf("NextOrSkip to q2: %v", err)
+	}
+	if _, err := svc.SubmitAnswer(ctx, user, created.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: s2.CurrentQuestion.ID,
+		IdempotencyKey:    "k-shared",
+		Submission:        json.RawMessage(`{"selectedOptionId":"a"}`),
+	}); apperr.FromError(err).Code != apperr.ErrConflict {
+		t.Fatalf("expected ERR_CONFLICT reusing idempotencyKey across different questions, got %v", err)
+	}
+
+	// Unflag Q1 mid-session -> GetSession sees Q2 IsFlagged=true immediately with 0 PG GetSession calls
+	repo.getSessionCalls = 0
+	q2SrcID := *s2.CurrentQuestion.SourceQuestionID
+	if _, err := svc.SetQuestionFlag(ctx, user, q2SrcID, true); err != nil {
+		t.Fatalf("flag q2 mid-session: %v", err)
+	}
+	reloaded, err := svc.GetSession(ctx, user, created.Session.ID, "")
+	if err != nil || !reloaded.CurrentQuestion.IsFlagged || repo.getSessionCalls != 0 {
+		t.Fatalf("expected hydrated q2 flag with 0 DB session reads, got isFlagged=%v calls=%d err=%v", reloaded.CurrentQuestion.IsFlagged, repo.getSessionCalls, err)
+	}
+
+	// Finish & inspect Result QuestionReviews preserves flagged states!
+	if _, err := svc.FinishSession(ctx, user, created.Session.ID, ""); err != nil {
+		t.Fatalf("FinishSession: %v", err)
+	}
+	res, err := svc.GetResult(ctx, user, created.Session.ID, "")
+	if err != nil || !res.QuestionReviews[0].IsFlagged || !res.QuestionReviews[1].IsFlagged {
+		t.Fatalf("expected QuestionReviews[0..1].IsFlagged=true, got %+v (err=%v)", res.QuestionReviews, err)
 	}
 }
 

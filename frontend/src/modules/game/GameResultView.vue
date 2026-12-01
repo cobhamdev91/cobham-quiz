@@ -15,7 +15,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const gameStore = useGameStore()
-const { playSelect, playSuccess, playNav } = useRetroSfx()
+const { playSelect, playSuccess, playError, playNav } = useRetroSfx()
 
 const sessionId = computed(() => String(route.params.id ?? ''))
 const isRegisteredUser = computed(() => authStore.isAuthenticated && !authStore.isGuest)
@@ -73,15 +73,19 @@ async function handlePracticeWrong(): Promise<void> {
     return
   }
   playSelect()
-  const res = await gameStore.startSession({
-    quizId: detail.value.quizId,
-    mode: 'practice',
-    rules: {
-      reviewFilter: 'wrong',
-    },
-  })
-  playSuccess()
-  await router.push(`/sessions/${res.session.id}`)
+  try {
+    const res = await gameStore.startSession({
+      quizId: detail.value.quizId,
+      mode: 'practice',
+      rules: {
+        reviewFilter: 'wrong',
+      },
+    })
+    playSuccess()
+    await router.push(`/sessions/${res.session.id}`)
+  } catch {
+    playError()
+  }
 }
 
 async function handleToggleFlag(sourceQuestionId?: string): Promise<void> {
@@ -89,13 +93,21 @@ async function handleToggleFlag(sourceQuestionId?: string): Promise<void> {
     return
   }
   playSelect()
-  const next = !gameStore.flaggedQuestions[sourceQuestionId]
-  await gameStore.setQuestionFlag(sourceQuestionId, next)
+  try {
+    const next = !gameStore.flaggedQuestions[sourceQuestionId]
+    await gameStore.setQuestionFlag(sourceQuestionId, next)
+  } catch {
+    playError()
+  }
 }
 
 onMounted(async () => {
   gameStore.clearError()
-  await gameStore.fetchResult(sessionId.value)
+  try {
+    await gameStore.fetchResult(sessionId.value)
+  } catch {
+    playError()
+  }
 })
 </script>
 
@@ -228,6 +240,7 @@ onMounted(async () => {
                 aria-valuemin="0"
                 aria-valuemax="100"
                 :aria-valuenow="Math.round(tb.accuracyPercent)"
+                :aria-label="tb.topicTitle || t('game.result.topicGeneral')"
                 class="gba-progress-track flex-1"
               >
                 <div class="gba-progress-fill" :style="{ width: `${tb.accuracyPercent}%` }" />
@@ -292,3 +305,4 @@ onMounted(async () => {
     </template>
   </div>
 </template>
+

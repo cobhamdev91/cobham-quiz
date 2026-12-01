@@ -179,6 +179,14 @@ func (r *handlerTestRepo) SetQuestionFlag(context.Context, uuid.UUID, uuid.UUID,
 	return true, nil
 }
 
+func (r *handlerTestRepo) LoadQuestionPlayableInfo(_ context.Context, _ uuid.UUID) (game.QuizSource, error) {
+	return game.QuizSource{Visibility: "public", Status: "published"}, nil
+}
+
+func (r *handlerTestRepo) GetUserQuestionFlags(context.Context, uuid.UUID) (map[uuid.UUID]bool, error) {
+	return map[uuid.UUID]bool{}, nil
+}
+
 func (r *handlerTestRepo) GetQuizProgressSummary(_ context.Context, _, quizID uuid.UUID) (game.QuizProgressSummary, error) {
 	return game.QuizProgressSummary{QuizID: quizID}, nil
 }
@@ -280,3 +288,4 @@ func TestHandlerRoutesAuthAndTokens(t *testing.T) {
 		t.Fatalf("header POST finish expected 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
+

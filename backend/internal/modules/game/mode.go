@@ -392,3 +392,4 @@ func (timeAttackModeHandler) SessionDuration(rules SessionRules) time.Duration {
 func (timeAttackModeHandler) RequiresTotalDenominator() bool {
 	return false
 }
+

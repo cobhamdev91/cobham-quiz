@@ -133,3 +133,4 @@ func TestComputeResultEmptyOrSkipped(t *testing.T) {
 		t.Fatalf("unexpected rank thresholds")
 	}
 }
+

@@ -94,6 +94,8 @@ func TestMigrationsIncludePhase3GameEngine(t *testing.T) {
 		"timed_out BOOLEAN",
 		"idx_game_sessions_host_created",
 		"idx_user_question_progress_user_filter",
+		"user_question_progress_status_check",
+		"'unseen'",
 	} {
 		if !strings.Contains(upSQL, needle) {
 			t.Fatalf("expected %q in 000003 up migration", needle)

@@ -502,42 +502,77 @@ func (r *PostgresRepository) ListHistory(ctx context.Context, userID uuid.UUID, 
 	return GameHistoryResult{Items: items, Total: total}, nil
 }
 
-// SetQuestionFlag toggles is_flagged on user_question_progress for an existing active question.
+// SetQuestionFlag toggles is_flagged on user_question_progress for an existing active question using unseen default status.
 func (r *PostgresRepository) SetQuestionFlag(ctx context.Context, userID, questionID uuid.UUID, flagged bool, now time.Time) (bool, error) {
-	var exists bool
-	if err := r.pool.QueryRow(ctx, `
-		SELECT EXISTS (SELECT 1 FROM questions WHERE id = $1 AND deleted_at IS NULL)
-	`, questionID).Scan(&exists); err != nil {
-		return false, apperr.Internal(err)
-	}
-	if !exists {
-		return false, apperr.NotFound(map[string]any{"resource": "question"})
-	}
-
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO user_question_progress (id, user_id, question_id, status, is_flagged, last_answered_at)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (user_id, question_id)
 		DO UPDATE SET is_flagged = EXCLUDED.is_flagged
-	`, uuid.New(), userID, questionID, ProgressStatusWrong, flagged, now)
+	`, uuid.New(), userID, questionID, ProgressStatusUnseen, flagged, now)
 	if err != nil {
 		return false, apperr.Internal(err)
 	}
 	return flagged, nil
 }
 
-// GetQuizProgressSummary aggregates wrong, flagged, and mastered question counts for userID on quizID.
+// LoadQuestionPlayableInfo returns parent quiz ownership and publication metadata for an active question.
+func (r *PostgresRepository) LoadQuestionPlayableInfo(ctx context.Context, questionID uuid.UUID) (QuizSource, error) {
+	var src QuizSource
+	err := r.pool.QueryRow(ctx, `
+		SELECT qz.id, qz.owner_id, qz.title, qz.visibility, qz.status
+		FROM questions q
+		JOIN quizzes qz ON qz.id = q.quiz_id
+		WHERE q.id = $1 AND q.deleted_at IS NULL
+	`, questionID).Scan(&src.ID, &src.OwnerID, &src.Title, &src.Visibility, &src.Status)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return QuizSource{}, apperr.NotFound(map[string]any{"resource": "question"})
+		}
+		return QuizSource{}, apperr.Internal(err)
+	}
+	return src, nil
+}
+
+// GetUserQuestionFlags loads all bookmarked source question IDs for userID.
+func (r *PostgresRepository) GetUserQuestionFlags(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]bool, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT question_id
+		FROM user_question_progress
+		WHERE user_id = $1 AND is_flagged = TRUE
+	`, userID)
+	if err != nil {
+		return nil, apperr.Internal(err)
+	}
+	defer rows.Close()
+
+	flags := make(map[uuid.UUID]bool)
+	for rows.Next() {
+		var qID uuid.UUID
+		if err := rows.Scan(&qID); err != nil {
+			return nil, apperr.Internal(err)
+		}
+		flags[qID] = true
+	}
+	if err := rows.Err(); err != nil {
+		return nil, apperr.Internal(err)
+	}
+	return flags, nil
+}
+
+// GetQuizProgressSummary aggregates wrong, flagged, wrong-or-flagged union, and mastered question counts for userID on quizID.
 func (r *PostgresRepository) GetQuizProgressSummary(ctx context.Context, userID, quizID uuid.UUID) (QuizProgressSummary, error) {
 	summary := QuizProgressSummary{QuizID: quizID}
 	err := r.pool.QueryRow(ctx, `
 		SELECT
 			COALESCE(COUNT(*) FILTER (WHERE uqp.status = 'wrong'), 0)::int,
 			COALESCE(COUNT(*) FILTER (WHERE uqp.is_flagged = TRUE), 0)::int,
+			COALESCE(COUNT(*) FILTER (WHERE uqp.status = 'wrong' OR uqp.is_flagged = TRUE), 0)::int,
 			COALESCE(COUNT(*) FILTER (WHERE uqp.status = 'mastered'), 0)::int
 		FROM user_question_progress uqp
 		JOIN questions q ON q.id = uqp.question_id AND q.deleted_at IS NULL
 		WHERE uqp.user_id = $1 AND q.quiz_id = $2
-	`, userID, quizID).Scan(&summary.WrongCount, &summary.FlaggedCount, &summary.MasteredCount)
+	`, userID, quizID).Scan(&summary.WrongCount, &summary.FlaggedCount, &summary.WrongOrFlaggedCount, &summary.MasteredCount)
 	if err != nil {
 		return QuizProgressSummary{}, apperr.Internal(err)
 	}
@@ -679,3 +714,4 @@ func decodeQuestionSettings(raw []byte) contracts.QuestionSettings {
 	}
 	return settings
 }
+

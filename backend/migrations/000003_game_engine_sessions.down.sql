@@ -1,3 +1,12 @@
+DELETE FROM user_question_progress WHERE status = 'unseen';
+
+ALTER TABLE user_question_progress
+    DROP CONSTRAINT IF EXISTS user_question_progress_status_check;
+
+ALTER TABLE user_question_progress
+    ADD CONSTRAINT user_question_progress_status_check
+    CHECK (status IN ('wrong', 'mastered'));
+
 DROP INDEX IF EXISTS idx_user_question_progress_user_filter;
 DROP INDEX IF EXISTS idx_player_answers_session_player_time;
 DROP INDEX IF EXISTS idx_session_questions_session_order;
@@ -25,3 +34,4 @@ ALTER TABLE game_sessions
     DROP COLUMN IF EXISTS current_question_index,
     DROP COLUMN IF EXISTS version,
     DROP COLUMN IF EXISTS quiz_title;
+

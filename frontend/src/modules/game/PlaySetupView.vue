@@ -116,7 +116,7 @@ function reviewFilterLabel(filter: ReviewFilter): string {
       : filter === 'flagged'
         ? (s?.flaggedCount ?? 0)
         : filter === 'wrong_or_flagged'
-          ? (s?.wrongCount ?? 0) + (s?.flaggedCount ?? 0)
+          ? (s?.wrongOrFlaggedCount ?? 0)
           : 0
   return t(`game.setup.reviewFilter.${filter}`, { count })
 }
@@ -477,3 +477,4 @@ onMounted(async () => {
     </section>
   </div>
 </template>
+

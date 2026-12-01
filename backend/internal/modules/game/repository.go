@@ -74,11 +74,15 @@ type Repository interface {
 	ListHistory(ctx context.Context, userID uuid.UUID, filter GameHistoryFilter) (GameHistoryResult, error)
 	// SetQuestionFlag upserts is_flagged on user_question_progress for an active quiz question.
 	SetQuestionFlag(ctx context.Context, userID, questionID uuid.UUID, flagged bool, now time.Time) (bool, error)
-	// GetQuizProgressSummary aggregates wrong, flagged, and mastered question counts for userID on quizID.
+	// LoadQuestionPlayableInfo fetches parent quiz visibility/status metadata for question authorization checks.
+	LoadQuestionPlayableInfo(ctx context.Context, questionID uuid.UUID) (QuizSource, error)
+	// GetUserQuestionFlags retrieves all flagged source question IDs for userID.
+	GetUserQuestionFlags(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]bool, error)
+	// GetQuizProgressSummary aggregates wrong, flagged, wrong-or-flagged union, and mastered question counts for userID on quizID.
 	GetQuizProgressSummary(ctx context.Context, userID, quizID uuid.UUID) (QuizProgressSummary, error)
 }
 
-// HotStateStore defines an optional low-latency cache layer for active HotSessionState snapshots.
+// HotStateStore defines an optional low-latency cache layer for active HotSessionState and flag snapshots.
 type HotStateStore interface {
 	// Get retrieves cached HotSessionState for sessionID. Returns (zero, false, nil) on cache miss or disabled store.
 	Get(ctx context.Context, sessionID uuid.UUID) (HotSessionState, bool, error)
@@ -86,4 +90,11 @@ type HotStateStore interface {
 	Set(ctx context.Context, state HotSessionState) error
 	// Delete removes sessionID from the hot cache.
 	Delete(ctx context.Context, sessionID uuid.UUID) error
+	// GetUserFlags retrieves cached per-user flagged source question IDs. Returns (nil, false, nil) on miss.
+	GetUserFlags(ctx context.Context, userID uuid.UUID) (map[uuid.UUID]bool, bool, error)
+	// SetUserFlags populates cached per-user flagged question IDs with sliding TTL.
+	SetUserFlags(ctx context.Context, userID uuid.UUID, flags map[uuid.UUID]bool) error
+	// SetUserFlag updates one question flag entry inside the user's cached flag map when present.
+	SetUserFlag(ctx context.Context, userID, questionID uuid.UUID, flagged bool) error
 }
+
