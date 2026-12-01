@@ -68,10 +68,10 @@ function isRouteActive(prefix: string): boolean {
           </span>
         </RouterLink>
 
-        <nav class="flex flex-wrap items-center gap-2 text-sm">
+        <nav class="flex flex-wrap items-center gap-2">
           <RouterLink
             to="/"
-            class="gba-btn px-3 py-2 text-base"
+            class="gba-btn px-3 py-2"
             :class="isRouteActive('/') ? 'gba-btn-primary' : 'gba-btn-secondary'"
             @click="playNav"
           >
@@ -81,7 +81,7 @@ function isRouteActive(prefix: string): boolean {
           <RouterLink
             v-if="authStore.isAdmin"
             to="/admin"
-            class="gba-btn px-3 py-2 text-base"
+            class="gba-btn px-3 py-2"
             :class="isRouteActive('/admin') ? 'gba-btn-primary' : 'gba-btn-ghost'"
             @click="playNav"
           >
@@ -96,19 +96,19 @@ function isRouteActive(prefix: string): boolean {
             :aria-pressed="!isMuted"
             :aria-label="isMuted ? t('nav.soundOff') : t('nav.soundOn')"
             :title="isMuted ? t('nav.soundOff') : t('nav.soundOn')"
-            class="gba-btn min-w-11 px-3 py-2 text-base"
+            class="gba-btn min-w-11 px-3 py-2"
             :class="isMuted ? 'gba-btn-ghost' : 'bg-[#FEF3C7] text-[#1E293B] hover:bg-[#F59E0B]'"
             @click="toggleMute"
           >
             <PixelIcon :name="isMuted ? 'sound-off' : 'sound-on'" size="sm" />
-            <span class="font-pixel text-sm font-bold uppercase">{{ t('nav.soundShort') }}</span>
+            <span class="font-pixel font-bold uppercase">{{ t('nav.soundShort') }}</span>
           </button>
 
           <template v-if="!authStore.isAuthenticated">
             <RouterLink
               v-if="systemStore.capabilities.allowGuestJoin"
               to="/guest"
-              class="gba-btn px-3 py-2 text-base"
+              class="gba-btn px-3 py-2"
               :class="isRouteActive('/guest') ? 'gba-btn-gold' : 'gba-btn-secondary'"
               @click="playNav"
             >
@@ -118,7 +118,7 @@ function isRouteActive(prefix: string): boolean {
             <RouterLink
               v-if="systemStore.capabilities.registrationMode !== 'closed'"
               to="/register"
-              class="gba-btn px-3 py-2 text-base"
+              class="gba-btn px-3 py-2"
               :class="isRouteActive('/register') ? 'gba-btn-primary' : 'gba-btn-secondary'"
               @click="playNav"
             >
@@ -127,7 +127,7 @@ function isRouteActive(prefix: string): boolean {
             </RouterLink>
             <RouterLink
               to="/login"
-              class="gba-btn gba-btn-primary px-3.5 py-2 text-base"
+              class="gba-btn gba-btn-primary px-3.5 py-2"
               @click="playNav"
             >
               <LogIn class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -142,7 +142,7 @@ function isRouteActive(prefix: string): boolean {
             </span>
             <button
               type="button"
-              class="gba-btn gba-btn-secondary px-3 py-2 text-base"
+              class="gba-btn gba-btn-secondary px-3 py-2"
               @click="handleLogout"
             >
               <LogOut class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

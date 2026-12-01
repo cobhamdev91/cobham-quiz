@@ -76,6 +76,7 @@ export const viMessages: Record<string, string> = {
   'auth.roomCodeLabel': 'Mã phòng (tùy chọn)',
   'auth.roomCodePlaceholder': 'VD: ABCD12',
   'auth.guestSubmit': 'Vào bằng tài khoản Khách',
+  'auth.guestLoading': 'Đang tham gia...',
   'auth.guestDisabledTitle': 'Chế độ Khách đang bị tắt',
   'auth.guestDisabledBody': 'Quản trị viên yêu cầu đăng nhập tài khoản trước khi tham gia phòng.',
 

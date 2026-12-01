@@ -100,7 +100,7 @@ async function handleResetPassword(userId: string): Promise<void> {
       <button
         data-testid="open-create-user"
         type="button"
-        class="gba-btn gba-btn-primary px-4 py-2 text-sm"
+        class="gba-btn gba-btn-primary px-4 py-2"
         @click="showCreateModal = true; playNav()"
       >
         <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -198,7 +198,7 @@ async function handleResetPassword(userId: string): Promise<void> {
                 <button
                   v-if="user.status === 'pending'"
                   type="button"
-                  class="gba-btn gba-btn-emerald px-3 py-1.5 text-sm"
+                  class="gba-btn gba-btn-emerald gba-btn-compact px-3 py-1.5"
                   @click="handleApprove(user)"
                 >
                   <UserCheck class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -208,7 +208,7 @@ async function handleResetPassword(userId: string): Promise<void> {
                 <button
                   :data-testid="`toggle-status-${user.id}`"
                   type="button"
-                  class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
+                  class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
                   @click="handleToggleStatus(user)"
                 >
                   <UserX class="h-4 w-4 text-[#DC2626]" :stroke-width="2.25" aria-hidden="true" />
@@ -217,7 +217,7 @@ async function handleResetPassword(userId: string): Promise<void> {
 
                 <button
                   type="button"
-                  class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm"
+                  class="gba-btn gba-btn-ghost gba-btn-compact px-3 py-1.5"
                   @click="adminStore.revokeUserSessions(user.id)"
                 >
                   <ShieldOff class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -226,7 +226,7 @@ async function handleResetPassword(userId: string): Promise<void> {
 
                 <button
                   type="button"
-                  class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm"
+                  class="gba-btn gba-btn-ghost gba-btn-compact px-3 py-1.5"
                   @click="resetTargetId = resetTargetId === user.id ? null : user.id; playNav()"
                 >
                   <KeyRound class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -245,11 +245,11 @@ async function handleResetPassword(userId: string): Promise<void> {
                   minlength="8"
                   required
                   :placeholder="t('admin.users.resetPrompt')"
-                  class="gba-input flex-1 text-xs"
+                  class="gba-input min-w-0 flex-1 text-xs"
                 />
                 <button
                   type="submit"
-                  class="gba-btn gba-btn-primary px-3 py-1.5 text-sm"
+                  class="gba-btn gba-btn-primary gba-btn-compact px-3 py-1.5"
                 >
                   {{ t('admin.policy.save') }}
                 </button>
@@ -361,14 +361,14 @@ async function handleResetPassword(userId: string): Promise<void> {
           <div class="flex justify-end gap-2 border-t-2 border-[#E7DEC0] pt-4">
             <button
               type="button"
-              class="gba-btn gba-btn-secondary px-4 py-2 text-sm"
+              class="gba-btn gba-btn-secondary gba-btn-compact px-4 py-2"
               @click="showCreateModal = false"
             >
               {{ t('admin.users.cancel') }}
             </button>
             <button
               type="submit"
-              class="gba-btn gba-btn-primary px-4 py-2 text-sm"
+              class="gba-btn gba-btn-primary px-4 py-2"
             >
               {{ t('admin.users.submitCreate') }}
             </button>

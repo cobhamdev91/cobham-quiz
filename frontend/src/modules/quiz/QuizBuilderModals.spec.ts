@@ -252,6 +252,10 @@ describe('QuizBuilder modals', () => {
     })
 
     expect(wrapper.find('.gba-dialog').exists()).toBe(true)
+    const track = wrapper.get('[role="progressbar"]')
+    expect(track.attributes('aria-valuemin')).toBe('0')
+    expect(track.attributes('aria-valuemax')).toBe('100')
+    expect(track.attributes('aria-valuenow')).toBe('50')
     const bar = wrapper.get('[data-test="preview-progress"]')
     expect(bar.attributes('style')).toContain('50%')
 
@@ -264,6 +268,7 @@ describe('QuizBuilder modals', () => {
     const nextBtn = wrapper.findAll('button').find((b) => b.text().includes('Câu tiếp'))
     expect(nextBtn).toBeDefined()
     await nextBtn!.trigger('click')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('100')
     expect(wrapper.get('[data-test="preview-progress"]').attributes('style')).toContain('100%')
 
     await wrapper.findAll('button[role="radio"]')[1]!.trigger('click')

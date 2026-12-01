@@ -61,7 +61,7 @@ function removeMedia(idx: number): void {
         <span>{{ t('builder.mediaUploadLabel') }}</span>
       </span>
 
-      <label class="gba-btn gba-btn-secondary cursor-pointer px-3 py-1.5 text-sm">
+      <label class="gba-btn gba-btn-secondary gba-btn-compact cursor-pointer px-3 py-1.5">
         <Upload class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ uploading ? t('builder.mediaUploading') : t('builder.mediaUploadBtn') }}</span>
         <input

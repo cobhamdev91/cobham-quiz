@@ -126,7 +126,14 @@ watch(
           </button>
         </div>
 
-        <div v-if="questions.length > 0" class="gba-progress-track">
+        <div
+          v-if="questions.length > 0"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="progressPercent"
+          class="gba-progress-track"
+        >
           <div
             data-test="preview-progress"
             class="gba-progress-fill"
@@ -161,7 +168,7 @@ watch(
             <button
               type="button"
               :disabled="currentIndex === 0"
-              class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+              class="gba-btn gba-btn-secondary gba-btn-compact px-3.5 py-2"
               @click="go(-1)"
             >
               <ChevronLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -170,7 +177,7 @@ watch(
             <button
               type="button"
               :disabled="currentIndex >= questions.length - 1"
-              class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+              class="gba-btn gba-btn-secondary gba-btn-compact px-3.5 py-2"
               @click="go(1)"
             >
               <span>{{ t('builder.previewNextBtn') }}</span>
@@ -183,7 +190,7 @@ watch(
             type="button"
             data-test="preview-check-btn"
             :disabled="checking || !currentSubmission"
-            class="gba-btn gba-btn-primary px-5 py-2 text-sm"
+            class="gba-btn gba-btn-primary px-5 py-2"
             @click="handleCheckAnswer"
           >
             <Check class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

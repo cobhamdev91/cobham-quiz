@@ -256,7 +256,7 @@ onMounted(() => {
   <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
     <div class="gba-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
       <div class="space-y-2">
-        <RouterLink to="/" class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm" @click="playNav">
+        <RouterLink to="/" class="gba-btn gba-btn-ghost gba-btn-compact px-3 py-1.5" @click="playNav">
           <ArrowLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('builder.backHome') }}</span>
         </RouterLink>
@@ -279,7 +279,7 @@ onMounted(() => {
         <button
           type="button"
           data-test="import-export-btn"
-          class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+          class="gba-btn gba-btn-secondary gba-btn-compact px-3.5 py-2"
           @click="showImportExportModal = true; playNav()"
         >
           <FileJson class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
@@ -290,7 +290,7 @@ onMounted(() => {
           v-if="activeQuizId"
           type="button"
           data-test="preview-quiz-btn"
-          class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+          class="gba-btn gba-btn-secondary gba-btn-compact px-3.5 py-2"
           @click="showPreviewModal = true; playNav()"
         >
           <Eye class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
@@ -302,7 +302,7 @@ onMounted(() => {
           type="button"
           data-test="publish-quiz-btn"
           :disabled="quizStore.saving"
-          class="gba-btn gba-btn-emerald px-4 py-2 text-sm"
+          class="gba-btn gba-btn-emerald px-4 py-2"
           @click="handlePublish"
         >
           <Rocket class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -314,7 +314,7 @@ onMounted(() => {
           type="button"
           data-test="delete-quiz-btn"
           :disabled="quizStore.saving"
-          class="gba-btn gba-btn-danger px-3.5 py-2 text-sm"
+          class="gba-btn gba-btn-danger gba-btn-compact px-3.5 py-2"
           @click="handleDeleteQuiz"
         >
           <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

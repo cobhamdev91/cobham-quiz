@@ -286,7 +286,7 @@ onMounted(() => {
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            class="inline-flex min-h-11 items-center border-2 border-[#1E293B] px-3 py-1.5 font-pixel text-base font-bold transition-colors"
+            class="inline-flex min-h-11 items-center border-2 border-[#1E293B] px-3 py-1.5 font-pixel text-lg font-bold transition-colors"
             :class="selectedCategory === '' ? 'bg-[#2563EB] text-white' : 'bg-[#E7DEC0] text-[#1E293B] hover:bg-[#FFFDF5]'"
             @click="selectCategory('')"
           >
@@ -296,7 +296,7 @@ onMounted(() => {
             v-for="cat in systemStore.categories"
             :key="cat.slug"
             type="button"
-            class="inline-flex min-h-11 items-center border-2 border-[#1E293B] px-3 py-1.5 font-pixel text-base font-bold transition-colors"
+            class="inline-flex min-h-11 items-center border-2 border-[#1E293B] px-3 py-1.5 font-pixel text-lg font-bold transition-colors"
             :class="selectedCategory === cat.slug ? 'bg-[#2563EB] text-white' : 'bg-[#E7DEC0] text-[#1E293B] hover:bg-[#FFFDF5]'"
             @click="selectCategory(cat.slug)"
           >
@@ -413,7 +413,7 @@ onMounted(() => {
                   v-if="canDuplicate(quiz)"
                   type="button"
                   :disabled="cloningId === quiz.id"
-                  class="gba-btn gba-btn-secondary px-3 py-2 text-sm"
+                  class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-2"
                   @click="handleDuplicate(quiz)"
                 >
                   <Copy class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
@@ -422,7 +422,7 @@ onMounted(() => {
                 <RouterLink
                   v-if="canCreateQuiz && isOwnerOrAdmin(quiz)"
                   :to="`/quizzes/${quiz.id}/edit`"
-                  class="gba-btn gba-btn-primary px-3 py-2 text-sm"
+                  class="gba-btn gba-btn-primary gba-btn-compact px-3 py-2"
                   @click="playNav"
                 >
                   <Pencil class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />

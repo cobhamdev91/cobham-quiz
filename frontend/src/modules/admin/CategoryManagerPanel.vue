@@ -112,7 +112,7 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
       />
       <button
         type="submit"
-        class="gba-btn gba-btn-primary px-4 text-sm"
+        class="gba-btn gba-btn-primary px-4"
       >
         <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('admin.categories.create') }}</span>
@@ -182,7 +182,7 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   <button
                     :data-testid="`save-category-${cat.id}`"
                     type="button"
-                    class="gba-btn gba-btn-emerald px-3 py-1.5 text-sm"
+                    class="gba-btn gba-btn-emerald gba-btn-compact px-3 py-1.5"
                     @click="saveEdit(cat.id)"
                   >
                     <Check class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -190,7 +190,7 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   </button>
                   <button
                     type="button"
-                    class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
+                    class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
                     @click="cancelEdit"
                   >
                     <X class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -201,7 +201,7 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   <button
                     :data-testid="`edit-category-${cat.id}`"
                     type="button"
-                    class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
+                    class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
                     @click="startEdit(cat)"
                   >
                     <Pencil class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -209,14 +209,14 @@ async function handleToggleActive(cat: CategoryItem): Promise<void> {
                   </button>
                   <button
                     type="button"
-                    class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm"
+                    class="gba-btn gba-btn-ghost gba-btn-compact px-3 py-1.5"
                     @click="handleToggleActive(cat)"
                   >
                     {{ t('admin.categories.toggleActive') }}
                   </button>
                   <button
                     type="button"
-                    class="gba-btn gba-btn-danger px-3 py-1.5 text-sm"
+                    class="gba-btn gba-btn-danger gba-btn-compact px-3 py-1.5"
                     @click="adminStore.deleteCategory(cat.id)"
                   >
                     <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

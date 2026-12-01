@@ -84,7 +84,7 @@ onBeforeUnmount(() => {
         type="button"
         data-test="add-question-btn"
         :disabled="disabled"
-        class="gba-btn gba-btn-primary px-3 py-1.5 text-sm"
+        class="gba-btn gba-btn-primary px-3.5 py-1.5"
         @click="emit('add')"
       >
         <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

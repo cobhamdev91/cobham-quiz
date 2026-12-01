@@ -440,7 +440,7 @@ function handleSubmit(): void {
         <span class="font-pixel text-base font-bold text-[#1E293B]">{{ t('builder.optionsTitle') }}</span>
         <button
           type="button"
-          class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
+          class="gba-btn gba-btn-secondary gba-btn-compact px-3 py-1.5"
           @click="addOption"
         >
           <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -448,7 +448,7 @@ function handleSubmit(): void {
         </button>
       </div>
 
-      <div v-for="(opt, idx) in draft.options" :key="opt.id" class="flex items-center gap-2">
+      <div v-for="(opt, idx) in draft.options" :key="opt.id" class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <input
           v-if="draft.type === 'single_choice'"
           v-model="draft.correctOptionId"
@@ -470,12 +470,12 @@ function handleSubmit(): void {
         <input
           v-model="opt.text"
           type="text"
-          class="gba-input flex-1"
+          class="gba-input min-w-0 flex-1"
         />
         <button
           type="button"
           :disabled="draft.options.length <= 2"
-          class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm text-[#DC2626]"
+          class="gba-btn gba-btn-ghost gba-btn-compact px-3 py-1.5 text-[#991B1B]"
           @click="removeOption(idx)"
         >
           {{ t('builder.removeOptionBtn') }}
@@ -561,15 +561,15 @@ function handleSubmit(): void {
       <div class="space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="font-pixel text-base font-bold text-[#1E293B]">{{ t('builder.leftItemsTitle') }}</span>
-          <button type="button" class="gba-btn gba-btn-secondary px-2.5 py-1 text-sm" @click="addLeftItem">
+          <button type="button" class="gba-btn gba-btn-secondary gba-btn-compact px-2.5 py-1" @click="addLeftItem">
             + {{ t('builder.addLeftItemBtn') }}
           </button>
         </div>
         <div v-for="left in draft.leftItems" :key="left.id" class="space-y-2 border-2 border-[#1E293B] bg-[#FFFDF5] p-2.5">
-          <input v-model="left.text" type="text" class="gba-input" />
+          <input v-model="left.text" type="text" class="gba-input min-w-0" />
           <div class="flex items-center gap-2 text-xs">
             <span class="shrink-0 font-semibold text-[#475569]">{{ t('builder.correctRightLabel') }}</span>
-            <select v-model="draft.pairs[left.id]" class="gba-select flex-1 text-xs">
+            <select v-model="draft.pairs[left.id]" class="gba-select min-w-0 flex-1 text-xs">
               <option v-for="r in draft.rightItems" :key="r.id" :value="r.id">
                 {{ r.id }} · {{ r.text }}
               </option>
@@ -581,13 +581,13 @@ function handleSubmit(): void {
       <div class="space-y-2.5">
         <div class="flex items-center justify-between">
           <span class="font-pixel text-base font-bold text-[#1E293B]">{{ t('builder.rightItemsTitle') }}</span>
-          <button type="button" class="gba-btn gba-btn-secondary px-2.5 py-1 text-sm" @click="addRightItem">
+          <button type="button" class="gba-btn gba-btn-secondary gba-btn-compact px-2.5 py-1" @click="addRightItem">
             + {{ t('builder.addRightItemBtn') }}
           </button>
         </div>
         <div v-for="right in draft.rightItems" :key="right.id" class="flex items-center gap-2">
           <span class="gba-badge gba-badge-neutral w-10 justify-center font-mono">{{ right.id }}</span>
-          <input v-model="right.text" type="text" class="gba-input flex-1" />
+          <input v-model="right.text" type="text" class="gba-input min-w-0 flex-1" />
         </div>
       </div>
     </div>
@@ -637,7 +637,7 @@ function handleSubmit(): void {
         v-if="draft.questionId"
         type="button"
         :disabled="saving || disabled"
-        class="gba-btn gba-btn-danger px-4 py-2 text-sm"
+        class="gba-btn gba-btn-danger gba-btn-compact px-4 py-2"
         @click="emit('delete', draft.questionId)"
       >
         <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

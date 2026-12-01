@@ -43,7 +43,7 @@ function handleAdd(): void {
         type="submit"
         data-test="add-topic-btn"
         :disabled="disabled || !newTitle.trim()"
-        class="gba-btn gba-btn-primary px-4 py-2 text-sm"
+        class="gba-btn gba-btn-primary px-4 py-2"
       >
         <FolderPlus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('builder.addTopicBtn') }}</span>

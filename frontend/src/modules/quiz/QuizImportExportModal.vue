@@ -129,7 +129,7 @@ async function handleExport(): Promise<void> {
 
         <div class="space-y-3">
           <label class="block text-xs font-bold text-[#1E293B]">{{ t('builder.importFileLabel') }}</label>
-          <label class="gba-btn gba-btn-secondary inline-flex cursor-pointer px-4 py-2 text-sm">
+          <label class="gba-btn gba-btn-secondary gba-btn-compact inline-flex cursor-pointer px-4 py-2">
             <FileUp class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
             <span>{{ t('builder.importChooseFileBtn') }}</span>
             <input type="file" accept=".json,application/json" class="sr-only" @change="onFileChange" />
@@ -155,7 +155,7 @@ async function handleExport(): Promise<void> {
             type="button"
             data-test="export-download-btn"
             :disabled="exporting"
-            class="gba-btn gba-btn-gold px-4 py-2 text-sm"
+            class="gba-btn gba-btn-gold gba-btn-compact px-4 py-2"
             @click="handleExport"
           >
             <Download class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -165,7 +165,7 @@ async function handleExport(): Promise<void> {
           <div class="ml-auto flex items-center gap-2">
             <button
               type="button"
-              class="gba-btn gba-btn-secondary px-4 py-2 text-sm"
+              class="gba-btn gba-btn-secondary gba-btn-compact px-4 py-2"
               @click="emit('close'); playNav()"
             >
               {{ t('builder.closeModal') }}
@@ -174,7 +174,7 @@ async function handleExport(): Promise<void> {
               type="button"
               data-test="import-submit-btn"
               :disabled="importing || !rawJson.trim()"
-              class="gba-btn gba-btn-primary px-5 py-2 text-sm"
+              class="gba-btn gba-btn-primary px-5 py-2"
               @click="handleImport"
             >
               <Upload class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />

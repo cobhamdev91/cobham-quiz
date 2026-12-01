@@ -105,6 +105,11 @@ describe('HomeView', () => {
     expect(card.text()).toContain(t('home.duplicateQuizBtn'))
     expect(card.text()).toContain(t('home.editQuizBtn'))
     expect(card.text()).not.toContain(t('builder.deleteQuizBtn'))
+
+    const heroCreateBtn = wrapper.find('a[href="/quizzes/new"]')
+    expect(heroCreateBtn.classes()).toContain('gba-btn')
+    expect(heroCreateBtn.classes()).not.toContain('gba-btn-compact')
+    expect(card.get('a[href="/quizzes/quiz-1/edit"]').classes()).toContain('gba-btn-compact')
   })
 
   it('switches between Discover and Mine tabs using .gba-tab-active and triggers chiptune select SFX', async () => {

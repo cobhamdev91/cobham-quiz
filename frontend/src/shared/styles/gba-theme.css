@@ -48,7 +48,7 @@
     border-radius: 0;
     padding: 0.5rem 1rem;
     font-family: var(--font-pixel);
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: 0.02em;
@@ -57,6 +57,13 @@
       transform 75ms steps(2, end),
       box-shadow 75ms steps(2, end),
       background-color 75ms linear;
+  }
+
+  .gba-btn-compact {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 700;
+    letter-spacing: 0;
   }
 
   .gba-btn:hover:not(:disabled) {
@@ -178,7 +185,7 @@
     border-radius: 0;
     padding: 0.5rem 1rem;
     font-family: var(--font-pixel);
-    font-size: 1.0625rem;
+    font-size: 1.125rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     transition:
@@ -254,7 +261,7 @@
 
   .gba-progress-fill {
     height: 100%;
-    background-color: var(--gba-success-bar);
+    background-color: var(--gba-success);
     background-image: repeating-linear-gradient(
       90deg,
       transparent,
