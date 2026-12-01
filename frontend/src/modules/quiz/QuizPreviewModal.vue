@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
+import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import QuestionRenderer from '@/modules/question/QuestionRenderer.vue'
 import { useQuizStore } from '@/shared/stores/quizStore'
 import { t } from '@/shared/i18n/vi'
@@ -17,6 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const quizStore = useQuizStore()
+const { playSelect, playSuccess, playError, playNav } = useRetroSfx()
 const currentIndex = ref(0)
 const submissions = ref<Record<string, QuestionSubmission>>({})
 const evaluations = ref<Record<string, PreviewEvaluationResult>>({})
@@ -24,6 +27,9 @@ const checking = ref(false)
 const errorBanner = ref<string | null>(null)
 
 const currentQuestion = computed(() => props.questions[currentIndex.value] ?? null)
+const progressPercent = computed(() =>
+  props.questions.length > 0 ? Math.round(((currentIndex.value + 1) / props.questions.length) * 100) : 0,
+)
 
 const currentSubmission = computed<QuestionSubmission | undefined>({
   get() {
@@ -56,7 +62,13 @@ async function handleCheckAnswer(): Promise<void> {
   try {
     const res = await quizStore.evaluatePreview(props.quizId, currentQuestion.value.id, currentSubmission.value)
     evaluations.value[currentQuestion.value.id] = res
+    if (res.evaluation.isCorrect) {
+      playSuccess()
+    } else {
+      playError()
+    }
   } catch {
+    playError()
     errorBanner.value = quizStore.errorMessage
   } finally {
     checking.value = false
@@ -66,6 +78,7 @@ async function handleCheckAnswer(): Promise<void> {
 function go(delta: -1 | 1): void {
   const next = currentIndex.value + delta
   if (next >= 0 && next < props.questions.length) {
+    playSelect()
     currentIndex.value = next
     errorBanner.value = null
   }
@@ -89,79 +102,94 @@ watch(
     v-if="open"
     role="dialog"
     aria-modal="true"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-[#1E293B]/65 p-4"
   >
-    <div class="max-h-[90vh] w-full max-w-3xl space-y-5 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-      <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
-        <div>
-          <h2 class="text-lg font-bold text-slate-900">{{ t('builder.previewModalTitle') }}</h2>
-          <p v-if="questions.length > 0" class="text-xs font-medium text-slate-500">
-            {{ currentIndex + 1 }} / {{ questions.length }} · {{ t(`question.type.${currentQuestion?.type ?? 'single_choice'}`) }}
-          </p>
-        </div>
-        <button
-          type="button"
-          class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-          :aria-label="t('builder.closeModal')"
-          @click="emit('close')"
-        >
-          <X class="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div
-        v-if="errorBanner"
-        role="alert"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900"
-      >
-        {{ errorBanner }}
-      </div>
-
-      <p v-if="!currentQuestion" class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
-        {{ t('builder.previewEmpty') }}
-      </p>
-
-      <QuestionRenderer
-        v-else
-        v-model="currentSubmission"
-        :question="currentQuestion"
-        :result="currentResult?.evaluation ?? null"
-        :explanation="currentResult?.explanation"
-      />
-
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <div class="flex items-center gap-2">
+    <div class="gba-dialog flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden">
+      <div class="space-y-3 border-b-[3px] border-[#1E293B] bg-[#E7DEC0] px-6 py-4">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-2.5">
+            <PixelIcon name="trophy" size="md" />
+            <div>
+              <h2 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('builder.previewModalTitle') }}</h2>
+              <p v-if="questions.length > 0" class="font-pixel text-sm font-bold text-[#475569]">
+                {{ currentIndex + 1 }} / {{ questions.length }} · {{ t(`question.type.${currentQuestion?.type ?? 'single_choice'}`) }}
+              </p>
+            </div>
+          </div>
           <button
             type="button"
-            :disabled="currentIndex === 0"
-            class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
-            @click="go(-1)"
+            class="gba-btn gba-btn-ghost min-w-11 px-0"
+            :aria-label="t('builder.closeModal')"
+            @click="emit('close'); playNav()"
           >
-            <ChevronLeft class="h-4 w-4" aria-hidden="true" />
-            <span>{{ t('builder.previewPrevBtn') }}</span>
-          </button>
-          <button
-            type="button"
-            :disabled="currentIndex >= questions.length - 1"
-            class="inline-flex min-h-10 items-center gap-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-40"
-            @click="go(1)"
-          >
-            <span>{{ t('builder.previewNextBtn') }}</span>
-            <ChevronRight class="h-4 w-4" aria-hidden="true" />
+            <X class="h-5 w-5" :stroke-width="2.25" aria-hidden="true" />
           </button>
         </div>
 
-        <button
-          v-if="currentQuestion"
-          type="button"
-          data-test="preview-check-btn"
-          :disabled="checking || !currentSubmission"
-          class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-          @click="handleCheckAnswer"
+        <div v-if="questions.length > 0" class="gba-progress-track">
+          <div
+            data-test="preview-progress"
+            class="gba-progress-fill"
+            :style="{ width: `${progressPercent}%` }"
+          />
+        </div>
+      </div>
+
+      <div class="space-y-5 overflow-y-auto p-6">
+        <div
+          v-if="errorBanner"
+          role="alert"
+          class="gba-alert-error px-4 py-2.5 text-sm font-medium"
         >
-          <Check class="h-4 w-4" aria-hidden="true" />
-          <span>{{ t('builder.previewCheckBtn') }}</span>
-        </button>
+          {{ errorBanner }}
+        </div>
+
+        <p v-if="!currentQuestion" class="gba-panel-muted p-6 text-center text-sm font-medium text-[#475569]">
+          {{ t('builder.previewEmpty') }}
+        </p>
+
+        <QuestionRenderer
+          v-else
+          v-model="currentSubmission"
+          :question="currentQuestion"
+          :result="currentResult?.evaluation ?? null"
+          :explanation="currentResult?.explanation"
+        />
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#E7DEC0] pt-4">
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              :disabled="currentIndex === 0"
+              class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+              @click="go(-1)"
+            >
+              <ChevronLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+              <span>{{ t('builder.previewPrevBtn') }}</span>
+            </button>
+            <button
+              type="button"
+              :disabled="currentIndex >= questions.length - 1"
+              class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+              @click="go(1)"
+            >
+              <span>{{ t('builder.previewNextBtn') }}</span>
+              <ChevronRight class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            </button>
+          </div>
+
+          <button
+            v-if="currentQuestion"
+            type="button"
+            data-test="preview-check-btn"
+            :disabled="checking || !currentSubmission"
+            class="gba-btn gba-btn-primary px-5 py-2 text-sm"
+            @click="handleCheckAnswer"
+          >
+            <Check class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            <span>{{ t('builder.previewCheckBtn') }}</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

@@ -54,15 +54,15 @@ function removeMedia(idx: number): void {
 </script>
 
 <template>
-  <div class="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+  <div class="space-y-3 border-[3px] border-dashed border-[#1E293B] bg-[#FFFDF5] p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-        <ImagePlus class="h-4 w-4 text-teal-700" aria-hidden="true" />
+      <span class="inline-flex items-center gap-1.5 font-pixel text-base font-bold text-[#1E293B]">
+        <ImagePlus class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('builder.mediaUploadLabel') }}</span>
       </span>
 
-      <label class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50">
-        <Upload class="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+      <label class="gba-btn gba-btn-secondary cursor-pointer px-3 py-1.5 text-sm">
+        <Upload class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ uploading ? t('builder.mediaUploading') : t('builder.mediaUploadBtn') }}</span>
         <input
           ref="fileInput"
@@ -79,22 +79,22 @@ function removeMedia(idx: number): void {
       <div
         v-for="(item, idx) in modelValue"
         :key="item.mediaId || item.url || idx"
-        class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2"
+        class="gba-panel-muted flex items-center gap-2 p-1.5"
       >
         <img
           v-if="item.type.startsWith('image/')"
           :src="item.url"
           :alt="item.alt || ''"
-          class="h-12 w-12 rounded object-cover"
+          class="h-12 w-12 border-2 border-[#1E293B] bg-[#FFFDF5] object-cover"
         />
-        <span class="max-w-36 truncate font-mono text-xs text-slate-600">{{ item.alt || item.url }}</span>
+        <span class="max-w-36 truncate font-mono text-xs font-medium text-[#1E293B]">{{ item.alt || item.url }}</span>
         <button
           type="button"
-          class="rounded p-1 text-slate-500 hover:text-rose-700"
+          class="inline-flex min-h-11 min-w-11 items-center justify-center text-[#475569] hover:text-[#DC2626]"
           :aria-label="t('builder.mediaRemoveBtn')"
           @click="removeMedia(idx)"
         >
-          <Trash2 class="h-4 w-4" aria-hidden="true" />
+          <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         </button>
       </div>
     </div>

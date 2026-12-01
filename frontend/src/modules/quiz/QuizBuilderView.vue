@@ -2,6 +2,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Eye, FileJson, Rocket, Save, Trash2 } from 'lucide-vue-next'
+import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import QuestionListSidebar from './QuestionListSidebar.vue'
 import QuestionEditorForm from './QuestionEditorForm.vue'
 import TopicManagerPanel from './TopicManagerPanel.vue'
@@ -16,6 +18,7 @@ const route = useRoute()
 const router = useRouter()
 const quizStore = useQuizStore()
 const systemStore = useSystemStore()
+const { playSuccess, playError, playNav } = useRetroSfx()
 
 const activeQuizId = ref<string | null>(
   typeof route.params.id === 'string' && route.params.id ? route.params.id : null,
@@ -97,13 +100,16 @@ async function handleSaveMetadata(): Promise<void> {
       activeQuizId.value = created.id
       syncMetaFromEditor()
       noticeMessage.value = t('builder.savedNotice')
+      playSuccess()
       await router.replace(`/quizzes/${created.id}/edit`)
     } else {
       await quizStore.updateQuiz(activeQuizId.value, payload)
       syncMetaFromEditor()
       noticeMessage.value = t('builder.savedNotice')
+      playSuccess()
     }
   } catch {
+    playError()
     // Displayed by quizStore.errorMessage
   }
 }
@@ -114,7 +120,9 @@ async function handleCreateTopic(input: TopicInput): Promise<void> {
   }
   try {
     await quizStore.createTopic(activeQuizId.value, input)
+    playSuccess()
   } catch {
+    playError()
     // Displayed by quizStore.errorMessage
   }
 }
@@ -125,7 +133,9 @@ async function handleDeleteTopic(topicId: string): Promise<void> {
   }
   try {
     await quizStore.deleteTopic(activeQuizId.value, topicId)
+    playNav()
   } catch {
+    playError()
     // Displayed by quizStore.errorMessage
   }
 }
@@ -144,7 +154,9 @@ async function handleSaveQuestion(payload: { questionId: string | null; input: Q
       selectedQuestionId.value = created.id
     }
     noticeMessage.value = t('builder.savedNotice')
+    playSuccess()
   } catch {
+    playError()
     // Displayed by quizStore.errorMessage
   }
 }
@@ -152,10 +164,12 @@ async function handleSaveQuestion(payload: { questionId: string | null; input: Q
 async function handleDeleteQuestion(questionId: string): Promise<void> {
   try {
     await quizStore.deleteQuestion(questionId)
+    playNav()
     if (selectedQuestionId.value === questionId) {
       selectedQuestionId.value = editorQuiz.value?.questions[0]?.id ?? null
     }
   } catch {
+    playError()
     // Displayed by quizStore.errorMessage
   }
 }
@@ -167,6 +181,7 @@ async function handleReorderQuestions(questionIds: string[]): Promise<void> {
   try {
     await quizStore.reorderQuestions(activeQuizId.value, questionIds)
   } catch {
+    playError()
     // Displayed by quizStore.errorMessage
   }
 }
@@ -179,7 +194,9 @@ async function handlePublish(): Promise<void> {
   try {
     await quizStore.publishQuiz(activeQuizId.value)
     noticeMessage.value = t('builder.publishedNotice')
+    playSuccess()
   } catch {
+    playError()
     // Displayed cleanly via quizStore.errorMessage
   }
 }
@@ -193,8 +210,10 @@ async function handleDeleteQuiz(): Promise<void> {
   }
   try {
     await quizStore.deleteQuiz(activeQuizId.value)
+    playNav()
     await router.push('/')
   } catch {
+    playError()
     // Displayed cleanly via quizStore.errorMessage
   }
 }
@@ -204,6 +223,7 @@ async function handleImportedQuiz(imported: EditorQuizDetail): Promise<void> {
   selectedQuestionId.value = imported.questions[0]?.id ?? null
   syncMetaFromEditor()
   noticeMessage.value = t('builder.savedNotice')
+  playSuccess()
   await router.replace(`/quizzes/${imported.id}/edit`)
 }
 
@@ -234,25 +254,35 @@ onMounted(() => {
 
 <template>
   <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-    <div class="flex flex-col gap-4 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <RouterLink to="/" class="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline">
-          <ArrowLeft class="h-3.5 w-3.5" aria-hidden="true" />
+    <div class="gba-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="space-y-2">
+        <RouterLink to="/" class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm" @click="playNav">
+          <ArrowLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('builder.backHome') }}</span>
         </RouterLink>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-          {{ activeQuizId ? t('builder.editTitle') : t('builder.newTitle') }}
-        </h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <PixelIcon name="scroll" size="md" />
+          <h1 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B] sm:text-3xl">
+            {{ activeQuizId ? t('builder.editTitle') : t('builder.newTitle') }}
+          </h1>
+          <span
+            v-if="editorQuiz"
+            class="gba-badge"
+            :class="editorQuiz.status === 'published' ? 'gba-badge-emerald' : 'gba-badge-gold'"
+          >
+            {{ t(`home.status.${editorQuiz.status}`) }}
+          </span>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
           data-test="import-export-btn"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-          @click="showImportExportModal = true"
+          class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+          @click="showImportExportModal = true; playNav()"
         >
-          <FileJson class="h-4 w-4 text-teal-700" aria-hidden="true" />
+          <FileJson class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('builder.importExportBtn') }}</span>
         </button>
 
@@ -260,10 +290,10 @@ onMounted(() => {
           v-if="activeQuizId"
           type="button"
           data-test="preview-quiz-btn"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-          @click="showPreviewModal = true"
+          class="gba-btn gba-btn-secondary px-3.5 py-2 text-sm"
+          @click="showPreviewModal = true; playNav()"
         >
-          <Eye class="h-4 w-4 text-teal-700" aria-hidden="true" />
+          <Eye class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('builder.previewBtn') }}</span>
         </button>
 
@@ -272,10 +302,10 @@ onMounted(() => {
           type="button"
           data-test="publish-quiz-btn"
           :disabled="quizStore.saving"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+          class="gba-btn gba-btn-emerald px-4 py-2 text-sm"
           @click="handlePublish"
         >
-          <Rocket class="h-4 w-4" aria-hidden="true" />
+          <Rocket class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ quizStore.saving ? t('builder.publishingBtn') : t('builder.publishBtn') }}</span>
         </button>
 
@@ -284,10 +314,10 @@ onMounted(() => {
           type="button"
           data-test="delete-quiz-btn"
           :disabled="quizStore.saving"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+          class="gba-btn gba-btn-danger px-3.5 py-2 text-sm"
           @click="handleDeleteQuiz"
         >
-          <Trash2 class="h-4 w-4" aria-hidden="true" />
+          <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('builder.deleteQuizBtn') }}</span>
         </button>
       </div>
@@ -296,28 +326,28 @@ onMounted(() => {
     <div
       v-if="noticeMessage"
       role="status"
-      class="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"
+      class="gba-alert-success px-4 py-3 text-sm font-medium"
     >
       {{ noticeMessage }}
     </div>
     <div
       v-if="quizStore.errorMessage"
       role="alert"
-      class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+      class="gba-alert-error px-4 py-3 text-sm font-medium"
     >
       {{ quizStore.errorMessage }}
     </div>
 
     <form
       data-test="metadata-form"
-      class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
+      class="gba-panel space-y-4 p-5"
       @submit.prevent="handleSaveMetadata"
     >
-      <h2 class="text-sm font-bold text-slate-900">{{ t('builder.metaSectionTitle') }}</h2>
+      <h2 class="font-pixel text-xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('builder.metaSectionTitle') }}</h2>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="sm:col-span-2">
-          <label for="meta-title" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.titleLabel') }}</label>
+          <label for="meta-title" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.titleLabel') }}</label>
           <input
             id="meta-title"
             v-model="metaForm.title"
@@ -325,17 +355,17 @@ onMounted(() => {
             type="text"
             required
             :placeholder="t('builder.titlePlaceholder')"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+            class="gba-input"
           />
         </div>
 
         <div>
-          <label for="meta-cat" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.categoryLabel') }}</label>
+          <label for="meta-cat" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.categoryLabel') }}</label>
           <select
             id="meta-cat"
             v-model="metaForm.categorySlug"
             data-test="quiz-category-select"
-            class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+            class="gba-select"
           >
             <option v-for="cat in systemStore.categories" :key="cat.slug" :value="cat.slug">
               {{ cat.name }}
@@ -344,8 +374,8 @@ onMounted(() => {
         </div>
 
         <div>
-          <label for="meta-vis" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.visibilityLabel') }}</label>
-          <select id="meta-vis" v-model="metaForm.visibility" class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
+          <label for="meta-vis" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.visibilityLabel') }}</label>
+          <select id="meta-vis" v-model="metaForm.visibility" class="gba-select">
             <option value="public">{{ t('home.visibility.public') }}</option>
             <option value="unlisted">{{ t('home.visibility.unlisted') }}</option>
             <option value="private">{{ t('home.visibility.private') }}</option>
@@ -355,24 +385,24 @@ onMounted(() => {
 
       <div class="grid gap-4 sm:grid-cols-2">
         <div>
-          <label for="meta-desc" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.descLabel') }}</label>
-          <input id="meta-desc" v-model="metaForm.description" type="text" class="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm" />
+          <label for="meta-desc" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.descLabel') }}</label>
+          <input id="meta-desc" v-model="metaForm.description" type="text" class="gba-input" />
         </div>
         <div>
-          <label for="meta-tags" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.tagsLabel') }}</label>
+          <label for="meta-tags" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.tagsLabel') }}</label>
           <input
             id="meta-tags"
             v-model="metaForm.tagsText"
             type="text"
             :placeholder="t('builder.tagsPlaceholder')"
-            class="min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm"
+            class="gba-input"
           />
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <label class="flex items-center gap-2 text-xs font-medium text-slate-700">
-          <input v-model="metaForm.allowClone" type="checkbox" class="h-4 w-4 rounded text-teal-700" />
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#E7DEC0] pt-3">
+        <label class="flex min-h-11 items-center gap-2 text-xs font-semibold text-[#1E293B]">
+          <input v-model="metaForm.allowClone" type="checkbox" class="h-5 w-5 accent-[#2563EB]" />
           <span>{{ t('builder.allowCloneLabel') }}</span>
         </label>
 
@@ -380,9 +410,9 @@ onMounted(() => {
           type="submit"
           data-test="save-metadata-btn"
           :disabled="quizStore.saving"
-          class="inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+          class="gba-btn gba-btn-primary px-5 py-2"
         >
-          <Save class="h-4 w-4" aria-hidden="true" />
+          <Save class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ quizStore.saving ? t('builder.savingMetadata') : t('builder.saveMetadataBtn') }}</span>
         </button>
       </div>

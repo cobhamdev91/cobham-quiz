@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { Download, FileUp, Upload, X } from 'lucide-vue-next'
+import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useQuizStore } from '@/shared/stores/quizStore'
 import { t } from '@/shared/i18n/vi'
 import type { EditorQuizDetail } from '@/shared/types/api'
@@ -17,6 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const quizStore = useQuizStore()
+const { playSuccess, playError, playNav } = useRetroSfx()
 const rawJson = ref('')
 const localError = ref<string | null>(null)
 const importing = ref(false)
@@ -47,6 +50,7 @@ async function handleImport(): Promise<void> {
   try {
     parsed = JSON.parse(rawJson.value)
   } catch {
+    playError()
     localError.value = t('ERR_VALIDATION')
     return
   }
@@ -55,9 +59,11 @@ async function handleImport(): Promise<void> {
   try {
     const imported = await quizStore.importQuiz(parsed)
     rawJson.value = ''
+    playSuccess()
     emit('imported', imported)
     emit('close')
   } catch {
+    playError()
     localError.value = quizStore.errorMessage
   } finally {
     importing.value = false
@@ -79,7 +85,9 @@ async function handleExport(): Promise<void> {
     link.download = `${(props.quizTitle || 'quiz').trim().toLowerCase().replace(/[^a-z0-9]+/gi, '-') || 'quiz'}.json`
     link.click()
     URL.revokeObjectURL(url)
+    playSuccess()
   } catch {
+    playError()
     localError.value = quizStore.errorMessage
   } finally {
     exporting.value = false
@@ -92,82 +100,87 @@ async function handleExport(): Promise<void> {
     v-if="open"
     role="dialog"
     aria-modal="true"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-[#1E293B]/65 p-4"
   >
-    <div class="w-full max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-      <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
-        <h2 class="text-lg font-bold text-slate-900">{{ t('builder.importModalTitle') }}</h2>
-        <button
-          type="button"
-          class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-          :aria-label="t('builder.closeModal')"
-          @click="emit('close')"
-        >
-          <X class="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div
-        v-if="localError"
-        role="alert"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-sm text-rose-900"
-      >
-        {{ localError }}
-      </div>
-
-      <div class="space-y-3">
-        <label class="block text-xs font-semibold text-slate-700">{{ t('builder.importFileLabel') }}</label>
-        <label class="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-100">
-          <FileUp class="h-4 w-4 text-teal-700" aria-hidden="true" />
-          <span>{{ t('builder.importChooseFileBtn') }}</span>
-          <input type="file" accept=".json,application/json" class="sr-only" @change="onFileChange" />
-        </label>
-
-        <div>
-          <label for="import-json-box" class="mb-1 block text-xs font-semibold text-slate-700">
-            {{ t('builder.importPasteLabel') }}
-          </label>
-          <textarea
-            id="import-json-box"
-            v-model="rawJson"
-            data-test="import-json-textarea"
-            rows="8"
-            class="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-xs text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
-          />
+    <div class="gba-dialog flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden">
+      <div class="flex items-center justify-between gap-4 border-b-[3px] border-[#1E293B] bg-[#E7DEC0] px-6 py-4">
+        <div class="flex items-center gap-2.5">
+          <PixelIcon name="scroll" size="md" />
+          <h2 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('builder.importModalTitle') }}</h2>
         </div>
+        <button
+          type="button"
+          class="gba-btn gba-btn-ghost min-w-11 px-0"
+          :aria-label="t('builder.closeModal')"
+          @click="emit('close'); playNav()"
+        >
+          <X class="h-5 w-5" :stroke-width="2.25" aria-hidden="true" />
+        </button>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <button
-          v-if="quizId"
-          type="button"
-          data-test="export-download-btn"
-          :disabled="exporting"
-          class="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-          @click="handleExport"
+      <div class="space-y-4 overflow-y-auto p-6">
+        <div
+          v-if="localError"
+          role="alert"
+          class="gba-alert-error px-4 py-2.5 text-sm font-medium"
         >
-          <Download class="h-4 w-4 text-teal-700" aria-hidden="true" />
-          <span>{{ t('builder.exportDownloadBtn') }}</span>
-        </button>
+          {{ localError }}
+        </div>
 
-        <div class="ml-auto flex items-center gap-2">
+        <div class="space-y-3">
+          <label class="block text-xs font-bold text-[#1E293B]">{{ t('builder.importFileLabel') }}</label>
+          <label class="gba-btn gba-btn-secondary inline-flex cursor-pointer px-4 py-2 text-sm">
+            <FileUp class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+            <span>{{ t('builder.importChooseFileBtn') }}</span>
+            <input type="file" accept=".json,application/json" class="sr-only" @change="onFileChange" />
+          </label>
+
+          <div>
+            <label for="import-json-box" class="mb-1.5 block text-xs font-bold text-[#1E293B]">
+              {{ t('builder.importPasteLabel') }}
+            </label>
+            <textarea
+              id="import-json-box"
+              v-model="rawJson"
+              data-test="import-json-textarea"
+              rows="8"
+              class="gba-textarea font-mono text-xs"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#E7DEC0] pt-4">
           <button
+            v-if="quizId"
             type="button"
-            class="min-h-10 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            @click="emit('close')"
+            data-test="export-download-btn"
+            :disabled="exporting"
+            class="gba-btn gba-btn-gold px-4 py-2 text-sm"
+            @click="handleExport"
           >
-            {{ t('builder.closeModal') }}
+            <Download class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            <span>{{ t('builder.exportDownloadBtn') }}</span>
           </button>
-          <button
-            type="button"
-            data-test="import-submit-btn"
-            :disabled="importing || !rawJson.trim()"
-            class="inline-flex min-h-10 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
-            @click="handleImport"
-          >
-            <Upload class="h-4 w-4" aria-hidden="true" />
-            <span>{{ importing ? t('builder.importingBtn') : t('builder.importBtn') }}</span>
-          </button>
+
+          <div class="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              class="gba-btn gba-btn-secondary px-4 py-2 text-sm"
+              @click="emit('close'); playNav()"
+            >
+              {{ t('builder.closeModal') }}
+            </button>
+            <button
+              type="button"
+              data-test="import-submit-btn"
+              :disabled="importing || !rawJson.trim()"
+              class="gba-btn gba-btn-primary px-5 py-2 text-sm"
+              @click="handleImport"
+            >
+              <Upload class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+              <span>{{ importing ? t('builder.importingBtn') : t('builder.importBtn') }}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

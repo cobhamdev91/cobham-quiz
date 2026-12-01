@@ -366,12 +366,12 @@ function handleSubmit(): void {
 <template>
   <form
     data-test="question-form"
-    class="space-y-5 rounded-2xl border border-slate-200 bg-white p-5"
+    class="gba-panel space-y-5 p-5"
     @submit.prevent="handleSubmit"
   >
     <div class="grid gap-4 sm:grid-cols-2">
       <div>
-        <label for="q-type" class="mb-1 block text-xs font-semibold text-slate-700">
+        <label for="q-type" class="mb-1 block text-xs font-bold text-[#1E293B]">
           {{ t('builder.questionTypeLabel') }}
         </label>
         <select
@@ -379,7 +379,7 @@ function handleSubmit(): void {
           v-model="draft.type"
           data-test="question-type-select"
           :disabled="disabled"
-          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+          class="gba-select"
         >
           <option v-for="qt in QUESTION_TYPES" :key="qt" :value="qt">
             {{ t(`question.type.${qt}`) }}
@@ -388,14 +388,14 @@ function handleSubmit(): void {
       </div>
 
       <div>
-        <label for="q-topic" class="mb-1 block text-xs font-semibold text-slate-700">
+        <label for="q-topic" class="mb-1 block text-xs font-bold text-[#1E293B]">
           {{ t('builder.questionTopicLabel') }}
         </label>
         <select
           id="q-topic"
           v-model="draft.topicId"
           :disabled="disabled"
-          class="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+          class="gba-select"
         >
           <option value="">{{ t('builder.noTopicOption') }}</option>
           <option v-for="tp in topics" :key="tp.id" :value="tp.id">{{ tp.title }}</option>
@@ -404,7 +404,7 @@ function handleSubmit(): void {
     </div>
 
     <div v-if="draft.type === 'fill_blank'" class="space-y-1.5">
-      <label for="q-template" class="block text-xs font-semibold text-slate-700">
+      <label for="q-template" class="block text-xs font-bold text-[#1E293B]">
         {{ t('builder.questionTemplateLabel') }}
       </label>
       <textarea
@@ -413,13 +413,13 @@ function handleSubmit(): void {
         data-test="fill-template-input"
         rows="3"
         :disabled="disabled"
-        class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+        class="gba-textarea"
       />
-      <p class="text-xs text-slate-500">{{ t('builder.questionTemplateHint') }}</p>
+      <p class="text-xs font-medium text-[#475569]">{{ t('builder.questionTemplateHint') }}</p>
     </div>
 
     <div v-else class="space-y-1.5">
-      <label for="q-stem" class="block text-xs font-semibold text-slate-700">
+      <label for="q-stem" class="block text-xs font-bold text-[#1E293B]">
         {{ t('builder.questionTextLabel') }}
       </label>
       <textarea
@@ -428,22 +428,22 @@ function handleSubmit(): void {
         data-test="question-text-input"
         rows="3"
         :disabled="disabled"
-        class="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100"
+        class="gba-textarea"
       />
     </div>
 
     <MediaUploader v-model="draft.media" :disabled="disabled" />
 
     <!-- single_choice & multiple_choice -->
-    <div v-if="isChoiceType" class="space-y-3 rounded-xl border border-slate-200 p-4">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-800">{{ t('builder.optionsTitle') }}</span>
+    <div v-if="isChoiceType" class="gba-panel-muted space-y-3 p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-pixel text-base font-bold text-[#1E293B]">{{ t('builder.optionsTitle') }}</span>
         <button
           type="button"
-          class="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          class="gba-btn gba-btn-secondary px-3 py-1.5 text-sm"
           @click="addOption"
         >
-          <Plus class="h-3.5 w-3.5" aria-hidden="true" />
+          <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('builder.addOptionBtn') }}</span>
         </button>
       </div>
@@ -455,27 +455,27 @@ function handleSubmit(): void {
           type="radio"
           name="singleCorrect"
           :value="opt.id"
-          class="h-4 w-4 text-teal-700"
+          class="h-5 w-5 accent-[#2563EB]"
         />
         <input
           v-else
           type="checkbox"
           :checked="draft.correctOptionIds.includes(opt.id)"
-          class="h-4 w-4 rounded text-teal-700"
+          class="h-5 w-5 accent-[#2563EB]"
           @change="toggleCorrectMulti(opt.id)"
         />
-        <span class="w-8 rounded bg-slate-100 py-1 text-center font-mono text-xs font-bold uppercase text-slate-700">
+        <span class="gba-badge gba-badge-neutral w-9 justify-center font-pixel uppercase">
           {{ opt.id }}
         </span>
         <input
           v-model="opt.text"
           type="text"
-          class="min-h-10 flex-1 rounded-xl border border-slate-300 px-3 text-sm"
+          class="gba-input flex-1"
         />
         <button
           type="button"
           :disabled="draft.options.length <= 2"
-          class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:text-rose-700 disabled:opacity-40"
+          class="gba-btn gba-btn-ghost px-3 py-1.5 text-sm text-[#DC2626]"
           @click="removeOption(idx)"
         >
           {{ t('builder.removeOptionBtn') }}
@@ -484,51 +484,51 @@ function handleSubmit(): void {
     </div>
 
     <!-- true_false -->
-    <div v-else-if="draft.type === 'true_false'" class="flex gap-3 rounded-xl border border-slate-200 p-4">
-      <label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
-        <input v-model="draft.correctValue" type="radio" :value="true" class="h-4 w-4 text-teal-700" />
+    <div v-else-if="draft.type === 'true_false'" class="gba-panel-muted flex flex-wrap gap-4 p-4">
+      <label class="flex min-h-11 cursor-pointer items-center gap-2 border-2 border-[#1E293B] bg-[#FFFDF5] px-4 py-2 text-sm font-semibold text-[#1E293B]">
+        <input v-model="draft.correctValue" type="radio" :value="true" class="h-5 w-5 accent-[#15803D]" />
         <span>{{ t('question.renderer.trueLabel') }}</span>
       </label>
-      <label class="flex cursor-pointer items-center gap-2 text-sm font-medium">
-        <input v-model="draft.correctValue" type="radio" :value="false" class="h-4 w-4 text-teal-700" />
+      <label class="flex min-h-11 cursor-pointer items-center gap-2 border-2 border-[#1E293B] bg-[#FFFDF5] px-4 py-2 text-sm font-semibold text-[#1E293B]">
+        <input v-model="draft.correctValue" type="radio" :value="false" class="h-5 w-5 accent-[#DC2626]" />
         <span>{{ t('question.renderer.falseLabel') }}</span>
       </label>
     </div>
 
     <!-- short_answer -->
-    <div v-else-if="draft.type === 'short_answer'" class="space-y-3 rounded-xl border border-slate-200 p-4">
+    <div v-else-if="draft.type === 'short_answer'" class="gba-panel-muted space-y-3 p-4">
       <div>
-        <label for="sa-placeholder" class="mb-1 block text-xs font-semibold text-slate-700">
+        <label for="sa-placeholder" class="mb-1 block text-xs font-bold text-[#1E293B]">
           {{ t('builder.questionPlaceholderLabel') }}
         </label>
         <input
           id="sa-placeholder"
           v-model="draft.placeholder"
           type="text"
-          class="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm"
+          class="gba-input"
         />
       </div>
       <div>
-        <label for="sa-accepted" class="mb-1 block text-xs font-semibold text-slate-700">
+        <label for="sa-accepted" class="mb-1 block text-xs font-bold text-[#1E293B]">
           {{ t('builder.acceptedAnswersLabel') }}
         </label>
         <textarea
           id="sa-accepted"
           v-model="draft.shortAcceptedText"
           rows="3"
-          class="w-full rounded-xl border border-slate-300 p-3 text-sm"
+          class="gba-textarea"
         />
       </div>
-      <div class="flex flex-wrap items-center gap-4 text-xs">
-        <label class="flex items-center gap-2">
-          <input v-model="draft.caseSensitive" type="checkbox" class="h-4 w-4 rounded" />
+      <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-[#1E293B]">
+        <label class="flex min-h-11 items-center gap-2">
+          <input v-model="draft.caseSensitive" type="checkbox" class="h-5 w-5 accent-[#2563EB]" />
           <span>{{ t('builder.caseSensitiveLabel') }}</span>
         </label>
-        <label class="flex items-center gap-2">
-          <input v-model="draft.trimWhitespace" type="checkbox" class="h-4 w-4 rounded" />
+        <label class="flex min-h-11 items-center gap-2">
+          <input v-model="draft.trimWhitespace" type="checkbox" class="h-5 w-5 accent-[#2563EB]" />
           <span>{{ t('builder.trimWhitespaceLabel') }}</span>
         </label>
-        <select v-model="draft.matchMode" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+        <select v-model="draft.matchMode" class="gba-select w-auto min-w-44 text-xs">
           <option value="exact">{{ t('builder.matchMode.exact') }}</option>
           <option value="contains">{{ t('builder.matchMode.contains') }}</option>
         </select>
@@ -536,12 +536,12 @@ function handleSubmit(): void {
     </div>
 
     <!-- fill_blank -->
-    <div v-else-if="draft.type === 'fill_blank'" class="space-y-3 rounded-xl border border-slate-200 p-4">
-      <div v-for="bid in draft.blankIds" :key="bid" class="space-y-1.5 rounded-lg bg-slate-50 p-3">
-        <div class="flex items-center justify-between">
-          <span class="font-mono text-xs font-bold text-teal-800">{{ bid }}</span>
-          <label class="flex items-center gap-1.5 text-xs text-slate-700">
-            <input v-model="draft.blankCaseSensitive[bid]" type="checkbox" class="h-3.5 w-3.5 rounded" />
+    <div v-else-if="draft.type === 'fill_blank'" class="gba-panel-muted space-y-3 p-4">
+      <div v-for="bid in draft.blankIds" :key="bid" class="space-y-2 border-2 border-[#1E293B] bg-[#FFFDF5] p-3">
+        <div class="flex items-center justify-between gap-2">
+          <span class="gba-badge gba-badge-gold font-mono text-xs">{{ bid }}</span>
+          <label class="flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[#1E293B]">
+            <input v-model="draft.blankCaseSensitive[bid]" type="checkbox" class="h-5 w-5 accent-[#2563EB]" />
             <span>{{ t('builder.caseSensitiveLabel') }}</span>
           </label>
         </div>
@@ -551,25 +551,25 @@ function handleSubmit(): void {
           :data-test="`fill-blank-answer-${bid}`"
           rows="2"
           :placeholder="t('builder.acceptedAnswersLabel')"
-          class="w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"
+          class="gba-textarea"
         />
       </div>
     </div>
 
     <!-- matching -->
-    <div v-else-if="draft.type === 'matching'" class="grid gap-4 rounded-xl border border-slate-200 p-4 md:grid-cols-2">
+    <div v-else-if="draft.type === 'matching'" class="gba-panel-muted grid gap-4 p-4 md:grid-cols-2">
       <div class="space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-800">{{ t('builder.leftItemsTitle') }}</span>
-          <button type="button" class="text-xs font-semibold text-teal-700 hover:underline" @click="addLeftItem">
+          <span class="font-pixel text-base font-bold text-[#1E293B]">{{ t('builder.leftItemsTitle') }}</span>
+          <button type="button" class="gba-btn gba-btn-secondary px-2.5 py-1 text-sm" @click="addLeftItem">
             + {{ t('builder.addLeftItemBtn') }}
           </button>
         </div>
-        <div v-for="left in draft.leftItems" :key="left.id" class="space-y-1.5 rounded-lg bg-slate-50 p-2.5">
-          <input v-model="left.text" type="text" class="min-h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm" />
+        <div v-for="left in draft.leftItems" :key="left.id" class="space-y-2 border-2 border-[#1E293B] bg-[#FFFDF5] p-2.5">
+          <input v-model="left.text" type="text" class="gba-input" />
           <div class="flex items-center gap-2 text-xs">
-            <span class="text-slate-600">{{ t('builder.correctRightLabel') }}</span>
-            <select v-model="draft.pairs[left.id]" class="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">
+            <span class="shrink-0 font-semibold text-[#475569]">{{ t('builder.correctRightLabel') }}</span>
+            <select v-model="draft.pairs[left.id]" class="gba-select flex-1 text-xs">
               <option v-for="r in draft.rightItems" :key="r.id" :value="r.id">
                 {{ r.id }} · {{ r.text }}
               </option>
@@ -580,14 +580,14 @@ function handleSubmit(): void {
 
       <div class="space-y-2.5">
         <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-800">{{ t('builder.rightItemsTitle') }}</span>
-          <button type="button" class="text-xs font-semibold text-teal-700 hover:underline" @click="addRightItem">
+          <span class="font-pixel text-base font-bold text-[#1E293B]">{{ t('builder.rightItemsTitle') }}</span>
+          <button type="button" class="gba-btn gba-btn-secondary px-2.5 py-1 text-sm" @click="addRightItem">
             + {{ t('builder.addRightItemBtn') }}
           </button>
         </div>
         <div v-for="right in draft.rightItems" :key="right.id" class="flex items-center gap-2">
-          <span class="w-8 rounded bg-slate-100 py-1 text-center font-mono text-xs font-bold text-slate-700">{{ right.id }}</span>
-          <input v-model="right.text" type="text" class="min-h-9 flex-1 rounded-lg border border-slate-300 px-2.5 text-sm" />
+          <span class="gba-badge gba-badge-neutral w-10 justify-center font-mono">{{ right.id }}</span>
+          <input v-model="right.text" type="text" class="gba-input flex-1" />
         </div>
       </div>
     </div>
@@ -595,52 +595,52 @@ function handleSubmit(): void {
     <!-- Settings & explanation -->
     <div class="grid gap-3 sm:grid-cols-3">
       <div>
-        <label for="q-diff" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.difficultyLabel') }}</label>
-        <select id="q-diff" v-model="draft.difficulty" class="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm">
+        <label for="q-diff" class="mb-1 block text-xs font-bold text-[#1E293B]">{{ t('builder.difficultyLabel') }}</label>
+        <select id="q-diff" v-model="draft.difficulty" class="gba-select">
           <option value="easy">{{ t('builder.difficulty.easy') }}</option>
           <option value="medium">{{ t('builder.difficulty.medium') }}</option>
           <option value="hard">{{ t('builder.difficulty.hard') }}</option>
         </select>
       </div>
       <div>
-        <label for="q-pts" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.pointsLabel') }}</label>
-        <input id="q-pts" v-model.number="draft.basePoints" type="number" min="10" class="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm" />
+        <label for="q-pts" class="mb-1 block text-xs font-bold text-[#1E293B]">{{ t('builder.pointsLabel') }}</label>
+        <input id="q-pts" v-model.number="draft.basePoints" type="number" min="10" class="gba-input" />
       </div>
       <div>
-        <label for="q-time" class="mb-1 block text-xs font-semibold text-slate-700">{{ t('builder.timeLimitLabel') }}</label>
-        <input id="q-time" v-model.number="draft.timeLimit" type="number" min="5" class="min-h-10 w-full rounded-xl border border-slate-300 px-3 text-sm" />
+        <label for="q-time" class="mb-1 block text-xs font-bold text-[#1E293B]">{{ t('builder.timeLimitLabel') }}</label>
+        <input id="q-time" v-model.number="draft.timeLimit" type="number" min="5" class="gba-input" />
       </div>
     </div>
 
     <label
       v-if="draft.type === 'multiple_choice' || draft.type === 'fill_blank' || draft.type === 'matching'"
-      class="flex items-center gap-2 text-xs font-medium text-slate-700"
+      class="flex min-h-11 items-center gap-2 text-xs font-semibold text-[#1E293B]"
     >
-      <input v-model="draft.partialCredit" type="checkbox" class="h-4 w-4 rounded text-teal-700" />
+      <input v-model="draft.partialCredit" type="checkbox" class="h-5 w-5 accent-[#2563EB]" />
       <span>{{ t('builder.partialCreditLabel') }}</span>
     </label>
 
     <div>
-      <label for="q-exp" class="mb-1 block text-xs font-semibold text-slate-700">
+      <label for="q-exp" class="mb-1 block text-xs font-bold text-[#1E293B]">
         {{ t('builder.questionExplanationLabel') }}
       </label>
       <textarea
         id="q-exp"
         v-model="draft.explanation"
         rows="2"
-        class="w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900"
+        class="gba-textarea"
       />
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#E7DEC0] pt-4">
       <button
         v-if="draft.questionId"
         type="button"
         :disabled="saving || disabled"
-        class="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+        class="gba-btn gba-btn-danger px-4 py-2 text-sm"
         @click="emit('delete', draft.questionId)"
       >
-        <Trash2 class="h-4 w-4" aria-hidden="true" />
+        <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('builder.deleteQuestionBtn') }}</span>
       </button>
 
@@ -648,9 +648,9 @@ function handleSubmit(): void {
         type="submit"
         data-test="save-question-btn"
         :disabled="saving || disabled"
-        class="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+        class="gba-btn gba-btn-primary ml-auto px-5 py-2"
       >
-        <Save class="h-4 w-4" aria-hidden="true" />
+        <Save class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('builder.saveQuestionBtn') }}</span>
       </button>
     </div>

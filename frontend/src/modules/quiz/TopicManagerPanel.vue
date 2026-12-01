@@ -27,25 +27,25 @@ function handleAdd(): void {
 </script>
 
 <template>
-  <section class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
-    <h2 class="text-sm font-bold text-slate-900">{{ t('builder.topicsTitle') }}</h2>
+  <section class="gba-panel space-y-3 p-4">
+    <h2 class="font-pixel text-xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('builder.topicsTitle') }}</h2>
 
-    <form data-test="topic-form" class="flex gap-2" @submit.prevent="handleAdd">
+    <form data-test="topic-form" class="flex flex-wrap gap-2" @submit.prevent="handleAdd">
       <input
         v-model="newTitle"
         type="text"
         data-test="topic-title-input"
         :disabled="disabled"
         :placeholder="t('builder.topicTitlePlaceholder')"
-        class="min-h-10 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100 disabled:bg-slate-100"
+        class="gba-input flex-1"
       />
       <button
         type="submit"
         data-test="add-topic-btn"
         :disabled="disabled || !newTitle.trim()"
-        class="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 text-xs font-semibold text-white hover:bg-teal-800 disabled:opacity-50"
+        class="gba-btn gba-btn-primary px-4 py-2 text-sm"
       >
-        <FolderPlus class="h-4 w-4" aria-hidden="true" />
+        <FolderPlus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('builder.addTopicBtn') }}</span>
       </button>
     </form>
@@ -54,17 +54,17 @@ function handleAdd(): void {
       <li
         v-for="tp in topics"
         :key="tp.id"
-        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800"
+        class="inline-flex min-h-11 items-center gap-1.5 border-2 border-[#1E293B] bg-[#E7DEC0] pl-3 pr-1 text-xs font-bold text-[#1E293B]"
       >
         <span>{{ tp.title }}</span>
         <button
           type="button"
-          class="rounded p-0.5 text-slate-400 hover:text-rose-700"
+          class="inline-flex min-h-11 min-w-11 items-center justify-center text-[#475569] hover:text-[#DC2626]"
           :disabled="disabled"
           :aria-label="t('builder.deleteTopicBtn')"
           @click="emit('delete', tp.id)"
         >
-          <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+          <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         </button>
       </li>
     </ul>
