@@ -879,4 +879,85 @@ func TestPhase3SoloGameEngineEndToEnd(t *testing.T) {
 	if cookieGet.Code != http.StatusOK {
 		t.Fatalf("expected 200 with cobham_solo_token cookie, got %d: %s", cookieGet.Code, cookieGet.Body.String())
 	}
+
+	// Survival PG+Redis E2E: wrong answer deducts life -> elimination completes cleanly
+	survStart := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions", map[string]any{
+		"quizId": quizID,
+		"mode":   "survival",
+		"rules":  map[string]any{"maxLives": 1, "shuffleQuestions": false},
+	}, playerToken)
+	if survStart.Code != http.StatusCreated {
+		t.Fatalf("survival CreateSession (%d): %s", survStart.Code, survStart.Body.String())
+	}
+	var survEnv struct {
+		Session struct {
+			ID              string `json:"id"`
+			CurrentQuestion *struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"currentQuestion"`
+		} `json:"session"`
+	}
+	_ = json.Unmarshal(survStart.Body.Bytes(), &survEnv)
+	wrongSub := map[string]any{"value": false}
+	if survEnv.Session.CurrentQuestion != nil {
+		switch survEnv.Session.CurrentQuestion.Type {
+		case contracts.QuestionTypeSingleChoice:
+			wrongSub = map[string]any{"selectedOptionId": "wrong_id"}
+		case contracts.QuestionTypeMultipleChoice:
+			wrongSub = map[string]any{"selectedOptionIds": []string{"wrong_id"}}
+		case contracts.QuestionTypeShortAnswer:
+			wrongSub = map[string]any{"text": "__wrong__"}
+		case contracts.QuestionTypeFillBlank:
+			wrongSub = map[string]any{"answers": map[string]string{"b1": "__wrong__"}}
+		case contracts.QuestionTypeMatching:
+			wrongSub = map[string]any{"pairs": map[string]string{}}
+		}
+	}
+	killResp := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+survEnv.Session.ID+"/answers", map[string]any{
+		"sessionQuestionId": survEnv.Session.CurrentQuestion.ID,
+		"idempotencyKey":    "surv-e2e-kill",
+		"submission":        wrongSub,
+	}, playerToken)
+	if killResp.Code != http.StatusOK || !bytes.Contains(killResp.Body.Bytes(), []byte(`"status":"eliminated"`)) {
+		t.Fatalf("expected survival elimination in PG+Redis E2E (%d): %s", killResp.Code, killResp.Body.String())
+	}
+
+	// Free-sheet PG+Redis E2E: PUT /drafts survives cold DB load + Finish grades deterministically
+	fsStart := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions", map[string]any{
+		"quizId": quizID,
+		"mode":   "time_attack",
+		"rules":  map[string]any{"navigationMode": "free_sheet", "allowAnswerChange": true, "revealTiming": "on_game_end", "shuffleQuestions": false},
+	}, playerToken)
+	if fsStart.Code != http.StatusCreated {
+		t.Fatalf("free_sheet CreateSession (%d): %s", fsStart.Code, fsStart.Body.String())
+	}
+	var fsEnv struct {
+		Session struct {
+			ID        string `json:"id"`
+			Questions []struct {
+				ID   string `json:"id"`
+				Type string `json:"type"`
+			} `json:"questions"`
+		} `json:"session"`
+	}
+	_ = json.Unmarshal(fsStart.Body.Bytes(), &fsEnv)
+	if len(fsEnv.Session.Questions) != 6 {
+		t.Fatalf("expected 6 upfront free_sheet questions, got %d", len(fsEnv.Session.Questions))
+	}
+	firstFS := fsEnv.Session.Questions[0]
+	putDraft := doJSONRequest(t, handler, http.MethodPut, "/api/v1/sessions/"+fsEnv.Session.ID+"/drafts", map[string]any{
+		"sessionQuestionId": firstFS.ID,
+		"submission":        submissionsByType[firstFS.Type],
+	}, playerToken)
+	if putDraft.Code != http.StatusOK {
+		t.Fatalf("PUT /drafts (%d): %s", putDraft.Code, putDraft.Body.String())
+	}
+	if rdb != nil {
+		_ = rdb.Del(ctx, "game:session:"+fsEnv.Session.ID).Err()
+	}
+	fsFinish := doJSONRequest(t, handler, http.MethodPost, "/api/v1/sessions/"+fsEnv.Session.ID+"/finish", map[string]any{}, playerToken)
+	if fsFinish.Code != http.StatusOK || !bytes.Contains(fsFinish.Body.Bytes(), []byte(`"correctCount":1`)) {
+		t.Fatalf("expected cold PG free_sheet finish to grade 1 draft correct (%d): %s", fsFinish.Code, fsFinish.Body.String())
+	}
 }

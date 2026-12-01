@@ -132,5 +132,12 @@ func TestComputeResultEmptyOrSkipped(t *testing.T) {
 	if rankFromAccuracy(90.0, 1) != "S" || rankFromAccuracy(75.0, 1) != "A" || rankFromAccuracy(60.0, 1) != "B" || rankFromAccuracy(40.0, 1) != "C" || rankFromAccuracy(39.9, 1) != "D" || rankFromAccuracy(100, 0) != "D" {
 		t.Fatalf("unexpected rank thresholds")
 	}
+
+	// Survival eliminated flag propagates from player status
+	surv, _ := reg.Get(ModeSurvival)
+	survSum, _ := ComputeResult(ModeSurvival, surv, surv.Descriptor().DefaultRules, started, ended, questions, answers, SessionPlayerRecord{Status: "eliminated", RemainingLives: 0})
+	if !survSum.Eliminated {
+		t.Fatalf("expected Eliminated=true when player status is eliminated")
+	}
 }
 

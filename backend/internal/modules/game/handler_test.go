@@ -147,6 +147,12 @@ func (r *handlerTestRepo) MutateSession(
 	copySt := st
 	copySt.Questions = slices.Clone(st.Questions)
 	copySt.Answers = slices.Clone(st.Answers)
+	if st.FreeSheetDrafts != nil {
+		copySt.FreeSheetDrafts = make(map[string]json.RawMessage, len(st.FreeSheetDrafts))
+		for k, v := range st.FreeSheetDrafts {
+			copySt.FreeSheetDrafts[k] = slices.Clone(v)
+		}
+	}
 	ch, err := fn(ctx, &copySt)
 	if err != nil {
 		return game.HotSessionState{}, err
@@ -286,6 +292,27 @@ func TestHandlerRoutesAuthAndTokens(t *testing.T) {
 	r.ServeHTTP(rec, reqHdr)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("header POST finish expected 200, got %d (%s)", rec.Code, rec.Body.String())
+	}
+
+	// 7. PUT /sessions/{id}/drafts for free_sheet mode via X-Session-Player-Token
+	fsReq := httptest.NewRequest(http.MethodPost, "/api/v1/sessions", bytes.NewBufferString(`{"quizId":"`+quizID.String()+`","mode":"time_attack","rules":{"navigationMode":"free_sheet","allowAnswerChange":true,"revealTiming":"on_game_end"}}`))
+	fsReq.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, fsReq)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("free_sheet CreateSession status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var fsResp game.CreateSessionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &fsResp); err != nil {
+		t.Fatalf("decode fsResp: %v", err)
+	}
+	draftReq := httptest.NewRequest(http.MethodPut, "/api/v1/sessions/"+fsResp.Session.ID.String()+"/drafts", bytes.NewBufferString(`{"sessionQuestionId":"`+fsResp.Session.Questions[0].ID.String()+`","submission":{"value":true}}`))
+	draftReq.Header.Set("Content-Type", "application/json")
+	draftReq.Header.Set("X-Session-Player-Token", fsResp.PlayerToken)
+	rec = httptest.NewRecorder()
+	r.ServeHTTP(rec, draftReq)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT /drafts expected 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
 

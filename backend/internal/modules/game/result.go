@@ -146,6 +146,7 @@ func ComputeResult(
 		AvgLatencyMs:     avgLatency,
 		DurationSec:      durationSec,
 		Rank:             rankFromAccuracy(accuracy, answeredCount),
+		Eliminated:       player.Status == "eliminated",
 	}
 
 	breakdown := make([]TopicBreakdownItem, 0, len(topicOrder))

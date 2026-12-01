@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"math/big"
 	mrand "math/rand/v2"
 	"net/http"
@@ -204,11 +205,13 @@ func (s *Service) CreateSession(ctx context.Context, caller *contracts.Principal
 			GuestID:         guestID,
 			DisplayName:     displayName,
 			PlayerTokenHash: playerTokenHash,
+			RemainingLives:  rules.MaxLives,
 			Status:          "active",
 			JoinedAt:        now,
 		},
-		Questions: snapshots,
-		Answers:   []PlayerAnswerRecord{},
+		Questions:       snapshots,
+		Answers:         []PlayerAnswerRecord{},
+		FreeSheetDrafts: map[string]json.RawMessage{},
 	}
 
 	if err := s.repo.CreateSession(ctx, state); err != nil {
@@ -255,6 +258,97 @@ func (s *Service) GetSession(ctx context.Context, caller *contracts.Principal, s
 
 	userFlags := s.ensureUserFlagsLoaded(ctx, state.Player.UserID)
 	return s.toPublicSnapshot(state, handler, now, userFlags), nil
+}
+
+// PutDraft saves or updates an editable free-sheet submission without revealing correctness or advancing state.
+func (s *Service) PutDraft(
+	ctx context.Context,
+	caller *contracts.Principal,
+	sessionID uuid.UUID,
+	playerToken string,
+	input PutDraftInput,
+) (PublicSessionSnapshot, error) {
+	if input.SessionQuestionID == uuid.Nil {
+		return PublicSessionSnapshot{}, apperr.Validation(map[string]any{"field": "sessionQuestionId", "reason": "required"})
+	}
+	trimmedSub := bytes.TrimSpace(input.Submission)
+	if len(trimmedSub) == 0 {
+		return PublicSessionSnapshot{}, apperr.Validation(map[string]any{"field": "submission", "reason": "required"})
+	}
+
+	var (
+		postCommitErr error
+		shouldCache   bool
+	)
+
+	updatedState, err := s.repo.MutateSession(ctx, sessionID, func(_ context.Context, state *HotSessionState) (MutationChanges, error) {
+		if err := authorizeSessionAccess(*state, caller, playerToken); err != nil {
+			return MutationChanges{}, err
+		}
+		handler, ok := s.modes.Get(state.Mode)
+		if !ok {
+			return MutationChanges{}, apperr.Internal(apperr.New(apperr.ErrGameModeNotFound, http.StatusInternalServerError, nil))
+		}
+		if state.Rules.NavigationMode != NavFreeSheet {
+			return MutationChanges{}, apperr.Validation(map[string]any{"field": "navigationMode", "reason": "requires_free_sheet"})
+		}
+		if state.Player.Status == "eliminated" {
+			return MutationChanges{}, apperr.Conflict(apperr.ErrPlayerEliminated, nil)
+		}
+		if state.Status == SessionStatusCompleted || state.Status == SessionStatusCancelled {
+			return MutationChanges{}, apperr.Conflict(apperr.ErrSessionCompleted, nil)
+		}
+		if state.Status == SessionStatusPaused {
+			return MutationChanges{}, apperr.Conflict(apperr.ErrSessionPaused, nil)
+		}
+
+		now := s.clock.Now().UTC()
+		if state.SessionDeadlineAt != nil && now.After(state.SessionDeadlineAt.Add(submissionGrace)) {
+			shouldCache = true
+			postCommitErr = apperr.Conflict(apperr.ErrSessionCompleted, map[string]any{"sessionId": state.ID.String()})
+			return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, *state.SessionDeadlineAt), nil
+		}
+
+		targetQ, foundQ := findQuestionByID(state.Questions, input.SessionQuestionID)
+		if !foundQ {
+			return MutationChanges{}, apperr.NotFound(map[string]any{"resource": "session_question"})
+		}
+		if _, locked := findAnswerForQuestion(state.Answers, targetQ.ID); locked {
+			return MutationChanges{}, apperr.Conflict(apperr.ErrConflict, map[string]any{
+				"reason":            "question_already_locked",
+				"sessionQuestionId": targetQ.ID.String(),
+			})
+		}
+
+		if bytes.Equal(trimmedSub, []byte("null")) {
+			delete(state.FreeSheetDrafts, targetQ.ID.String())
+		} else {
+			if _, err := s.engine.Evaluate(targetQ.Type, targetQ.AnswerSchema, targetQ.Settings, trimmedSub); err != nil {
+				return MutationChanges{}, err
+			}
+			if state.FreeSheetDrafts == nil {
+				state.FreeSheetDrafts = make(map[string]json.RawMessage)
+			}
+			state.FreeSheetDrafts[targetQ.ID.String()] = slices.Clone(trimmedSub)
+		}
+
+		shouldCache = true
+		return MutationChanges{StateChanged: true}, nil
+	})
+	if err != nil {
+		return PublicSessionSnapshot{}, err
+	}
+
+	if shouldCache {
+		_ = s.cache.Set(ctx, updatedState)
+	}
+	if postCommitErr != nil {
+		return PublicSessionSnapshot{}, postCommitErr
+	}
+
+	handler, _ := s.modes.Get(updatedState.Mode)
+	userFlags := s.ensureUserFlagsLoaded(ctx, updatedState.Player.UserID)
+	return s.toPublicSnapshot(updatedState, handler, s.clock.Now().UTC(), userFlags), nil
 }
 
 // SubmitAnswer grades the current question idempotently, computes scoring deltas, updates progress, and advances state.
@@ -305,6 +399,9 @@ func (s *Service) SubmitAnswer(
 			return MutationChanges{}, nil
 		}
 
+		if state.Player.Status == "eliminated" {
+			return MutationChanges{}, apperr.Conflict(apperr.ErrPlayerEliminated, nil)
+		}
 		if state.Status == SessionStatusCompleted || state.Status == SessionStatusCancelled {
 			return MutationChanges{}, apperr.Conflict(apperr.ErrSessionCompleted, nil)
 		}
@@ -316,25 +413,28 @@ func (s *Service) SubmitAnswer(
 
 		// Global timer expiration Check (e.g. time_attack)
 		if state.SessionDeadlineAt != nil && now.After(state.SessionDeadlineAt.Add(submissionGrace)) {
-			sum, topics := completeSessionInPlace(state, handler, *state.SessionDeadlineAt)
 			shouldCache = true
 			postCommitErr = apperr.Conflict(apperr.ErrSessionCompleted, map[string]any{"sessionId": state.ID.String()})
-			return MutationChanges{
-				StateChanged:   true,
-				ResultSummary:  &sum,
-				TopicBreakdown: topics,
-				EndedAt:        state.EndedAt,
-			}, nil
+			return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, *state.SessionDeadlineAt), nil
 		}
 
-		if state.CurrentQuestionIndex < 0 || state.CurrentQuestionIndex >= len(state.Questions) {
-			return MutationChanges{}, apperr.Conflict(apperr.ErrSessionCompleted, nil)
-		}
-		currQ := state.Questions[state.CurrentQuestionIndex]
-		if input.SessionQuestionID != currQ.ID {
-			return MutationChanges{}, apperr.Conflict(apperr.ErrQuestionExpired, map[string]any{
-				"sessionQuestionId": input.SessionQuestionID.String(),
-			})
+		var currQ SessionQuestionSnapshot
+		if state.Rules.NavigationMode == NavFreeSheet {
+			var foundQ bool
+			currQ, foundQ = findQuestionByID(state.Questions, input.SessionQuestionID)
+			if !foundQ {
+				return MutationChanges{}, apperr.NotFound(map[string]any{"resource": "session_question"})
+			}
+		} else {
+			if state.CurrentQuestionIndex < 0 || state.CurrentQuestionIndex >= len(state.Questions) {
+				return MutationChanges{}, apperr.Conflict(apperr.ErrSessionCompleted, nil)
+			}
+			currQ = state.Questions[state.CurrentQuestionIndex]
+			if input.SessionQuestionID != currQ.ID {
+				return MutationChanges{}, apperr.Conflict(apperr.ErrQuestionExpired, map[string]any{
+					"sessionQuestionId": input.SessionQuestionID.String(),
+				})
+			}
 		}
 
 		if _, alreadyAnswered := findAnswerForQuestion(state.Answers, currQ.ID); alreadyAnswered {
@@ -404,6 +504,7 @@ func (s *Service) SubmitAnswer(
 			AnsweredAt:        now,
 		}
 		state.Answers = append(state.Answers, newAns)
+		delete(state.FreeSheetDrafts, currQ.ID.String())
 
 		changes := MutationChanges{
 			StateChanged: true,
@@ -419,15 +520,27 @@ func (s *Service) SubmitAnswer(
 			changes.ProgressStatus = status
 		}
 
-		if state.Rules.ImmediateFeedback {
-			// Freeze per-question deadline while learner reviews explanation & clicks Next/Finish.
-			state.QuestionDeadlineAt = nil
-		} else {
-			sum, topics := advanceOrCompleteInPlace(state, handler, now)
-			if sum != nil {
-				changes.ResultSummary = sum
-				changes.TopicBreakdown = topics
+		eliminated := false
+		if !eval.IsCorrect {
+			if elimSum, elimTopics, dead := applySurvivalLifeLossInPlace(state, handler, now); dead {
+				eliminated = true
+				changes.ResultSummary = elimSum
+				changes.TopicBreakdown = elimTopics
 				changes.EndedAt = state.EndedAt
+			}
+		}
+
+		if !eliminated && state.Rules.NavigationMode != NavFreeSheet {
+			if state.Rules.ImmediateFeedback {
+				// Freeze per-question deadline while learner reviews explanation & clicks Next/Finish.
+				state.QuestionDeadlineAt = nil
+			} else {
+				sum, topics := advanceOrCompleteInPlace(state, handler, now)
+				if sum != nil {
+					changes.ResultSummary = sum
+					changes.TopicBreakdown = topics
+					changes.EndedAt = state.EndedAt
+				}
 			}
 		}
 
@@ -484,6 +597,9 @@ func (s *Service) NextOrSkip(
 		if !ok {
 			return MutationChanges{}, apperr.Internal(apperr.New(apperr.ErrGameModeNotFound, http.StatusInternalServerError, nil))
 		}
+		if state.Player.Status == "eliminated" {
+			return MutationChanges{}, apperr.Conflict(apperr.ErrPlayerEliminated, nil)
+		}
 		if state.Status == SessionStatusCompleted || state.Status == SessionStatusCancelled {
 			return MutationChanges{}, apperr.Conflict(apperr.ErrSessionCompleted, nil)
 		}
@@ -493,24 +609,12 @@ func (s *Service) NextOrSkip(
 
 		now := s.clock.Now().UTC()
 		if state.SessionDeadlineAt != nil && now.After(state.SessionDeadlineAt.Add(submissionGrace)) {
-			sum, topics := completeSessionInPlace(state, handler, *state.SessionDeadlineAt)
 			postCommitErr = apperr.Conflict(apperr.ErrSessionCompleted, map[string]any{"sessionId": state.ID.String()})
-			return MutationChanges{
-				StateChanged:   true,
-				ResultSummary:  &sum,
-				TopicBreakdown: topics,
-				EndedAt:        state.EndedAt,
-			}, nil
+			return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, *state.SessionDeadlineAt), nil
 		}
 
 		if state.CurrentQuestionIndex < 0 || state.CurrentQuestionIndex >= len(state.Questions) {
-			sum, topics := completeSessionInPlace(state, handler, now)
-			return MutationChanges{
-				StateChanged:   true,
-				ResultSummary:  &sum,
-				TopicBreakdown: topics,
-				EndedAt:        state.EndedAt,
-			}, nil
+			return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, now), nil
 		}
 
 		currQ := state.Questions[state.CurrentQuestionIndex]
@@ -554,7 +658,15 @@ func (s *Service) NextOrSkip(
 		}
 		state.Answers = append(state.Answers, skipAns)
 
-		sum, topics := advanceOrCompleteInPlace(state, handler, now)
+		var (
+			sum    *GameResultSummary
+			topics []TopicBreakdownItem
+			dead   bool
+		)
+		sum, topics, dead = applySurvivalLifeLossInPlace(state, handler, now)
+		if !dead {
+			sum, topics = advanceOrCompleteInPlace(state, handler, now)
+		}
 		return MutationChanges{
 			StateChanged:   true,
 			NewAnswer:      &skipAns,
@@ -655,7 +767,10 @@ func (s *Service) ResumeSession(ctx context.Context, caller *contracts.Principal
 				}
 			}
 		}
-		if handler.SessionDuration(state.Rules) > 0 && remDur > 0 {
+		if handler.SessionDuration(state.Rules) > 0 {
+			if remDur <= 0 {
+				return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, now), nil
+			}
 			sDead := now.Add(remDur)
 			state.SessionDeadlineAt = &sDead
 		}
@@ -689,13 +804,7 @@ func (s *Service) FinishSession(ctx context.Context, caller *contracts.Principal
 		}
 
 		now := s.clock.Now().UTC()
-		sum, topics := completeSessionInPlace(state, handler, now)
-		return MutationChanges{
-			StateChanged:   true,
-			ResultSummary:  &sum,
-			TopicBreakdown: topics,
-			EndedAt:        state.EndedAt,
-		}, nil
+		return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, now), nil
 	})
 	if err != nil {
 		return PublicSessionSnapshot{}, err
@@ -889,13 +998,7 @@ func (s *Service) reconcileExpiredDeadline(ctx context.Context, caller *contract
 		}
 		now := s.clock.Now().UTC()
 		if state.SessionDeadlineAt != nil && now.After(state.SessionDeadlineAt.Add(submissionGrace)) {
-			sum, topics := completeSessionInPlace(state, handler, *state.SessionDeadlineAt)
-			return MutationChanges{
-				StateChanged:   true,
-				ResultSummary:  &sum,
-				TopicBreakdown: topics,
-				EndedAt:        state.EndedAt,
-			}, nil
+			return finalizeSessionChangesInPlace(state, handler, s.engine, s.scoring, *state.SessionDeadlineAt), nil
 		}
 		if state.QuestionDeadlineAt != nil && now.After(state.QuestionDeadlineAt.Add(submissionGrace)) &&
 			state.CurrentQuestionIndex >= 0 && state.CurrentQuestionIndex < len(state.Questions) {
@@ -916,8 +1019,10 @@ func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, n
 
 	history := make([]AnsweredSummaryItem, 0, len(state.Answers))
 	orderByQID := make(map[uuid.UUID]int, len(state.Questions))
+	qByID := make(map[uuid.UUID]SessionQuestionSnapshot, len(state.Questions))
 	for _, q := range state.Questions {
 		orderByQID[q.ID] = q.OrderIndex
+		qByID[q.ID] = q
 	}
 	answerByQID := make(map[uuid.UUID]PlayerAnswerRecord, len(state.Answers))
 	for _, ans := range state.Answers {
@@ -934,30 +1039,58 @@ func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, n
 	}
 
 	var (
-		currPublic   *PublicQuestionDTO
-		currFeedback *CurrentQuestionFeedback
-		awaitingNext bool
+		currPublic      *PublicQuestionDTO
+		currFeedback    *CurrentQuestionFeedback
+		allQuestions    []PublicQuestionDTO
+		draftsOut       map[string]json.RawMessage
+		checkedFeedback map[string]CurrentQuestionFeedback
+		awaitingNext    bool
 	)
 
+	isLive := state.Status != SessionStatusCompleted && state.Status != SessionStatusCancelled
 	hasMore := state.CurrentQuestionIndex+1 < len(state.Questions)
-	if state.Status != SessionStatusCompleted && state.Status != SessionStatusCancelled &&
-		state.CurrentQuestionIndex >= 0 && state.CurrentQuestionIndex < len(state.Questions) {
+
+	if isLive && state.Rules.NavigationMode == NavFreeSheet {
+		allQuestions = make([]PublicQuestionDTO, 0, len(state.Questions))
+		for _, q := range state.Questions {
+			dto := buildPublicQuestionDTO(q, userFlags)
+			allQuestions = append(allQuestions, dto)
+		}
+		if len(state.FreeSheetDrafts) > 0 {
+			draftsOut = make(map[string]json.RawMessage, len(state.FreeSheetDrafts))
+			for k, v := range state.FreeSheetDrafts {
+				draftsOut[k] = slices.Clone(v)
+			}
+		}
+		if state.Rules.ImmediateFeedback && len(state.Answers) > 0 {
+			checkedFeedback = make(map[string]CurrentQuestionFeedback, len(state.Answers))
+			for _, ans := range state.Answers {
+				if ans.Skipped || ans.TimedOut {
+					continue
+				}
+				if q, ok := qByID[ans.SessionQuestionID]; ok {
+					checkedFeedback[q.ID.String()] = CurrentQuestionFeedback{
+						SessionQuestionID: q.ID,
+						Evaluation: contracts.EvaluationResult{
+							IsCorrect:        ans.IsCorrect,
+							CorrectnessRatio: ans.CorrectnessRatio,
+						},
+						PointsAwarded:  ans.PointsAwarded,
+						ScoreBreakdown: ans.ScoreBreakdown,
+						AnswerSchema:   q.AnswerSchema,
+						Explanation:    q.Explanation,
+					}
+				}
+			}
+		}
+		if state.CurrentQuestionIndex >= 0 && state.CurrentQuestionIndex < len(allQuestions) {
+			qCopy := allQuestions[state.CurrentQuestionIndex]
+			currPublic = &qCopy
+		}
+	} else if isLive && state.CurrentQuestionIndex >= 0 && state.CurrentQuestionIndex < len(state.Questions) {
 		currQ := state.Questions[state.CurrentQuestionIndex]
-		isFlagged := false
-		if currQ.SourceQuestionID != nil && userFlags != nil {
-			isFlagged = userFlags[*currQ.SourceQuestionID]
-		}
-		currPublic = &PublicQuestionDTO{
-			ID:               currQ.ID,
-			SourceQuestionID: currQ.SourceQuestionID,
-			TopicID:          currQ.TopicID,
-			TopicTitle:       currQ.TopicTitle,
-			OrderIndex:       currQ.OrderIndex,
-			Type:             currQ.Type,
-			Content:          currQ.PublicContent,
-			Settings:         currQ.Settings,
-			IsFlagged:        isFlagged,
-		}
+		dto := buildPublicQuestionDTO(currQ, userFlags)
+		currPublic = &dto
 		if ans, settled := answerByQID[currQ.ID]; settled {
 			awaitingNext = true
 			if state.Rules.ImmediateFeedback && !ans.Skipped && !ans.TimedOut {
@@ -999,6 +1132,8 @@ func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, n
 		Player:                  PublicPlayerState{
 			ID:             state.Player.ID,
 			DisplayName:    state.Player.DisplayName,
+			Status:         state.Player.Status,
+			RemainingLives: state.Player.RemainingLives,
 			Score:          state.Player.Score,
 			Streak:         state.Player.Streak,
 			BestStreak:     state.Player.BestStreak,
@@ -1008,6 +1143,9 @@ func (s *Service) toPublicSnapshot(state HotSessionState, handler ModeHandler, n
 		},
 		CurrentQuestion:         currPublic,
 		CurrentQuestionFeedback: currFeedback,
+		Questions:               allQuestions,
+		Drafts:                  draftsOut,
+		CheckedFeedback:         checkedFeedback,
 		AnsweredHistory:         history,
 	}
 }
@@ -1121,7 +1259,10 @@ func recordTimeoutAndAdvanceInPlace(state *HotSessionState, handler ModeHandler,
 		AnsweredAt:        now,
 	}
 	state.Answers = append(state.Answers, timeoutAns)
-	sum, topics := advanceOrCompleteInPlace(state, handler, now)
+	sum, topics, dead := applySurvivalLifeLossInPlace(state, handler, now)
+	if !dead {
+		sum, topics = advanceOrCompleteInPlace(state, handler, now)
+	}
 	return MutationChanges{
 		StateChanged:   true,
 		NewAnswer:      &timeoutAns,
@@ -1129,6 +1270,151 @@ func recordTimeoutAndAdvanceInPlace(state *HotSessionState, handler ModeHandler,
 		TopicBreakdown: topics,
 		EndedAt:        state.EndedAt,
 	}
+}
+
+func applySurvivalLifeLossInPlace(state *HotSessionState, handler ModeHandler, now time.Time) (*GameResultSummary, []TopicBreakdownItem, bool) {
+	if state.Rules.MaxLives <= 0 {
+		return nil, nil, false
+	}
+	if state.Player.RemainingLives > 0 {
+		state.Player.RemainingLives--
+	}
+	if state.Player.RemainingLives <= 0 {
+		state.Player.RemainingLives = 0
+		state.Player.Status = "eliminated"
+		sum, topics := completeSessionInPlace(state, handler, now)
+		return &sum, topics, true
+	}
+	return nil, nil, false
+}
+
+func finalizeSessionChangesInPlace(
+	state *HotSessionState,
+	handler ModeHandler,
+	engine contracts.QuestionEngine,
+	scoring *ScoringPipeline,
+	endedAt time.Time,
+) MutationChanges {
+	var (
+		newAnswers      []PlayerAnswerRecord
+		progressUpdates []ProgressMutation
+	)
+
+	if state.Rules.NavigationMode == NavFreeSheet && len(state.FreeSheetDrafts) > 0 {
+		settled := make(map[uuid.UUID]bool, len(state.Answers))
+		for _, a := range state.Answers {
+			settled[a.SessionQuestionID] = true
+		}
+
+		for _, q := range state.Questions {
+			if settled[q.ID] {
+				continue
+			}
+			rawSub, ok := state.FreeSheetDrafts[q.ID.String()]
+			if !ok {
+				continue
+			}
+			trimmedSub := bytes.TrimSpace(rawSub)
+			if len(trimmedSub) == 0 || bytes.Equal(trimmedSub, []byte("null")) {
+				continue
+			}
+			eval, err := engine.Evaluate(q.Type, q.AnswerSchema, q.Settings, trimmedSub)
+			if err != nil {
+				continue
+			}
+
+			scoreOut := scoring.Evaluate(ScoreInput{
+				Settings:      q.Settings,
+				Evaluation:    eval,
+				Rules:         state.Rules,
+				SpeedWindowMs: 0,
+				LatencyMs:     0,
+				CurrentScore:  state.Player.Score,
+				CurrentStreak: state.Player.Streak,
+			})
+
+			state.Player.Score += scoreOut.TotalDelta
+			if state.Player.Score < state.Rules.MinScore {
+				state.Player.Score = state.Rules.MinScore
+			}
+			state.Player.Streak = scoreOut.NewStreak
+			if state.Player.Streak > state.Player.BestStreak {
+				state.Player.BestStreak = state.Player.Streak
+			}
+			state.Player.AnsweredCount++
+			if eval.IsCorrect {
+				state.Player.CorrectCount++
+			}
+
+			ans := PlayerAnswerRecord{
+				ID:                uuid.New(),
+				SessionID:         state.ID,
+				SessionQuestionID: q.ID,
+				SessionPlayerID:   state.Player.ID,
+				IdempotencyKey:    "freesheet:" + q.ID.String(),
+				Submission:        slices.Clone(trimmedSub),
+				IsCorrect:         eval.IsCorrect,
+				CorrectnessRatio:  eval.CorrectnessRatio,
+				LatencyMs:         0,
+				PointsAwarded:     scoreOut.TotalDelta,
+				ScoreBreakdown:    scoreOut.Breakdown,
+				AnsweredAt:        endedAt,
+			}
+			state.Answers = append(state.Answers, ans)
+			newAnswers = append(newAnswers, ans)
+			delete(state.FreeSheetDrafts, q.ID.String())
+
+			if state.Player.UserID != nil && q.SourceQuestionID != nil {
+				pStatus := ProgressStatusWrong
+				if eval.IsCorrect {
+					pStatus = ProgressStatusMastered
+				}
+				progressUpdates = append(progressUpdates, ProgressMutation{
+					UserID:     *state.Player.UserID,
+					QuestionID: *q.SourceQuestionID,
+					Status:     pStatus,
+					AnsweredAt: endedAt,
+				})
+			}
+		}
+	}
+
+	sum, topics := completeSessionInPlace(state, handler, endedAt)
+	return MutationChanges{
+		StateChanged:    true,
+		NewAnswers:      newAnswers,
+		ProgressUpdates: progressUpdates,
+		ResultSummary:   &sum,
+		TopicBreakdown:  topics,
+		EndedAt:         state.EndedAt,
+	}
+}
+
+func buildPublicQuestionDTO(q SessionQuestionSnapshot, userFlags map[uuid.UUID]bool) PublicQuestionDTO {
+	isFlagged := false
+	if q.SourceQuestionID != nil && userFlags != nil {
+		isFlagged = userFlags[*q.SourceQuestionID]
+	}
+	return PublicQuestionDTO{
+		ID:               q.ID,
+		SourceQuestionID: q.SourceQuestionID,
+		TopicID:          q.TopicID,
+		TopicTitle:       q.TopicTitle,
+		OrderIndex:       q.OrderIndex,
+		Type:             q.Type,
+		Content:          q.PublicContent,
+		Settings:         q.Settings,
+		IsFlagged:        isFlagged,
+	}
+}
+
+func findQuestionByID(questions []SessionQuestionSnapshot, qID uuid.UUID) (SessionQuestionSnapshot, bool) {
+	for _, q := range questions {
+		if q.ID == qID {
+			return q, true
+		}
+	}
+	return SessionQuestionSnapshot{}, false
 }
 
 func advanceOrCompleteInPlace(state *HotSessionState, handler ModeHandler, now time.Time) (*GameResultSummary, []TopicBreakdownItem) {

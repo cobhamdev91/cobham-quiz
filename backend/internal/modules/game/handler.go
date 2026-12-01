@@ -41,6 +41,7 @@ func (h *Handler) RegisterRoutes(api chi.Router, mw contracts.RouteAuth) {
 		pr.Get("/game-modes", h.ListModes)
 		pr.Post("/sessions", h.CreateSession)
 		pr.Get("/sessions/{id}", h.GetSession)
+		pr.Put("/sessions/{id}/drafts", h.PutDraft)
 		pr.Post("/sessions/{id}/answers", h.SubmitAnswer)
 		pr.Post("/sessions/{id}/next", h.NextOrSkip)
 		pr.Post("/sessions/{id}/pause", h.PauseSession)
@@ -101,6 +102,25 @@ func (h *Handler) GetSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	snap, err := h.svc.GetSession(r.Context(), optionalPrincipal(r), sessionID, extractPlayerToken(r))
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"session": snap})
+}
+
+// PutDraft handles PUT /sessions/{id}/drafts.
+func (h *Handler) PutDraft(w http.ResponseWriter, r *http.Request) {
+	sessionID, ok := parseUUIDParam(w, r, "id", "session")
+	if !ok {
+		return
+	}
+	var input PutDraftInput
+	if err := httpx.DecodeJSON(r, &input); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	snap, err := h.svc.PutDraft(r.Context(), optionalPrincipal(r), sessionID, extractPlayerToken(r), input)
 	if err != nil {
 		httpx.WriteError(w, err)
 		return

@@ -188,6 +188,16 @@ func (r *memGameRepo) MutateSession(
 		cur.Status = changes.ProgressStatus
 		pm[*changes.ProgressQuestionID] = cur
 	}
+	for _, pu := range changes.ProgressUpdates {
+		pm := r.progress[pu.UserID]
+		if pm == nil {
+			pm = make(map[uuid.UUID]QuestionProgressEntry)
+			r.progress[pu.UserID] = pm
+		}
+		cur := pm[pu.QuestionID]
+		cur.Status = pu.Status
+		pm[pu.QuestionID] = cur
+	}
 	if changes.ResultSummary != nil {
 		r.results[sessionID] = PersistedResult{
 			Summary:        *changes.ResultSummary,
@@ -340,6 +350,12 @@ func cloneHotState(st HotSessionState) HotSessionState {
 	out := st
 	out.Questions = slices.Clone(st.Questions)
 	out.Answers = slices.Clone(st.Answers)
+	if st.FreeSheetDrafts != nil {
+		out.FreeSheetDrafts = make(map[string]json.RawMessage, len(st.FreeSheetDrafts))
+		for k, v := range st.FreeSheetDrafts {
+			out.FreeSheetDrafts[k] = slices.Clone(v)
+		}
+	}
 	return out
 }
 
@@ -882,6 +898,274 @@ func TestFlagUnseenStatusHydrationUnionCountAndIdempMismatch(t *testing.T) {
 		t.Fatalf("expected QuestionReviews[0..1].IsFlagged=true, got %+v (err=%v)", res.QuestionReviews, err)
 	}
 }
+
+func TestSurvivalLivesEliminationAndTimeout(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, _, clk := newTestGameService(true)
+	ownerID := uuid.New()
+	user := &contracts.Principal{
+		UserID:       uuid.New(),
+		Username:     "survivor",
+		Role:         contracts.RolePlayer,
+		Capabilities: map[string]bool{contracts.CapPlayPublicSolo: true},
+	}
+	quizID, _, _ := seedTestQuiz(repo, ownerID, "public", "published")
+
+	// Start Survival with 2 lives & deterministic question order
+	created, err := svc.CreateSession(ctx, user, CreateSessionInput{
+		QuizID: quizID,
+		Mode:   ModeSurvival,
+		Rules:  json.RawMessage(`{"maxLives":2,"shuffleQuestions":false}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateSession survival: %v", err)
+	}
+	if created.Session.Player.RemainingLives != 2 || created.Session.Player.Status != "active" {
+		t.Fatalf("expected 2 initial lives active, got %+v", created.Session.Player)
+	}
+
+	// Wrong answer on Q1 deducts 1 life -> 1 remaining, still active awaiting Next
+	q1ID := created.Session.CurrentQuestion.ID
+	out1, err := svc.SubmitAnswer(ctx, user, created.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: q1ID,
+		IdempotencyKey:    "surv-q1",
+		Submission:        json.RawMessage(`{"value":false}`),
+	})
+	if err != nil {
+		t.Fatalf("SubmitAnswer surv-q1: %v", err)
+	}
+	if out1.Session.Player.RemainingLives != 1 || out1.Session.Status != SessionStatusInProgress {
+		t.Fatalf("expected 1 life left in_progress, got lives=%d status=%s", out1.Session.Player.RemainingLives, out1.Session.Status)
+	}
+
+	s2, err := svc.NextOrSkip(ctx, user, created.Session.ID, "", false)
+	if err != nil {
+		t.Fatalf("NextOrSkip to Q2: %v", err)
+	}
+
+	// Timer expiration past 20s + 1s grace on Q2 deducts final life -> player eliminated & session completed!
+	clk.Advance(22 * time.Second)
+	expiredSnap, err := svc.GetSession(ctx, user, created.Session.ID, "")
+	if err != nil {
+		t.Fatalf("GetSession timeout elimination: %v", err)
+	}
+	if expiredSnap.Player.RemainingLives != 0 || expiredSnap.Player.Status != "eliminated" || expiredSnap.Status != SessionStatusCompleted {
+		t.Fatalf("expected eliminated & completed on Q2 timeout, got player=%+v status=%s", expiredSnap.Player, expiredSnap.Status)
+	}
+	res, err := svc.GetResult(ctx, user, created.Session.ID, "")
+	if err != nil || !res.Summary.Eliminated {
+		t.Fatalf("expected GetResult Summary.Eliminated=true, got %+v (err=%v)", res.Summary, err)
+	}
+
+	// Submitting another answer after elimination -> 409 ERR_PLAYER_ELIMINATED
+	if _, err := svc.SubmitAnswer(ctx, user, created.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: s2.CurrentQuestion.ID,
+		IdempotencyKey:    "surv-q2-late",
+		Submission:        json.RawMessage(`{"selectedOptionId":"a"}`),
+	}); apperr.FromError(err).Code != apperr.ErrPlayerEliminated {
+		t.Fatalf("expected ERR_PLAYER_ELIMINATED, got %v", err)
+	}
+
+	// Also verify classic with maxLives=1 eliminates on wrong answer & preserves idempotent replay!
+	classicSurv, err := svc.CreateSession(ctx, user, CreateSessionInput{
+		QuizID: quizID,
+		Mode:   ModeClassic,
+		Rules:  json.RawMessage(`{"maxLives":1}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateSession classic survival: %v", err)
+	}
+	killOut, err := svc.SubmitAnswer(ctx, user, classicSurv.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: classicSurv.Session.CurrentQuestion.ID,
+		IdempotencyKey:    "kill-key",
+		Submission:        json.RawMessage(`{"value":false}`),
+	})
+	if err != nil {
+		t.Fatalf("killing answer: %v", err)
+	}
+	if killOut.Session.Player.Status != "eliminated" || killOut.Session.Status != SessionStatusCompleted {
+		t.Fatalf("expected classic survival elimination on 1 wrong answer, got %+v", killOut.Session)
+	}
+	replayKill, err := svc.SubmitAnswer(ctx, user, classicSurv.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: classicSurv.Session.CurrentQuestion.ID,
+		IdempotencyKey:    "kill-key",
+		Submission:        json.RawMessage(`{"value":false}`),
+	})
+	if err != nil || !replayKill.IdempotentReplay {
+		t.Fatalf("expected idempotent replay on killing key, got err=%v replay=%v", err, replayKill.IdempotentReplay)
+	}
+}
+
+func TestFreeSheetDraftsBatchFinishPracticeLockAndTimeout(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, _, clk := newTestGameService(true)
+	ownerID := uuid.New()
+	user := &contracts.Principal{
+		UserID:       uuid.New(),
+		Username:     "examtaker",
+		Role:         contracts.RolePlayer,
+		Capabilities: map[string]bool{contracts.CapPlayPublicSolo: true},
+	}
+	quizID, _, _ := seedTestQuiz(repo, ownerID, "public", "published")
+
+	// 1. Exam free_sheet mode (time_attack + free_sheet + allowAnswerChange + revealTiming=on_game_end)
+	examResp, err := svc.CreateSession(ctx, user, CreateSessionInput{
+		QuizID: quizID,
+		Mode:   ModeTimeAttack,
+		Rules: json.RawMessage(`{
+			"navigationMode": "free_sheet",
+			"allowAnswerChange": true,
+			"revealTiming": "on_game_end",
+			"globalTimeLimitSec": 300,
+			"shuffleQuestions": false,
+			"shuffleOptions": false
+		}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateSession free_sheet exam: %v", err)
+	}
+	if len(examResp.Session.Questions) != 3 {
+		t.Fatalf("expected 3 upfront public questions in free_sheet, got %d", len(examResp.Session.Questions))
+	}
+	rawSnap, _ := json.Marshal(examResp.Session)
+	if strings.Contains(string(rawSnap), "correctValue") || strings.Contains(string(rawSnap), "correctOptionIds") {
+		t.Fatalf("free_sheet snapshot leaked answer_schema keys: %s", string(rawSnap))
+	}
+
+	q1ID := examResp.Session.Questions[0].ID
+	q3ID := examResp.Session.Questions[2].ID
+	// Answer Q3 first, then overwrite Q3 wrong -> correct, then Q1 correct, leaving Q2 blank!
+	if _, err := svc.PutDraft(ctx, user, examResp.Session.ID, "", PutDraftInput{
+		SessionQuestionID: q3ID,
+		Submission:        json.RawMessage(`{"text":"TT"}`),
+	}); err != nil {
+		t.Fatalf("PutDraft q3 initial: %v", err)
+	}
+	if _, err := svc.PutDraft(ctx, user, examResp.Session.ID, "", PutDraftInput{
+		SessionQuestionID: q3ID,
+		Submission:        json.RawMessage(`{"text":"L/C"}`),
+	}); err != nil {
+		t.Fatalf("PutDraft q3 overwrite: %v", err)
+	}
+	snapWithDrafts, err := svc.PutDraft(ctx, user, examResp.Session.ID, "", PutDraftInput{
+		SessionQuestionID: q1ID,
+		Submission:        json.RawMessage(`{"value":true}`),
+	})
+	if err != nil {
+		t.Fatalf("PutDraft q1: %v", err)
+	}
+	if len(snapWithDrafts.Drafts) != 2 {
+		t.Fatalf("expected 2 saved drafts, got %+v", snapWithDrafts.Drafts)
+	}
+
+	// Finish grades drafted Q1 & Q3 deterministically, leaves Q2 unanswered, updates user progress!
+	finishedSnap, err := svc.FinishSession(ctx, user, examResp.Session.ID, "")
+	if err != nil {
+		t.Fatalf("FinishSession free_sheet: %v", err)
+	}
+	if finishedSnap.Status != SessionStatusCompleted || finishedSnap.Player.AnsweredCount != 2 || finishedSnap.Player.CorrectCount != 2 {
+		t.Fatalf("expected 2/2 answered correct on FinishSession, got player=%+v status=%s", finishedSnap.Player, finishedSnap.Status)
+	}
+	res, err := svc.GetResult(ctx, user, examResp.Session.ID, "")
+	if err != nil || res.Summary.AnsweredCount != 2 || res.Summary.UnansweredCount != 1 {
+		t.Fatalf("unexpected free_sheet exam result: %+v (err=%v)", res.Summary, err)
+	}
+	q1SrcID := repo.quizzes[quizID].Questions[0].ID
+	if repo.progress[user.UserID][q1SrcID].Status != ProgressStatusMastered {
+		t.Fatalf("expected Q1 progress mastered after free_sheet batch finish")
+	}
+
+	// 2. Practice free_sheet single-question immediate check locks ONLY that question
+	pracResp, err := svc.CreateSession(ctx, user, CreateSessionInput{
+		QuizID: quizID,
+		Mode:   ModePractice,
+		Rules:  json.RawMessage(`{"navigationMode":"free_sheet"}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateSession practice free_sheet: %v", err)
+	}
+	pq2ID := pracResp.Session.Questions[1].ID
+	checkOut, err := svc.SubmitAnswer(ctx, user, pracResp.Session.ID, "", SubmitAnswerInput{
+		SessionQuestionID: pq2ID,
+		IdempotencyKey:    "check-q2",
+		Submission:        json.RawMessage(`{"selectedOptionId":"a"}`),
+	})
+	if err != nil {
+		t.Fatalf("Practice check Q2: %v", err)
+	}
+	if checkOut.Session.Status != SessionStatusInProgress || len(checkOut.Session.CheckedFeedback) != 1 {
+		t.Fatalf("expected practice session still active with 1 CheckedFeedback, got status=%s fb=%+v", checkOut.Session.Status, checkOut.Session.CheckedFeedback)
+	}
+	if _, err := svc.PutDraft(ctx, user, pracResp.Session.ID, "", PutDraftInput{
+		SessionQuestionID: pq2ID,
+		Submission:        json.RawMessage(`{"selectedOptionId":"b"}`),
+	}); apperr.FromError(err).Code != apperr.ErrConflict {
+		t.Fatalf("expected PutDraft after immediate check locked to fail 409 ERR_CONFLICT, got %v", err)
+	}
+
+	// 3. Global deadline expiry on free_sheet grades saved drafts automatically cleanly
+	timedExam, err := svc.CreateSession(ctx, user, CreateSessionInput{
+		QuizID: quizID,
+		Mode:   ModeTimeAttack,
+		Rules:  json.RawMessage(`{"navigationMode":"free_sheet","allowAnswerChange":true,"revealTiming":"on_game_end","globalTimeLimitSec":60,"shuffleQuestions":false}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateSession timedExam: %v", err)
+	}
+	if _, err := svc.PutDraft(ctx, user, timedExam.Session.ID, "", PutDraftInput{
+		SessionQuestionID: timedExam.Session.Questions[0].ID,
+		Submission:        json.RawMessage(`{"value":true}`),
+	}); err != nil {
+		t.Fatalf("PutDraft timedExam: %v", err)
+	}
+	clk.Advance(65 * time.Second)
+	reconciled, err := svc.GetSession(ctx, user, timedExam.Session.ID, "")
+	if err != nil || reconciled.Status != SessionStatusCompleted || reconciled.Player.CorrectCount != 1 {
+		t.Fatalf("expected global expiry to grade drafts & complete, got status=%s player=%+v err=%v", reconciled.Status, reconciled.Player, err)
+	}
+
+	// 4. Custom global-timer + pause mode: Pause & Resume with zero remaining global time finalizes cleanly
+	svc.modes.Register(pausableGlobalMode{})
+	zeroPaused, err := svc.CreateSession(ctx, user, CreateSessionInput{
+		QuizID: quizID,
+		Mode:   "custom_pausable_exam",
+		Rules:  json.RawMessage(`{"navigationMode":"free_sheet","allowAnswerChange":true,"revealTiming":"on_game_end","allowPause":true,"globalTimeLimitSec":30}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateSession pausable exam: %v", err)
+	}
+	clk.Advance(31 * time.Second)
+	if _, err := svc.PauseSession(ctx, user, zeroPaused.Session.ID, ""); err != nil {
+		t.Fatalf("PauseSession at zero remaining: %v", err)
+	}
+	resumedDone, err := svc.ResumeSession(ctx, user, zeroPaused.Session.ID, "")
+	if err != nil || resumedDone.Status != SessionStatusCompleted {
+		t.Fatalf("expected ResumeSession with 0 remainingMs to complete cleanly, got status=%s err=%v", resumedDone.Status, err)
+	}
+}
+
+type pausableGlobalMode struct{}
+
+func (pausableGlobalMode) Descriptor() ModeDescriptor {
+	d := timeAttackModeHandler{}.Descriptor()
+	d.ID = "custom_pausable_exam"
+	d.Capabilities.SupportsPause = true
+	return d
+}
+func (p pausableGlobalMode) NormalizeRules(raw json.RawMessage, caller *contracts.Principal) (SessionRules, error) {
+	desc := p.Descriptor()
+	return mergeAndClampRules(desc.DefaultRules, raw, desc.Capabilities, caller)
+}
+func (pausableGlobalMode) QuestionDuration(SessionRules, contracts.QuestionSettings) time.Duration {
+	return 0
+}
+func (pausableGlobalMode) SpeedWindow(SessionRules, contracts.QuestionSettings) time.Duration {
+	return 0
+}
+func (pausableGlobalMode) SessionDuration(rules SessionRules) time.Duration {
+	return time.Duration(rules.GlobalTimeLimitSec) * time.Second
+}
+func (pausableGlobalMode) RequiresTotalDenominator() bool { return false }
 
 func containsAny(haystack string, needles ...string) bool {
 	for _, n := range needles {
