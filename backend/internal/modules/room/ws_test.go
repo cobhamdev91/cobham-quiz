@@ -102,4 +102,21 @@ func TestWSHubTeamIsolationAndRedisPubSubFanout(t *testing.T) {
 	if _, msgBlue, err := connBlue.ReadMessage(); err == nil {
 		t.Fatalf("SECURITY VIOLATION: Blue team received Red team signal: %s", string(msgBlue))
 	}
+
+	// Kicking Red member emits room:kicked and closes the remote WebSocket connection across Redis Pub/Sub!
+	brokerB.Publish(ctx, room.WSEnvelope{
+		Event:          room.EventRoomKicked,
+		RoomID:         roomID,
+		ServerTime:     time.Now().UTC(),
+		Payload:        map[string]any{"memberId": redMemberID},
+		TargetMemberID: &redMemberID,
+	})
+	_ = connRed.SetReadDeadline(time.Now().Add(2 * time.Second))
+	_, kickedFrame, err := connRed.ReadMessage()
+	if err != nil || !strings.Contains(string(kickedFrame), room.EventRoomKicked) {
+		t.Fatalf("expected room:kicked frame before socket closure, got err=%v frame=%s", err, string(kickedFrame))
+	}
+	if _, _, err := connRed.ReadMessage(); err == nil {
+		t.Fatal("expected kicked client WebSocket connection to close immediately after room:kicked")
+	}
 }

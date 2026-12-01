@@ -3,6 +3,7 @@ package room_test
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/seed"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
+	platformredis "github.com/cobhamdev91/cobham-quiz/backend/internal/platform/redis"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
 )
 
@@ -187,5 +189,38 @@ func TestPostgresRepositoryCreateMutateConsensusAndHistory(t *testing.T) {
 	hist, err := repo.ListRoomHistory(ctx, hostID, room.RoomHistoryFilter{Limit: 10})
 	if err != nil || hist.Total != 1 || hist.Items[0].RoomCode != "TEAM99" {
 		t.Fatalf("unexpected ListRoomHistory: %+v err=%v", hist, err)
+	}
+
+	// Verify RealtimeBroker persists reveal + presence across separate broker instances sharing Redis!
+	redisURL := os.Getenv("TEST_REDIS_URL")
+	if redisURL != "" {
+		rdb, rErr := platformredis.NewClient(redisURL)
+		if rErr != nil {
+			t.Fatalf("connect redis: %v", rErr)
+		}
+		defer func() { _ = rdb.Close() }()
+
+		brokerA := room.NewRealtimeBroker(rdb, nil, nil)
+		brokerB := room.NewRealtimeBroker(rdb, nil, nil)
+
+		rev := room.QuestionRevealPayload{
+			QuestionIndex: 0,
+			QuestionID:    qID,
+			Explanation:   "4 = 2 + 2",
+			AnswerSchema:  json.RawMessage(`{"correctKey":"4"}`),
+		}
+		brokerA.SaveReveal(roomID, sessionID, 0, rev)
+		gotRev, ok := brokerB.GetReveal(roomID, sessionID, 0)
+		if !ok || gotRev.Explanation != rev.Explanation {
+			t.Fatalf("expected cross-broker GetReveal via Redis, got ok=%v rev=%+v", ok, gotRev)
+		}
+
+		dropAt := now.Add(-15 * time.Second)
+		brokerA.SetPresence(roomID, hostMemberID, false, &dropAt, dropAt)
+		enriched := []room.RoomMemberRecord{{ID: hostMemberID, Status: room.MemberStatusActive, Online: true}}
+		brokerB.EnrichMembers(roomID, enriched)
+		if enriched[0].Online || enriched[0].DisconnectedAt == nil {
+			t.Fatalf("expected cross-broker presence offline + disconnectedAt via Redis, got %+v", enriched[0])
+		}
 	}
 }

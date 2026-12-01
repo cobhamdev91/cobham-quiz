@@ -432,7 +432,7 @@ type QuestionRevealPayload struct {
 	QuestionIndex   int                     `json:"questionIndex"`
 	QuestionID      uuid.UUID               `json:"questionId"`
 	Explanation     string                  `json:"explanation,omitempty"`
-	AnswerSchema    json.RawMessage         `json:"answerSchema"`
+	AnswerSchema    json.RawMessage         `json:"answerSchema,omitempty"`
 	OptionCounts    []OptionHistogramItem   `json:"optionCounts,omitempty"`
 	YourResult      *MemberQuestionOutcome  `json:"yourResult,omitempty"`
 	TeamOutcome     *TeamQuestionOutcome    `json:"teamOutcome,omitempty"`

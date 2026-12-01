@@ -274,7 +274,7 @@ func (r *PostgresRepository) LoadSessionResult(ctx context.Context, roomID uuid.
 		err = r.pool.QueryRow(ctx, `
 			SELECT id FROM game_sessions
 			WHERE room_id = $1
-			ORDER BY created_at DESC
+			ORDER BY (status = 'completed') DESC, created_at DESC
 			LIMIT 1
 		`, roomID).Scan(&targetID)
 		if errors.Is(err, pgx.ErrNoRows) {

@@ -121,8 +121,16 @@ func (h *Handler) ListModes(w http.ResponseWriter, _ *http.Request) {
 // ListOpenRooms handles GET /rooms.
 func (h *Handler) ListOpenRooms(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, err := parseOptionalIntParam(q.Get("limit"), "limit")
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	offset, err := parseOptionalIntParam(q.Get("offset"), "offset")
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
 	res, err := h.svc.ListOpenRooms(r.Context(), optionalPrincipal(r), RoomDirectoryFilter{
 		Status: q.Get("status"),
 		Limit:  limit,
@@ -479,8 +487,16 @@ func (h *Handler) ListRoomHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	limit, _ := strconv.Atoi(q.Get("limit"))
-	offset, _ := strconv.Atoi(q.Get("offset"))
+	limit, err := parseOptionalIntParam(q.Get("limit"), "limit")
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	offset, err := parseOptionalIntParam(q.Get("offset"), "offset")
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
 	res, err := h.svc.ListRoomHistory(r.Context(), &caller, RoomHistoryFilter{
 		Mode:   q.Get("mode"),
 		Limit:  limit,
@@ -491,6 +507,18 @@ func (h *Handler) ListRoomHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, res)
+}
+
+func parseOptionalIntParam(raw, field string) (int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return 0, nil
+	}
+	val, err := strconv.Atoi(trimmed)
+	if err != nil {
+		return 0, apperr.Validation(map[string]any{"field": field})
+	}
+	return val, nil
 }
 
 // ServeWS upgrades authenticated HTTP clients onto GET /ws?roomId=<uuid>.

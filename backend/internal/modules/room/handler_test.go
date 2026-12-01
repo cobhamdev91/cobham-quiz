@@ -156,4 +156,14 @@ func TestHandlerRESTMultiTabHeaderAndWSSubprotocolAuth(t *testing.T) {
 	if !gotPong {
 		t.Fatal("expected pong frame over real WS")
 	}
+
+	// Malformed pagination query must return 400 ERR_VALIDATION rather than silently defaulting.
+	badQueryResp, err := http.Get(srv.URL + "/api/v1/rooms?limit=abc")
+	if err != nil {
+		t.Fatalf("GET /rooms bad query err: %v", err)
+	}
+	_ = badQueryResp.Body.Close()
+	if badQueryResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 on invalid ?limit=abc, got %d", badQueryResp.StatusCode)
+	}
 }

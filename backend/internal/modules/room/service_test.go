@@ -709,3 +709,142 @@ func TestRoomService_AggregateBattleAvgDenominatorAndCaptainLockNoAutoLock(t *te
 		t.Fatalf("expected captain_lock to resolve once captains lock, got %+v err=%v", afterCapLock.Session, err)
 	}
 }
+
+func TestRoomService_AuditRegressions_ResultGuard_LiveQuiz30sPacing_1v1Referee_ConsensusFilter_OnGameEnd(t *testing.T) {
+	svc, _, _, clk, broker, quizID, host := newTestRoomEnv(t)
+	ctx := context.Background()
+
+	// 1. Mid-match GET /result MUST fail cleanly (never leak answerSchema/explanation).
+	live, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID: quizID,
+		Mode:   room.ModeLiveQuiz,
+		Config: json.RawMessage(`{"rules":{"questionTimeLimitSec":0,"revealTiming":"on_game_end"}}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom live_quiz: %v", err)
+	}
+	lID := live.Room.Room.ID
+	student, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: live.Room.Room.Code, Nickname: "Pupil"})
+	if err != nil {
+		t.Fatalf("join live_quiz: %v", err)
+	}
+	if _, err := svc.StartMatch(ctx, host, lID, live.MemberToken); err != nil {
+		t.Fatalf("StartMatch live_quiz: %v", err)
+	}
+	if _, err := svc.GetResult(ctx, nil, lID, student.MemberToken, nil); err == nil {
+		t.Fatal("SECURITY VIOLATION: mid-match GetResult must fail cleanly instead of returning answer keys")
+	}
+
+	// Reveal Q1 with on_game_end: AnswerSchema & Explanation MUST be withheld during match!
+	revSnap, err := svc.RevealQuestion(ctx, host, lID, live.MemberToken)
+	if err != nil || revSnap.LastReveal == nil {
+		t.Fatalf("RevealQuestion on_game_end: %v", err)
+	}
+	if len(revSnap.LastReveal.AnswerSchema) > 0 || revSnap.LastReveal.Explanation != "" {
+		t.Fatalf("SECURITY VIOLATION: on_game_end leaked answer key mid-match: %+v", revSnap.LastReveal)
+	}
+	// Reset QuestionEndedAt cleanly to active Q2 and simulate Host offline > 30s -> must NOT blitz Q2 immediately!
+	if _, err := svc.NextQuestion(ctx, host, lID, live.MemberToken); err != nil {
+		t.Fatalf("NextQuestion to Q2: %v", err)
+	}
+	// Host dropped 40s ago, whereas Q2 JUST started at clk.Now() -> must wait full 30s on Q2 before auto-reveal!
+	dropAt := clk.Now().UTC().Add(-40 * time.Second)
+	broker.SetPresence(lID, live.Member.ID, false, &dropAt, dropAt)
+	if err := svc.TickDeadlines(ctx); err != nil {
+		t.Fatalf("TickDeadlines Q2 immediate: %v", err)
+	}
+	q2Check, _ := svc.GetRoom(ctx, nil, live.Room.Room.Code, student.MemberToken)
+	if q2Check.Session.RoundPhase != room.RoundPhaseQuestionActive || q2Check.Session.CurrentQuestionIndex != 1 {
+		t.Fatalf("live_quiz offline host blitzed Q2 immediately, got phase=%s idx=%d", q2Check.Session.RoundPhase, q2Check.Session.CurrentQuestionIndex)
+	}
+	clk.Advance(31 * time.Second)
+	if err := svc.TickDeadlines(ctx); err != nil {
+		t.Fatalf("TickDeadlines Q2 after 31s: %v", err)
+	}
+	q2Rev, _ := svc.GetRoom(ctx, nil, live.Room.Room.Code, student.MemberToken)
+	if q2Rev.Session.RoundPhase != room.RoundPhaseQuestionEnded || q2Rev.Session.CurrentQuestionIndex != 1 {
+		t.Fatalf("expected Q2 auto-reveal after 30s offline stall, got phase=%s idx=%d", q2Rev.Session.RoundPhase, q2Rev.Session.CurrentQuestionIndex)
+	}
+	// Immediately 1s later during Q2 reveal, must still pause full 30s before advancing!
+	clk.Advance(2 * time.Second)
+	_ = svc.TickDeadlines(ctx)
+	q2Pause, _ := svc.GetRoom(ctx, nil, live.Room.Room.Code, student.MemberToken)
+	if q2Pause.Session.RoundPhase != room.RoundPhaseQuestionEnded {
+		t.Fatalf("expected Q2 reveal pause not to advance early, got %+v", q2Pause.Session)
+	}
+
+	// 2. Non-playing Host in 1v1 (hostParticipates: false) MUST allow 2 contestants to join & start!
+	hpFalse := false
+	duel, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID:           quizID,
+		Mode:             room.ModeOneVsOne,
+		HostParticipates: &hpFalse,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom 1v1 referee: %v", err)
+	}
+	c1, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: duel.Room.Room.Code, Nickname: "FighterA"})
+	if err != nil {
+		t.Fatalf("1v1 contestant 1 failed: %v", err)
+	}
+	c2, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: duel.Room.Room.Code, Nickname: "FighterB"})
+	if err != nil {
+		t.Fatalf("1v1 contestant 2 failed with non-playing host: %v", err)
+	}
+	if _, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: duel.Room.Room.Code, Nickname: "Extra"}); err == nil {
+		t.Fatal("expected 3rd contestant blocked in 1v1 referee room")
+	}
+	if _, err := svc.StartMatch(ctx, host, duel.Room.Room.ID, duel.MemberToken); err != nil {
+		t.Fatalf("StartMatch 1v1 referee failed: %v", err)
+	}
+	_ = c1
+	_ = c2
+
+	// 3. Consensus offline stale draft MUST NOT inflate numerator of >50% majority after teammate drops >10s!
+	cons, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID: quizID,
+		Mode:   room.ModeTeamCoop,
+		Config: json.RawMessage(`{"rules":{"questionTimeLimitSec":20},"teamConfig":{"teamAnswerPolicy":"consensus_coop","consensusRule":"majority_vote"}}`),
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom consensus filter: %v", err)
+	}
+	cRoomID := cons.Room.Room.ID
+	redID := cons.Room.Teams[0].ID
+	blueID := cons.Room.Teams[1].ID
+	r2, _ := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: cons.Room.Room.Code, Nickname: "Red2"})
+	_, _ = svc.ManageTeams(ctx, nil, cRoomID, r2.MemberToken, room.ManageTeamsInput{Action: "join", TeamID: &redID})
+	r3, _ := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: cons.Room.Room.Code, Nickname: "Red3"})
+	_, _ = svc.ManageTeams(ctx, nil, cRoomID, r3.MemberToken, room.ManageTeamsInput{Action: "join", TeamID: &redID})
+	b1, _ := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: cons.Room.Room.Code, Nickname: "Blue1"})
+	_, _ = svc.ManageTeams(ctx, nil, cRoomID, b1.MemberToken, room.ManageTeamsInput{Action: "join", TeamID: &blueID})
+
+	cStarted, err := svc.StartMatch(ctx, host, cRoomID, cons.MemberToken)
+	if err != nil {
+		t.Fatalf("StartMatch consensus filter: %v", err)
+	}
+	// r2 drafts "hcm" (1/3 online), then r2 disconnects >10s! r2's stale draft MUST NOT count!
+	if _, err := svc.SubmitTeamDraft(ctx, nil, cRoomID, r2.MemberToken, room.SubmitTeamDraftInput{
+		QuestionID: cStarted.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"hcm"}`),
+	}); err != nil {
+		t.Fatalf("r2 draft: %v", err)
+	}
+	r2Drop := clk.Now().UTC().Add(-15 * time.Second)
+	broker.SetPresence(cRoomID, r2.Member.ID, false, &r2Drop, r2Drop)
+	// Host drafts "hn" (1/2 online); r3 has not voted yet -> must NOT auto-lock "hcm" from r2!
+	if _, err := svc.SubmitTeamDraft(ctx, host, cRoomID, cons.MemberToken, room.SubmitTeamDraftInput{
+		QuestionID: cStarted.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"hn"}`),
+	}); err != nil {
+		t.Fatalf("host draft: %v", err)
+	}
+	// Run TickDeadlines -> shrunk online denominator (Host + r3 = 2): r2's offline draft is excluded so "hcm" count=0!
+	if err := svc.TickDeadlines(ctx); err != nil {
+		t.Fatalf("TickDeadlines consensus filter: %v", err)
+	}
+	snapAfterFilter, _ := svc.GetRoom(ctx, host, cons.Room.Room.Code, cons.MemberToken)
+	if snapAfterFilter.Teams[0].Score != 0 {
+		t.Fatalf("offline teammate's stale draft falsely scored/locked team answer: %+v", snapAfterFilter.Teams[0])
+	}
+}

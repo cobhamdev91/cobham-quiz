@@ -3,7 +3,6 @@ package room
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"math"
 	"net/http"
 	"slices"
@@ -403,6 +402,9 @@ func (s *Service) SubmitTeamDraft(ctx context.Context, caller *contracts.Princip
 	if state.Session.RoundPhase != RoundPhaseQuestionActive {
 		return PublicRoomSnapshot{}, apperr.New(apperr.ErrQuestionExpired, http.StatusBadRequest, nil)
 	}
+	if state.Session.QuestionDeadlineAt != nil && !now.Before(*state.Session.QuestionDeadlineAt) {
+		return PublicRoomSnapshot{}, apperr.New(apperr.ErrQuestionExpired, http.StatusBadRequest, nil)
+	}
 	currQ, ok := currentSessionQuestion(&state)
 	if !ok || currQ.ID != input.QuestionID {
 		return PublicRoomSnapshot{}, apperr.New(apperr.ErrQuestionExpired, http.StatusBadRequest, nil)
@@ -411,6 +413,9 @@ func (s *Service) SubmitTeamDraft(ctx context.Context, caller *contracts.Princip
 	viewer := findViewerMember(state.Members, caller, memberToken)
 	if viewer == nil || viewer.TeamID == nil {
 		return PublicRoomSnapshot{}, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"reason": "requires_team_member"})
+	}
+	if hasTeamAnsweredQuestion(state.Answers, *viewer.TeamID, currQ.ID) {
+		return PublicRoomSnapshot{}, apperr.Conflict(apperr.ErrConflict, map[string]any{"reason": "team_already_locked"})
 	}
 	tIdx := findTeamIndexByID(state.Teams, *viewer.TeamID)
 	if tIdx < 0 || state.Teams[tIdx].Status == TeamStatusEliminated {
@@ -448,13 +453,14 @@ func (s *Service) SubmitTeamDraft(ctx context.Context, caller *contracts.Princip
 		IncludeHost:  false,
 	})
 
-	// Evaluate >50% majority auto-lock against currently reachable online teammates.
+	// Evaluate >50% majority auto-lock strictly across currently reachable online non-eliminated teammates.
 	if state.Room.Config.TeamConfig.ConsensusRule == ConsensusMajorityVote && canon != "" {
 		s.broker.EnrichMembers(roomID, state.Members)
+		eligibleDrafts := filterEligibleTeamDrafts(state, tid, drafts, now)
 		onlineCount := countOnlineTeamPlayers(state, tid, now)
 		if onlineCount > 0 {
 			sameKeyCount := 0
-			for _, d := range drafts {
+			for _, d := range eligibleDrafts {
 				if d.CanonicalKey == canon {
 					sameKeyCount++
 				}
@@ -470,6 +476,7 @@ func (s *Service) SubmitTeamDraft(ctx context.Context, caller *contracts.Princip
 
 // LockTeamAnswer lets the team Captain lock the unified team submission for consensus_coop.
 func (s *Service) LockTeamAnswer(ctx context.Context, caller *contracts.Principal, roomID uuid.UUID, memberToken string, input LockTeamAnswerInput) (PublicRoomSnapshot, error) {
+	now := s.clock.Now().UTC()
 	state, err := s.loadRoomStateFast(ctx, roomID)
 	if err != nil {
 		return PublicRoomSnapshot{}, err
@@ -480,6 +487,12 @@ func (s *Service) LockTeamAnswer(ctx context.Context, caller *contracts.Principa
 	if state.Room.Mode != ModeTeamCoop || state.Room.Config.TeamConfig.TeamAnswerPolicy != TeamPolicyConsensusCoop {
 		return PublicRoomSnapshot{}, apperr.Validation(map[string]any{"reason": "requires_consensus_coop"})
 	}
+	if state.Session.RoundPhase != RoundPhaseQuestionActive {
+		return PublicRoomSnapshot{}, apperr.New(apperr.ErrQuestionExpired, http.StatusBadRequest, nil)
+	}
+	if state.Session.QuestionDeadlineAt != nil && !now.Before(*state.Session.QuestionDeadlineAt) {
+		return PublicRoomSnapshot{}, apperr.New(apperr.ErrQuestionExpired, http.StatusBadRequest, nil)
+	}
 
 	viewer := findViewerMember(state.Members, caller, memberToken)
 	if viewer == nil || viewer.TeamID == nil {
@@ -488,6 +501,13 @@ func (s *Service) LockTeamAnswer(ctx context.Context, caller *contracts.Principa
 	tIdx := findTeamIndexByID(state.Teams, *viewer.TeamID)
 	if tIdx < 0 || state.Teams[tIdx].CaptainMemberID == nil || *state.Teams[tIdx].CaptainMemberID != viewer.ID {
 		return PublicRoomSnapshot{}, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"reason": "captain_only"})
+	}
+	if state.Teams[tIdx].Status == TeamStatusEliminated {
+		return PublicRoomSnapshot{}, apperr.New(apperr.ErrPlayerEliminated, http.StatusBadRequest, nil)
+	}
+	pIdx := findSessionPlayerIndexByMember(state.Players, viewer.ID)
+	if pIdx < 0 || state.Players[pIdx].Status == "eliminated" {
+		return PublicRoomSnapshot{}, apperr.New(apperr.ErrPlayerEliminated, http.StatusBadRequest, nil)
 	}
 
 	sub := input.Submission
@@ -693,6 +713,7 @@ func (s *Service) reconcileRoomDeadline(ctx context.Context, roomID uuid.UUID, n
 		dropperID, shouldForfeit := detectOneVsOneDisconnectForfeit(state, now)
 		if shouldForfeit {
 			var matchResult RoomResultDetail
+			transitioned := false
 			newState, err := s.repo.MutateRoom(ctx, roomID, func(st *HotRoomState) (*RoomMutationPlan, error) {
 				if st.Room.Status != RoomStatusPlaying || st.Session == nil {
 					return nil, nil
@@ -700,9 +721,10 @@ func (s *Service) reconcileRoomDeadline(ctx context.Context, roomID uuid.UUID, n
 				st.Session.ForfeitedByMemberID = dropperID
 				plan := &RoomMutationPlan{UpdateRoom: true, UpdateSession: true}
 				matchResult = s.finalizeMatchInPlace(st, now, plan)
+				transitioned = true
 				return plan, nil
 			})
-			if err == nil && newState.Room.Status == RoomStatusCompleted {
+			if err == nil && transitioned && newState.Room.Status == RoomStatusCompleted {
 				s.broadcastFinish(ctx, newState, matchResult, now)
 				s.syncAndBroadcastState(ctx, newState, nil)
 			}
@@ -718,7 +740,8 @@ func (s *Service) reconcileRoomDeadline(ctx context.Context, roomID uuid.UUID, n
 	// 3. Reconcile active question timeout or live_quiz 30s offline-host fallback.
 	if state.Session.RoundPhase == RoundPhaseQuestionActive {
 		timedOut := state.Session.QuestionDeadlineAt != nil && !now.Before(*state.Session.QuestionDeadlineAt)
-		offlineHostStall := state.Room.Mode == ModeLiveQuiz && isHostOfflineBeyond(state, now, LiveQuizOfflineHostFallback)
+		offlineHostStall := state.Room.Mode == ModeLiveQuiz &&
+			elapsedHostOfflineSince(state, state.Session.QuestionStartedAt, now) >= LiveQuizOfflineHostFallback
 		if timedOut || offlineHostStall {
 			var (
 				rev         *QuestionRevealPayload
@@ -750,7 +773,8 @@ func (s *Service) reconcileRoomDeadline(ctx context.Context, roomID uuid.UUID, n
 	// 4. Advance question_ended after 3s pause (or after 30s host-offline stall on live_quiz).
 	if state.Session.RoundPhase == RoundPhaseQuestionEnded && state.Session.QuestionEndedAt != nil {
 		autoReady := state.Room.Mode != ModeLiveQuiz && now.Sub(*state.Session.QuestionEndedAt) >= QuestionRevealDelayMs*time.Millisecond
-		liveFallback := state.Room.Mode == ModeLiveQuiz && isHostOfflineBeyond(state, now, LiveQuizOfflineHostFallback)
+		liveFallback := state.Room.Mode == ModeLiveQuiz &&
+			elapsedHostOfflineSince(state, state.Session.QuestionEndedAt, now) >= LiveQuizOfflineHostFallback
 		if autoReady || liveFallback {
 			_, _ = s.advanceOrCompleteRoom(ctx, roomID, nil, "", now, true)
 		}
@@ -1027,7 +1051,12 @@ func (s *Service) finalizeConsensusDraftsAtRevealLocked(ctx context.Context, sta
 		if hasTeamAnsweredQuestion(state.Answers, tm.ID, currQ.ID) {
 			continue
 		}
-		drafts := s.broker.ListTeamDrafts(ctx, state.Room.ID, state.Session.ID, currQ.ID, tm.ID)
+		drafts := filterEligibleTeamDrafts(
+			*state,
+			tm.ID,
+			s.broker.ListTeamDrafts(ctx, state.Room.ID, state.Session.ID, currQ.ID, tm.ID),
+			now,
+		)
 		if len(drafts) == 0 {
 			continue
 		}
@@ -1061,6 +1090,15 @@ func (s *Service) resolveActiveQuestionInPlace(
 		for tIdx := range state.Teams {
 			tm := &state.Teams[tIdx]
 			if tm.Status == TeamStatusEliminated {
+				continue
+			}
+			teamPlayerCount := 0
+			for _, p := range state.Players {
+				if p.TeamID != nil && *p.TeamID == tm.ID && p.Status != "eliminated" {
+					teamPlayerCount++
+				}
+			}
+			if teamPlayerCount == 0 {
 				continue
 			}
 			var teamAns *RoomAnswerRecord
@@ -1106,15 +1144,17 @@ func (s *Service) resolveActiveQuestionInPlace(
 					tm.RemainingLives = 0
 					tm.Status = TeamStatusEliminated
 					elimTeams = append(elimTeams, tm.ID)
-					for pIdx := range state.Players {
-						if state.Players[pIdx].TeamID != nil && *state.Players[pIdx].TeamID == tm.ID && state.Players[pIdx].Status != "eliminated" {
-							state.Players[pIdx].RemainingLives = 0
+				}
+				for pIdx := range state.Players {
+					if state.Players[pIdx].TeamID != nil && *state.Players[pIdx].TeamID == tm.ID && state.Players[pIdx].Status != "eliminated" {
+						state.Players[pIdx].RemainingLives = tm.RemainingLives
+						if tm.RemainingLives <= 0 {
 							state.Players[pIdx].Status = "eliminated"
-							plan.UpsertSessionPlayers = append(plan.UpsertSessionPlayers, state.Players[pIdx])
 							if state.Players[pIdx].RoomMemberID != nil {
 								elimPlayers = append(elimPlayers, *state.Players[pIdx].RoomMemberID)
 							}
 						}
+						plan.UpsertSessionPlayers = append(plan.UpsertSessionPlayers, state.Players[pIdx])
 					}
 				}
 			}
@@ -1169,34 +1209,8 @@ func (s *Service) resolveActiveQuestionInPlace(
 			plan.UpsertSessionPlayers = append(plan.UpsertSessionPlayers, *p)
 		}
 
-		// Recompute aggregate_battle team totals cleanly across ALL non-eliminated active roster members.
 		if state.Room.Mode == ModeTeamCoop {
-			for tIdx := range state.Teams {
-				tm := &state.Teams[tIdx]
-				sum := 0
-				alive := 0
-				totalMembers := 0
-				for _, p := range state.Players {
-					if p.TeamID != nil && *p.TeamID == tm.ID {
-						totalMembers++
-						if p.Status != "eliminated" {
-							alive++
-							sum += p.Score
-						}
-					}
-				}
-				if totalMembers > 0 && alive == 0 && hasLives {
-					tm.Status = TeamStatusEliminated
-					elimTeams = append(elimTeams, tm.ID)
-				}
-				if state.Room.Config.TeamConfig.TeamAggregation == TeamAggregationAvg && alive > 0 {
-					tm.Score = int(math.Round(float64(sum) / float64(alive)))
-				} else {
-					tm.Score = sum
-				}
-				tm.Streak = 0
-				plan.UpsertTeams = append(plan.UpsertTeams, *tm)
-			}
+			elimTeams = append(elimTeams, recomputeAggregateBattleTeamsInPlace(state, hasLives, true, plan)...)
 		}
 	}
 
@@ -1210,16 +1224,62 @@ func (s *Service) resolveActiveQuestionInPlace(
 	reveal := QuestionRevealPayload{
 		QuestionIndex:  state.Session.CurrentQuestionIndex,
 		QuestionID:     currQ.ID,
-		Explanation:    currQ.Explanation,
-		AnswerSchema:   currQ.AnswerSchema,
 		OptionCounts:   optCounts,
 		NextQuestionAt: nextAt,
+	}
+	if state.Room.Config.Rules.RevealTiming != "on_game_end" {
+		reveal.Explanation = currQ.Explanation
+		reveal.AnswerSchema = currQ.AnswerSchema
 	}
 	s.broker.SaveReveal(state.Room.ID, state.Session.ID, state.Session.CurrentQuestionIndex, reveal)
 	return reveal, elimPlayers, elimTeams, nil
 }
 
+func recomputeAggregateBattleTeamsInPlace(
+	state *HotRoomState, checkSurvival, resetStreak bool, plan *RoomMutationPlan,
+) []uuid.UUID {
+	var elimTeams []uuid.UUID
+	for tIdx := range state.Teams {
+		tm := &state.Teams[tIdx]
+		sum := 0
+		alive := 0
+		totalMembers := 0
+		for _, p := range state.Players {
+			if p.TeamID != nil && *p.TeamID == tm.ID {
+				totalMembers++
+				if p.Status != "eliminated" {
+					alive++
+					sum += p.Score
+				}
+			}
+		}
+		if checkSurvival && totalMembers > 0 && alive == 0 {
+			if tm.Status != TeamStatusEliminated {
+				tm.Status = TeamStatusEliminated
+				elimTeams = append(elimTeams, tm.ID)
+			}
+		}
+		if state.Room.Config.TeamConfig.TeamAggregation == TeamAggregationAvg && alive > 0 {
+			tm.Score = int(math.Round(float64(sum) / float64(alive)))
+		} else {
+			tm.Score = sum
+		}
+		if resetStreak {
+			tm.Streak = 0
+		}
+		if plan != nil {
+			plan.UpsertTeams = append(plan.UpsertTeams, *tm)
+		}
+	}
+	return elimTeams
+}
+
 func (s *Service) finalizeMatchInPlace(state *HotRoomState, now time.Time, plan *RoomMutationPlan) RoomResultDetail {
+	if state.Room.Mode == ModeTeamCoop && state.Room.Config.TeamConfig.TeamAnswerPolicy == TeamPolicyAggregateBattle {
+		hasLives := state.Room.Config.Rules.MaxLives > 0
+		recomputeAggregateBattleTeamsInPlace(state, hasLives, false, plan)
+	}
+
 	state.Session.Status = "completed"
 	state.Session.RoundPhase = RoundPhaseCompleted
 	state.Session.EndedAt = &now
@@ -1382,12 +1442,12 @@ func (s *Service) checkConsensusDisconnectFailover(ctx context.Context, state Ho
 				st.Teams[tIdx].CaptainMemberID = newCaptainID
 				return &RoomMutationPlan{UpsertTeams: []RoomTeamRecord{st.Teams[tIdx]}}, nil
 			})
-			if err == nil {
+			if err == nil && updatedState.Session != nil {
 				s.broker.Publish(ctx, WSEnvelope{
 					Event:      EventTeamUpdate,
 					Version:    sessionVersionOrOne(updatedState.Session),
 					RoomID:     state.Room.ID,
-					SessionID:  &updatedState.Session.ID,
+					SessionID:  updatedState.Room.ActiveSessionID,
 					ServerTime: now,
 					Payload:    map[string]any{"teams": updatedState.Teams},
 				})
@@ -1407,7 +1467,12 @@ func (s *Service) checkConsensusDisconnectFailover(ctx context.Context, state Ho
 			if onlineCount <= 0 {
 				continue
 			}
-			drafts := s.broker.ListTeamDrafts(ctx, state.Room.ID, state.Session.ID, currQ.ID, tm.ID)
+			drafts := filterEligibleTeamDrafts(
+				state,
+				tm.ID,
+				s.broker.ListTeamDrafts(ctx, state.Room.ID, state.Session.ID, currQ.ID, tm.ID),
+				now,
+			)
 			keyCounts := make(map[string]int)
 			for _, d := range drafts {
 				if d.CanonicalKey == "" {
@@ -1718,27 +1783,87 @@ func detectOneVsOneDisconnectForfeit(state HotRoomState, now time.Time) (*uuid.U
 	return nil, true
 }
 
-func isHostOfflineBeyond(state HotRoomState, now time.Time, dur time.Duration) bool {
+func filterEligibleTeamDrafts(state HotRoomState, teamID uuid.UUID, drafts []TeamDraftEntry, now time.Time) []TeamDraftEntry {
+	out := make([]TeamDraftEntry, 0, len(drafts))
+	for _, d := range drafts {
+		if d.TeamID != teamID {
+			continue
+		}
+		mIdx := findMemberIndexByID(state.Members, d.MemberID)
+		if mIdx < 0 || state.Members[mIdx].Status != MemberStatusActive {
+			continue
+		}
+		if state.Members[mIdx].TeamID == nil || *state.Members[mIdx].TeamID != teamID {
+			continue
+		}
+		if isMemberDisconnectedPast(state.Members[mIdx], now, DisconnectGraceWindow) {
+			continue
+		}
+		pIdx := findSessionPlayerIndexByMember(state.Players, d.MemberID)
+		if pIdx < 0 || state.Players[pIdx].Status == "eliminated" {
+			continue
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+func elapsedHostOfflineSince(state HotRoomState, phaseStart *time.Time, now time.Time) time.Duration {
+	var hostDisconn *time.Time
+	hasActiveHost := false
 	for _, m := range state.Members {
 		if m.Role == MemberRoleHost && m.Status == MemberStatusActive {
-			return isMemberDisconnectedPast(m, now, dur)
+			hasActiveHost = true
+			if m.Online || m.DisconnectedAt == nil {
+				return 0
+			}
+			hostDisconn = m.DisconnectedAt
+			break
 		}
 	}
-	return true
+	effectiveStart := phaseStart
+	if hasActiveHost && hostDisconn != nil {
+		if effectiveStart == nil || hostDisconn.After(*effectiveStart) {
+			effectiveStart = hostDisconn
+		}
+	}
+	if effectiveStart == nil || !now.After(*effectiveStart) {
+		return 0
+	}
+	return now.Sub(*effectiveStart)
 }
 
 func isSurvivorStopReached(state HotRoomState) bool {
 	if state.Room.Config.Rules.MaxLives <= 0 || !state.Room.Config.Rules.StopOnLastSurvivor {
 		return false
 	}
-	if state.Room.Mode == ModeTeamCoop && len(state.Teams) >= 2 {
+	if state.Room.Mode == ModeTeamCoop {
+		populatedTeams := 0
 		aliveTeams := 0
 		for _, tm := range state.Teams {
-			if tm.Status == TeamStatusActive {
+			hasMember := false
+			hasAlive := false
+			for _, p := range state.Players {
+				if p.TeamID != nil && *p.TeamID == tm.ID {
+					hasMember = true
+					if p.Status != "eliminated" {
+						hasAlive = true
+						break
+					}
+				}
+			}
+			if !hasMember {
+				continue
+			}
+			populatedTeams++
+			if tm.Status == TeamStatusActive && hasAlive {
 				aliveTeams++
 			}
 		}
-		return aliveTeams <= 1
+		if populatedTeams >= 2 {
+			return aliveTeams <= 1
+		}
+		return aliveTeams == 0
 	}
 	alivePlayers := 0
 	for _, p := range state.Players {
@@ -1756,30 +1881,59 @@ func selectPluralityDraft(drafts []TeamDraftEntry, captainID *uuid.UUID) json.Ra
 	if len(drafts) == 0 {
 		return nil
 	}
-	counts := make(map[string]int, len(drafts))
-	subs := make(map[string]json.RawMessage, len(drafts))
+	type keyStats struct {
+		count    int
+		earliest time.Time
+		sub      json.RawMessage
+	}
+	stats := make(map[string]*keyStats, len(drafts))
 	captainKey := ""
 	for _, d := range drafts {
 		if d.CanonicalKey == "" {
 			continue
 		}
-		counts[d.CanonicalKey]++
-		if _, exists := subs[d.CanonicalKey]; !exists {
-			subs[d.CanonicalKey] = d.Submission
+		st, exists := stats[d.CanonicalKey]
+		if !exists {
+			stats[d.CanonicalKey] = &keyStats{
+				count:    1,
+				earliest: d.UpdatedAt,
+				sub:      d.Submission,
+			}
+		} else {
+			st.count++
+			if d.UpdatedAt.Before(st.earliest) {
+				st.earliest = d.UpdatedAt
+				st.sub = d.Submission
+			}
 		}
 		if captainID != nil && d.MemberID == *captainID {
 			captainKey = d.CanonicalKey
 		}
 	}
 	bestKey := ""
-	bestCnt := -1
-	for k, c := range counts {
-		if c > bestCnt || (c == bestCnt && k == captainKey) || (c == bestCnt && k < bestKey && captainKey != bestKey) {
+	var best *keyStats
+	for k, st := range stats {
+		if best == nil || st.count > best.count {
 			bestKey = k
-			bestCnt = c
+			best = st
+			continue
+		}
+		if st.count == best.count {
+			if k == captainKey {
+				bestKey = k
+				best = st
+			} else if bestKey != captainKey {
+				if st.earliest.Before(best.earliest) || (st.earliest.Equal(best.earliest) && k < bestKey) {
+					bestKey = k
+					best = st
+				}
+			}
 		}
 	}
-	return subs[bestKey]
+	if best == nil {
+		return nil
+	}
+	return best.sub
 }
 
 func computeQuestionHistogram(answers []RoomAnswerRecord, qID uuid.UUID) []OptionHistogramItem {
@@ -1828,7 +1982,7 @@ func personalizeRevealForMember(rev QuestionRevealPayload, state HotRoomState, m
 				if a.SessionQuestionID == currQ.ID && a.SessionPlayerID == nil && a.TeamID != nil && *a.TeamID == tm.ID {
 					out.TeamOutcome = &TeamQuestionOutcome{
 						TeamID:           tm.ID,
-						LockedBy:         fmt.Sprint("consensus"),
+						LockedBy:         consensusLockedByLabel(a.IdempotencyKey),
 						Submission:       a.Submission,
 						IsCorrect:        a.IsCorrect,
 						CorrectnessRatio: a.CorrectnessRatio,
@@ -1940,4 +2094,14 @@ func buildLeaderboardsFromSlices(
 		SortTeamLeaderboardEntries(tlb)
 	}
 	return lb, tlb
+}
+
+func consensusLockedByLabel(idemKey string) string {
+	if strings.HasPrefix(idemKey, "consensus:") {
+		return "majority_vote"
+	}
+	if strings.HasPrefix(idemKey, "deadline:") {
+		return "deadline_plurality"
+	}
+	return "captain_lock"
 }

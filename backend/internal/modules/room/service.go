@@ -318,7 +318,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 			return nil, apperr.Conflict(apperr.ErrSessionCompleted, map[string]any{"roomStatus": state.Room.Status})
 		}
 
-		activeCount := countActiveMembers(state.Members)
+		activeCount := countContestantMembers(state.Room, state.Members)
 		if activeCount >= state.Room.MaxPlayers {
 			return nil, apperr.Conflict(apperr.ErrRoomFull, map[string]any{"maxPlayers": state.Room.MaxPlayers})
 		}
@@ -497,7 +497,7 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 		if err != nil {
 			return nil, err
 		}
-		if activeCnt := countActiveMembers(state.Members); activeCnt > clampedMax {
+		if activeCnt := countContestantMembers(state.Room, state.Members); activeCnt > clampedMax {
 			return nil, apperr.Conflict(apperr.ErrRoomFull, map[string]any{"activeMembers": activeCnt, "maxPlayers": clampedMax})
 		}
 
@@ -521,7 +521,11 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 			state.Room.PasscodeHash = ""
 			state.Room.HasPasscode = false
 		} else if input.Passcode != nil && strings.TrimSpace(*input.Passcode) != "" {
-			h, err := security.HashPassword(strings.TrimSpace(*input.Passcode))
+			trimmedPass := strings.TrimSpace(*input.Passcode)
+			if len([]rune(trimmedPass)) < 2 || len([]rune(trimmedPass)) > 32 {
+				return nil, apperr.Validation(map[string]any{"field": "passcode"})
+			}
+			h, err := security.HashPassword(trimmedPass)
 			if err != nil {
 				return nil, apperr.Internal(err)
 			}
@@ -709,7 +713,7 @@ func (s *Service) LeaveRoom(ctx context.Context, caller *contracts.Principal, ro
 				if state.Room.Status == RoomStatusWaiting {
 					state.Room.Status = RoomStatusClosed
 				} else if state.Room.Status == RoomStatusPlaying && state.Session != nil {
-					if state.Room.Mode == ModeOneVsOne {
+					if state.Room.Mode == ModeOneVsOne && findSessionPlayerIndexByMember(state.Players, leftMember.ID) >= 0 {
 						forfeitID := leftMember.ID
 						state.Session.ForfeitedByMemberID = &forfeitID
 					}
@@ -934,13 +938,24 @@ func (s *Service) ManageTeams(ctx context.Context, caller *contracts.Principal, 
 		}
 	}
 
+	memberTeams := make(map[string]string, len(newState.Members))
+	for _, m := range newState.Members {
+		if m.Status == MemberStatusActive {
+			if m.TeamID != nil {
+				memberTeams[m.ID.String()] = m.TeamID.String()
+			} else {
+				memberTeams[m.ID.String()] = ""
+			}
+		}
+	}
+
 	s.broker.Publish(ctx, WSEnvelope{
 		Event:      EventTeamUpdate,
 		Version:    sessionVersionOrOne(newState.Session),
 		RoomID:     roomID,
 		SessionID:  newState.Room.ActiveSessionID,
 		ServerTime: now,
-		Payload:    map[string]any{"teams": newState.Teams},
+		Payload:    map[string]any{"teams": newState.Teams, "memberTeams": memberTeams},
 	})
 	s.syncAndBroadcastState(ctx, newState, nil)
 	viewer := findViewerMember(newState.Members, caller, memberToken)
@@ -961,6 +976,9 @@ func (s *Service) GetResult(ctx context.Context, caller *contracts.Principal, ro
 	}
 	if viewer != nil && viewer.Status == MemberStatusKicked {
 		return RoomResultDetail{}, apperr.Forbidden(apperr.ErrMemberKicked, nil)
+	}
+	if loaded.Session.Status != "completed" {
+		return RoomResultDetail{}, apperr.Conflict("match_not_completed", map[string]any{"roomId": roomID})
 	}
 
 	return s.buildResultDetail(loaded, viewer), nil
@@ -1230,6 +1248,20 @@ func countActiveMembers(members []RoomMemberRecord) int {
 	return cnt
 }
 
+func countContestantMembers(r RoomRecord, members []RoomMemberRecord) int {
+	cnt := 0
+	for _, m := range members {
+		if m.Status != MemberStatusActive {
+			continue
+		}
+		if !r.HostParticipates && m.Role == MemberRoleHost {
+			continue
+		}
+		cnt++
+	}
+	return cnt
+}
+
 func findEligibleHostSuccessor(members []RoomMemberRecord, eligibleHosts map[uuid.UUID]bool) int {
 	for i, m := range members {
 		if m.Status == MemberStatusActive && m.UserID != nil && *m.UserID != uuid.Nil && eligibleHosts[*m.UserID] {
@@ -1249,7 +1281,19 @@ func pickSmallestTeamIndex(teams []RoomTeamRecord, members []RoomMemberRecord) i
 			counts[tIdx]++
 		}
 	}
-	best := 0
+	best := -1
+	for i := range teams {
+		if teams[i].Status == TeamStatusEliminated {
+			continue
+		}
+		if best < 0 || counts[i] < counts[best] {
+			best = i
+		}
+	}
+	if best >= 0 {
+		return best
+	}
+	best = 0
 	for i := 1; i < len(teams); i++ {
 		if counts[i] < counts[best] {
 			best = i

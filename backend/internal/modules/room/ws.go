@@ -106,8 +106,33 @@ func (h *WSHub) SendToMember(roomID, memberID uuid.UUID, env WSEnvelope) {
 	h.Deliver(env)
 }
 
+// CloseMember terminates active WebSocket sessions belonging to memberID cleanly after write flush.
+func (h *WSHub) CloseMember(roomID, memberID uuid.UUID) {
+	h.mu.Lock()
+	set := h.rooms[roomID]
+	var toClose []*WSClient
+	for c := range set {
+		if c.memberID == memberID {
+			delete(set, c)
+			toClose = append(toClose, c)
+		}
+	}
+	if len(set) == 0 && set != nil {
+		delete(h.rooms, roomID)
+	}
+	h.mu.Unlock()
+
+	for _, c := range toClose {
+		c.closeSend()
+	}
+}
+
 // Deliver serializes env once and enqueues it cleanly to matching sockets in env.RoomID.
 func (h *WSHub) Deliver(env WSEnvelope) {
+	if env.Event == EventTeamUpdate {
+		h.syncMemberTeamsFromEnvelope(env)
+	}
+
 	raw, err := json.Marshal(env)
 	if err != nil {
 		return
@@ -142,6 +167,55 @@ func (h *WSHub) Deliver(env WSEnvelope) {
 			_ = c.conn.Close()
 		}
 	}
+
+	if env.Event == EventRoomKicked && env.TargetMemberID != nil {
+		h.CloseMember(env.RoomID, *env.TargetMemberID)
+	} else if env.Event == EventMemberLeft {
+		if mid, ok := extractMemberIDFromPayload(env.Payload); ok {
+			h.CloseMember(env.RoomID, mid)
+		}
+	}
+}
+
+func (h *WSHub) syncMemberTeamsFromEnvelope(env WSEnvelope) {
+	raw, err := json.Marshal(env.Payload)
+	if err != nil {
+		return
+	}
+	var parsed struct {
+		MemberTeams map[string]string `json:"memberTeams"`
+	}
+	if json.Unmarshal(raw, &parsed) != nil || len(parsed.MemberTeams) == 0 {
+		return
+	}
+	h.mu.Lock()
+	set := h.rooms[env.RoomID]
+	for c := range set {
+		if tidStr, ok := parsed.MemberTeams[c.memberID.String()]; ok {
+			if tidStr == "" {
+				c.teamID = nil
+			} else if parsedID, parseErr := uuid.Parse(tidStr); parseErr == nil {
+				idCopy := parsedID
+				c.teamID = &idCopy
+			}
+		}
+	}
+	h.mu.Unlock()
+}
+
+func extractMemberIDFromPayload(payload any) (uuid.UUID, bool) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return uuid.Nil, false
+	}
+	var parsed struct {
+		MemberID string `json:"memberId"`
+	}
+	if json.Unmarshal(raw, &parsed) != nil || parsed.MemberID == "" {
+		return uuid.Nil, false
+	}
+	id, err := uuid.Parse(parsed.MemberID)
+	return id, err == nil
 }
 
 // ConnectionCount returns currently registered local WS connections for roomID.
@@ -236,7 +310,10 @@ func (c *WSClient) RunPumps(
 
 func (c *WSClient) writePump(ctx context.Context) {
 	ticker := time.NewTicker(wsPingPeriod)
-	defer ticker.Stop()
+	defer func() {
+		ticker.Stop()
+		_ = c.conn.Close()
+	}()
 
 	for {
 		select {

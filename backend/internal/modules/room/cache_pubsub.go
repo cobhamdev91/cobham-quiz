@@ -90,6 +90,14 @@ func revealKey(roomID, sessionID uuid.UUID, qIndex int) string {
 	return fmt.Sprintf("%s:%s:%d", roomID.String(), sessionID.String(), qIndex)
 }
 
+func roomRevealCacheKey(roomID, sessionID uuid.UUID, qIndex int) string {
+	return fmt.Sprintf("room:%s:reveal:%s:%d", roomID.String(), sessionID.String(), qIndex)
+}
+
+func roomPresenceHashKey(roomID uuid.UUID) string {
+	return "room:" + roomID.String() + ":presence"
+}
+
 // StartPubSubLoop subscribes to room:*:pubsub on Redis so multi-instance backend nodes fan out events seamlessly.
 func (b *RealtimeBroker) StartPubSubLoop(ctx context.Context) {
 	if b.rdb == nil {
@@ -332,19 +340,45 @@ func (b *RealtimeBroker) ClearQuestionDrafts(ctx context.Context, roomID, sessio
 	}
 }
 
-// SaveReveal stores the most recent question reveal payload for room:resync recovery during question_ended.
+// SaveReveal stores the most recent question reveal payload in memory and Redis for room:resync recovery.
 func (b *RealtimeBroker) SaveReveal(roomID, sessionID uuid.UUID, qIndex int, reveal QuestionRevealPayload) {
 	b.mu.Lock()
 	b.lastReveal[revealKey(roomID, sessionID, qIndex)] = reveal
 	b.mu.Unlock()
+	if b.rdb != nil {
+		if raw, err := json.Marshal(reveal); err == nil {
+			_ = b.rdb.Set(context.Background(), roomRevealCacheKey(roomID, sessionID, qIndex), raw, roomStateTTL).Err()
+		}
+	}
 }
 
-// GetReveal fetches cached reveal payload for a question index if available.
+// GetReveal fetches cached reveal payload from Redis first, falling back to local memory.
 func (b *RealtimeBroker) GetReveal(roomID, sessionID uuid.UUID, qIndex int) (QuestionRevealPayload, bool) {
+	if b.rdb != nil {
+		if raw, err := b.rdb.Get(context.Background(), roomRevealCacheKey(roomID, sessionID, qIndex)).Bytes(); err == nil && len(raw) > 0 {
+			var rev QuestionRevealPayload
+			if json.Unmarshal(raw, &rev) == nil && rev.QuestionID != uuid.Nil {
+				return rev, true
+			}
+		}
+	}
 	b.mu.RLock()
 	r, ok := b.lastReveal[revealKey(roomID, sessionID, qIndex)]
 	b.mu.RUnlock()
 	return r, ok
+}
+
+func (b *RealtimeBroker) persistPresenceEntry(roomID, memberID uuid.UUID, entry memberPresenceEntry) {
+	if b.rdb == nil {
+		return
+	}
+	raw, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+	key := roomPresenceHashKey(roomID)
+	_ = b.rdb.HSet(context.Background(), key, memberID.String(), raw).Err()
+	_ = b.rdb.Expire(context.Background(), key, roomStateTTL).Err()
 }
 
 // MarkConnected records an active WebSocket attachment for memberID and clears any disconnect grace timestamp.
@@ -360,7 +394,9 @@ func (b *RealtimeBroker) MarkConnected(roomID, memberID uuid.UUID, now time.Time
 	p.Online = true
 	p.LastSeenAt = now
 	p.DisconnectedAt = nil
+	snapshot := *p
 	b.mu.Unlock()
+	b.persistPresenceEntry(roomID, memberID, snapshot)
 }
 
 // TouchPresence refreshes online heartbeat timestamp for an active connection or REST poll.
@@ -368,14 +404,20 @@ func (b *RealtimeBroker) TouchPresence(roomID, memberID uuid.UUID, now time.Time
 	key := presenceKey(roomID, memberID)
 	b.mu.Lock()
 	p, ok := b.presence[key]
+	var snapshot *memberPresenceEntry
 	if ok {
 		p.LastSeenAt = now
 		if p.ConnCount > 0 {
 			p.Online = true
 			p.DisconnectedAt = nil
 		}
+		cp := *p
+		snapshot = &cp
 	}
 	b.mu.Unlock()
+	if snapshot != nil {
+		b.persistPresenceEntry(roomID, memberID, *snapshot)
+	}
 }
 
 // MarkDisconnected decrements active socket count and marks DisconnectedAt once all sockets close.
@@ -383,6 +425,7 @@ func (b *RealtimeBroker) MarkDisconnected(roomID, memberID uuid.UUID, now time.T
 	key := presenceKey(roomID, memberID)
 	b.mu.Lock()
 	p, ok := b.presence[key]
+	var snapshot *memberPresenceEntry
 	if ok {
 		if p.ConnCount > 0 {
 			p.ConnCount--
@@ -392,15 +435,19 @@ func (b *RealtimeBroker) MarkDisconnected(roomID, memberID uuid.UUID, now time.T
 			ts := now
 			p.DisconnectedAt = &ts
 		}
+		cp := *p
+		snapshot = &cp
 	}
 	b.mu.Unlock()
+	if snapshot != nil {
+		b.persistPresenceEntry(roomID, memberID, *snapshot)
+	}
 }
 
 // SetPresence overrides live presence explicitly (useful in deterministic disconnect tests).
 func (b *RealtimeBroker) SetPresence(roomID, memberID uuid.UUID, online bool, disconnectedAt *time.Time, lastSeen time.Time) {
 	key := presenceKey(roomID, memberID)
-	b.mu.Lock()
-	b.presence[key] = &memberPresenceEntry{
+	entry := &memberPresenceEntry{
 		RoomID:         roomID,
 		MemberID:       memberID,
 		Online:         online,
@@ -408,16 +455,40 @@ func (b *RealtimeBroker) SetPresence(roomID, memberID uuid.UUID, online bool, di
 		LastSeenAt:     lastSeen,
 		DisconnectedAt: disconnectedAt,
 	}
+	b.mu.Lock()
+	b.presence[key] = entry
+	snapshot := *entry
 	b.mu.Unlock()
+	b.persistPresenceEntry(roomID, memberID, snapshot)
 }
 
 // EnrichMembers annotates live Online + DisconnectedAt metadata onto RoomMemberRecord slices.
 func (b *RealtimeBroker) EnrichMembers(roomID uuid.UUID, members []RoomMemberRecord) {
+	var redisPresence map[string]memberPresenceEntry
+	if b.rdb != nil {
+		if rawMap, err := b.rdb.HGetAll(context.Background(), roomPresenceHashKey(roomID)).Result(); err == nil && len(rawMap) > 0 {
+			redisPresence = make(map[string]memberPresenceEntry, len(rawMap))
+			for field, raw := range rawMap {
+				var e memberPresenceEntry
+				if json.Unmarshal([]byte(raw), &e) == nil {
+					redisPresence[field] = e
+				}
+			}
+		}
+	}
+
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	for i := range members {
 		key := presenceKey(roomID, members[i].ID)
-		if p, ok := b.presence[key]; ok {
+		p, ok := b.presence[key]
+		if !ok && redisPresence != nil {
+			if re, exists := redisPresence[members[i].ID.String()]; exists {
+				p = &re
+				ok = true
+			}
+		}
+		if ok {
 			members[i].Online = p.Online
 			if p.DisconnectedAt != nil {
 				d := *p.DisconnectedAt
