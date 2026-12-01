@@ -2,10 +2,13 @@ package database_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
+	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/migrations"
 )
 
 func TestMigrationsUpDownUp(t *testing.T) {
@@ -59,5 +62,45 @@ func TestMigrationsUpDownUp(t *testing.T) {
 		if !exists {
 			t.Fatalf("expected table %q to exist after up->down->up migration", table)
 		}
+	}
+}
+
+func TestMigrationsIncludePhase3GameEngine(t *testing.T) {
+	if apperr.ErrGameModeNotFound != "ERR_GAME_MODE_NOT_FOUND" ||
+		apperr.ErrSessionCompleted != "ERR_SESSION_COMPLETED" ||
+		apperr.ErrSessionPaused != "ERR_SESSION_PAUSED" ||
+		apperr.ErrSessionNotPaused != "ERR_SESSION_NOT_PAUSED" ||
+		apperr.ErrQuestionExpired != "ERR_QUESTION_EXPIRED" ||
+		apperr.ErrNoMatchingQuestions != "ERR_NO_MATCHING_QUESTIONS" {
+		t.Fatalf("unexpected Phase 3 error code constants")
+	}
+
+	upBytes, err := migrations.Files.ReadFile("000003_game_engine_sessions.up.sql")
+	if err != nil {
+		t.Fatalf("read 000003 up migration: %v", err)
+	}
+	downBytes, err := migrations.Files.ReadFile("000003_game_engine_sessions.down.sql")
+	if err != nil {
+		t.Fatalf("read 000003 down migration: %v", err)
+	}
+
+	upSQL := string(upBytes)
+	for _, needle := range []string{
+		"quiz_title",
+		"version BIGINT",
+		"player_token_hash",
+		"score_breakdown",
+		"skipped BOOLEAN",
+		"timed_out BOOLEAN",
+		"idx_game_sessions_host_created",
+		"idx_user_question_progress_user_filter",
+	} {
+		if !strings.Contains(upSQL, needle) {
+			t.Fatalf("expected %q in 000003 up migration", needle)
+		}
+	}
+
+	if !strings.Contains(string(downBytes), "DROP INDEX IF EXISTS idx_game_sessions_host_created") {
+		t.Fatalf("expected index drop in 000003 down migration")
 	}
 }
