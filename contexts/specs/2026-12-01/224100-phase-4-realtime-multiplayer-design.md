@@ -57,7 +57,7 @@ Existing tables from `000001`: `rooms`, `room_members`, `teams`, `team_members`,
   - `active_session_id UUID REFERENCES game_sessions(id) ON DELETE SET NULL`
   - `max_players INT NOT NULL DEFAULT 50`
   - `teams_locked BOOLEAN NOT NULL DEFAULT FALSE`
-- `room_members`:
+- `room_members` (`team_id` serves as single SSOT for room team assignment instead of duplicating `team_members` writes):
   - `player_token_hash TEXT NOT NULL DEFAULT ''`
   - `is_ready BOOLEAN NOT NULL DEFAULT FALSE`
   - `team_id UUID REFERENCES teams(id) ON DELETE SET NULL`
@@ -67,6 +67,10 @@ Existing tables from `000001`: `rooms`, `room_members`, `teams`, `team_members`,
   - `order_index INT NOT NULL DEFAULT 0`
   - `remaining_lives INT NOT NULL DEFAULT 0`
   - `status TEXT NOT NULL DEFAULT 'active'`
+- `game_sessions`:
+  - `round_phase TEXT NOT NULL DEFAULT 'waiting'` (`'waiting' | 'question_active' | 'question_ended' | 'completed'`)
+  - `question_ended_at TIMESTAMPTZ`
+  - `forfeited_by_member_id UUID REFERENCES room_members(id) ON DELETE SET NULL`
 - `session_players`:
   - `room_member_id UUID REFERENCES room_members(id) ON DELETE SET NULL`
 - `player_answers`:
@@ -103,24 +107,24 @@ Existing tables from `000001`: `rooms`, `room_members`, `teams`, `team_members`,
 ### 5.3. HTTP REST Surface (`/api/v1/rooms*` + `/ws`)
 1. `GET /api/v1/rooms` *(OptionalAuth — paginated Room Directory)*: Lists `status IN ('waiting', 'playing') AND is_locked = false` rooms (plus rooms caller is a member of), returning safe summaries `{ id, code, quizTitle, mode, hostName, status, memberCount, maxPlayers, hasPasscode, allowLateJoin, createdAt }` (no `passcodeHash`). Supports `?status=waiting|playing&limit=20&offset=0`.
 2. `POST /api/v1/rooms` *(RequireAuth + `can_host_room`)*: Creates room, generates unique 6-char uppercase code (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`), hashes optional passcode, creates host member, auto-creates 2 default teams for `team_coop`, sets `cobham_room_token` cookie, returns `{ room, member, memberToken }`.
-3. `POST /api/v1/rooms/join` *(OptionalAuth — enforces `allow_guest_join` for guests/anonymous)*: Validates `code` (case-insensitive), `nickname` (required if anonymous/guest, optional override for logged-in user), optional `passcode`, `!isLocked`, `status != 'closed'`, capacity (`ERR_ROOM_FULL`), and late-join (`allowLateJoin` or reconnect of existing active/disconnected member!). Sets `cobham_room_token` cookie + returns `{ room, member, memberToken }`.
-4. `GET /api/v1/rooms/{idOrCode}` *(OptionalAuth / `X-Room-Member-Token` / cookie)*: Fetches safe `RoomSnapshot` (requires member access if `is_locked`, or allows public lobby preview by code cleanly without secrets so join page can prompt for passcode; exposes `questions`/`currentQuestion` ONLY to active room members and NEVER includes `answerSchema`).
+3. `POST /api/v1/rooms/join` *(OptionalAuth — enforces `allow_guest_join` for guests/anonymous)*: Validates `code` (case-insensitive), `nickname` (required if anonymous/guest, optional override for logged-in user), optional `passcode`, `!isLocked`, `status != 'closed'`, capacity (`ERR_ROOM_FULL`), and late-join (`allowLateJoin` or reconnect of existing active/disconnected member!). Sets `cobham_room_token` cookie + returns `{ room, member, memberToken }` (frontend stores `memberToken` per-room in `sessionStorage` and sends `X-Room-Member-Token` + WS subprotocol so multiple browser tabs/rooms never collide).
+4. `GET /api/v1/rooms/{idOrCode}` *(OptionalAuth / `X-Room-Member-Token` / cookie)*: Fetches safe `RoomSnapshot` (requires member access if `is_locked`, or allows public lobby preview by code cleanly without secrets so join page can prompt for passcode; exposes `questions`/`currentQuestion` ONLY to active non-kicked room members and NEVER includes `answerSchema`).
 5. `PATCH /api/v1/rooms/{id}` *(Host / Admin, while `status == 'waiting'`)*: Updates `quizId`, `mode`, `rules`, `passcode`, `clearPasscode`, `hostParticipates`, `allowLateJoin`, `maxPlayers`. Broadcasts `room:state`.
-6. `POST /api/v1/rooms/{id}/leave` *(Room Member)*: Marks member `'left'`, shifts Captain or Host cleanly if needed (closes waiting room if last member leaves or empty), broadcasts `room:state` / `team:update`.
+6. `POST /api/v1/rooms/{id}/leave` *(Room Member)*: Marks member `'left'`. If Host leaves `waiting`, transfers Host strictly to oldest active registered user (not Guest; closes room if only guests remain or empty); if Host leaves during `playing`, transfers Host to oldest registered member or finalizes cleanly. Shifts Captain cleanly if Captain leaves. Broadcasts `room:state` / `team:update`.
 7. `POST /api/v1/rooms/{id}/lock` *(Host / Admin)*: Toggles `isLocked`, `allowLateJoin`, `teamsLocked`. Broadcasts `room:state`.
 8. `POST /api/v1/rooms/{id}/kick` *(Host / Admin)*: Marks target member `'kicked'`, broadcasts `room:kicked` to revoked target & `room:state` to remaining members.
-9. `POST /api/v1/rooms/{id}/teams` *(Room Member / Host)*: Actions `create`, `join` (member allowed when `!teamsLocked`), `auto_assign` (Host only), `set_captain` (Host only). Broadcasts `team:update` & `room:state`.
-10. `POST /api/v1/rooms/{id}/start` *(Host / Admin)*: Requires `status == 'waiting'`. Validates `>= 1` active contestant (exact `2` contestants for `one_vs_one`; assigns any unassigned contestants round-robin into teams for `team_coop`). Snapshots `game_sessions`, `session_questions`, `session_players`, updates `rooms.status = 'playing'` and `active_session_id`, emits `game:start` + `question:show`.
-11. `POST /api/v1/rooms/{id}/reveal` *(Host / Admin)*: Closes active live question (`in_progress -> question_ended`), computes grades/deltas/lives/leaderboard/option histogram, emits `answer:result` + `leaderboard:update`.
+9. `POST /api/v1/rooms/{id}/teams` *(Room Member / Host)*: Actions `create`, `join` (member allowed when `!teamsLocked`, using `room_members.team_id` as SSOT), `auto_assign` (Host only), `set_captain` (Host only). Broadcasts `team:update` & `room:state`.
+10. `POST /api/v1/rooms/{id}/start` *(Host / Admin)*: Requires `status == 'waiting'`. Validates `>= 1` active contestant (exact `2` contestants for `one_vs_one`; assigns any unassigned contestants round-robin into teams for `team_coop`). Snapshots `game_sessions`, `session_questions`, `session_players` (non-playing Host has no `session_players` row), updates `rooms.status = 'playing'` and `active_session_id`, emits `game:start` + `question:show`. Pause/resume is intentionally disallowed in live multiplayer rooms (`reveal`/`next`/`finish` govern pacing).
+11. `POST /api/v1/rooms/{id}/reveal` *(Host / Admin; blocked if `hostParticipates == true` and current question deadline hasn't expired unless `live_quiz`, preventing playing Host from cutting off opponents early)*: Closes active live question (`in_progress -> question_ended`), computes grades/deltas/lives/leaderboard/option histogram, emits `answer:result` + `leaderboard:update`.
 12. `POST /api/v1/rooms/{id}/next` *(Host / Admin)*: Transitions `question_ended` -> next `question:show` (or finalizes match -> `game:finish` if last question or `stopOnLastSurvivor` reached).
 13. `POST /api/v1/rooms/{id}/finish` *(Host / Admin)*: Ends active match early, persists `game_results`, transitions `rooms.status = 'completed'`, emits `game:finish`.
 14. `POST /api/v1/rooms/{id}/reset` *(Host / Admin)*: "Play Again in Room" action from `'completed'` -> `'waiting'`, clears `active_session_id` pointer while keeping historical `game_sessions`/`game_results` untouched, resets `teams.score = 0, streak = 0, remaining_lives = 0, status = 'active'`, resets `is_ready = false`, emits `room:state` so clients transition smoothly back to Lobby!
-15. `GET /api/v1/rooms/{id}/result` *(Room Member)*: Fetches podium (`rankings`, `teamRankings`, `summary`, `topicBreakdown`, `questionReviews`, `coopTargetMet`, `forfeitedByMemberId`) for `active_session_id` or `?sessionId=<uuid>`.
+15. `GET /api/v1/rooms/{id}/result` *(Room Member — including non-playing Host & eliminated players)*: Fetches podium (`rankings`, `teamRankings`, `summary`, `topicBreakdown`, `questionReviews`, `coopTargetMet`, `forfeitedByMemberId`) for `active_session_id` or `?sessionId=<uuid>`.
 16. **Match Gameplay REST Parity:** `POST /api/v1/rooms/{id}/answers`, `POST /api/v1/rooms/{id}/team-draft`, `POST /api/v1/rooms/{id}/team-lock`.
 
 ### 5.4. WebSocket Gateway (`/ws`)
 - `GET /ws?roomId=<uuid>` upgraded via `gorilla/websocket.Upgrader` (`CheckOrigin` reuses `IsOriginAllowed`).
-- Authentication reads `Sec-WebSocket-Protocol` (`cobham-ws, bearer.<jwt>` -> responds with subprotocol `cobham-ws`), or `Authorization` header, or `cobham_room_token` cookie + `roomId`.
+- Authentication reads `Sec-WebSocket-Protocol` (`cobham-ws, bearer.<jwt>` and/or `member.<memberToken>` -> responds with subprotocol `cobham-ws`), or `Authorization` header, or `X-Room-Member-Token` header, or `cobham_room_token` cookie + `roomId`.
 - Heartbeat: server writes WS Ping every `15s` (read deadline `45s`), refreshes Redis/in-memory `online` status; disconnects mark `disconnectedAt` so `10s` grace works cleanly.
 - Outbound events fanned out across Go instances via Redis `PUBSUB` `room:{roomId}:pubsub` using `WSEnvelope` (`event`, `version`, `roomId`, `sessionId`, `sequence`, `serverTime`, `payload`, plus server-internal routing targets `targetTeamId` / `targetMemberId` stripped before writing to sockets!).
 - Client inbound WS messages (`answer:submit`, `team:draft_answer`, `team:lock_answer`, `team:signal`, `host:reveal`, `host:next`, `host:finish`, `room:resync`, `ping`) invoke the exact same authoritative `room.Service` methods as REST!
