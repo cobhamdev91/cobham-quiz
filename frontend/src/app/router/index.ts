@@ -1,14 +1,46 @@
-import { createRouter, createWebHistory, type Router, type RouterHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteMeta, type Router, type RouterHistory } from 'vue-router'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 
 declare module 'vue-router' {
   interface RouteMeta {
     requiresAuth?: boolean
+    requiresRegisteredUser?: boolean
     requiresAdmin?: boolean
     capability?: string
     guestOnly?: boolean
   }
+}
+
+/**
+ * Evaluates route authentication, registered-account, admin, and capability guards cleanly.
+ */
+export function resolveNavigationGuard(
+  meta: RouteMeta,
+  fullPath: string,
+  auth: {
+    isAuthenticated: boolean
+    isGuest: boolean
+    isAdmin: boolean
+    hasCapability: (cap: string) => boolean
+  },
+) {
+  if (meta.guestOnly && auth.isAuthenticated) {
+    return { name: 'home' }
+  }
+  if (meta.requiresAuth && !auth.isAuthenticated) {
+    return { name: 'login', query: { redirect: fullPath } }
+  }
+  if (meta.requiresRegisteredUser && auth.isGuest) {
+    return { name: 'home', query: { error: 'forbidden' } }
+  }
+  if (meta.requiresAdmin && !auth.isAdmin) {
+    return { name: 'home', query: { error: 'forbidden' } }
+  }
+  if (meta.capability && !auth.hasCapability(meta.capability)) {
+    return { name: 'home', query: { error: 'forbidden' } }
+  }
+  return true
 }
 
 /**
@@ -72,23 +104,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
       await authStore.initSession()
     }
 
-    if (to.meta.guestOnly && authStore.isAuthenticated) {
-      return { name: 'home' }
-    }
-
-    if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-      return { name: 'login', query: { redirect: to.fullPath } }
-    }
-
-    if (to.meta.requiresAdmin && !authStore.isAdmin) {
-      return { name: 'home', query: { error: 'forbidden' } }
-    }
-
-    if (to.meta.capability && !authStore.hasCapability(to.meta.capability)) {
-      return { name: 'home', query: { error: 'forbidden' } }
-    }
-
-    return true
+    return resolveNavigationGuard(to.meta, to.fullPath, authStore)
   })
 
   return router

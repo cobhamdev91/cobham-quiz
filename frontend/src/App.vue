@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { LogIn, LogOut, Shield, UserPlus, Users } from 'lucide-vue-next'
+import { History, LogIn, LogOut, Shield, UserPlus, Users } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAuthStore } from '@/shared/stores/authStore'
@@ -76,6 +76,17 @@ function isRouteActive(prefix: string): boolean {
             @click="playNav"
           >
             {{ t('nav.home') }}
+          </RouterLink>
+
+          <RouterLink
+            v-if="authStore.isAuthenticated && !authStore.isGuest"
+            to="/history"
+            class="gba-btn px-3 py-2"
+            :class="isRouteActive('/history') ? 'gba-btn-primary' : 'gba-btn-ghost'"
+            @click="playNav"
+          >
+            <History class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            <span>{{ t('nav.history') }}</span>
           </RouterLink>
 
           <RouterLink
