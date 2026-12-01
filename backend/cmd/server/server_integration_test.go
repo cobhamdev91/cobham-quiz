@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +23,7 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/logger"
 	platformredis "github.com/cobhamdev91/cobham-quiz/backend/internal/platform/redis"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/storage"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
@@ -335,5 +339,248 @@ func TestAdminAuthorizationAndSessionLifecycle(t *testing.T) {
 	postLogoutRefresh := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/refresh", nil, "", newCookies...)
 	if postLogoutRefresh.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401 on refresh after logout, got %d", postLogoutRefresh.Code)
+	}
+}
+
+type testMemObjectStore struct {
+	mu      sync.Mutex
+	objects map[string]struct {
+		contentType string
+		data        []byte
+	}
+}
+
+func newTestMemObjectStore() *testMemObjectStore {
+	return &testMemObjectStore{
+		objects: make(map[string]struct {
+			contentType string
+			data        []byte
+		}),
+	}
+}
+
+func (m *testMemObjectStore) EnsureBucket(_ context.Context, _ string) error { return nil }
+
+func (m *testMemObjectStore) PutObject(_ context.Context, bucket, key, contentType string, r io.Reader, _ int64) error {
+	b, err := io.ReadAll(r)
+	if err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.objects[bucket+"/"+key] = struct {
+		contentType string
+		data        []byte
+	}{contentType: contentType, data: b}
+	return nil
+}
+
+func (m *testMemObjectStore) GetObject(_ context.Context, bucket, key string) (io.ReadCloser, storage.ObjectInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	obj, ok := m.objects[bucket+"/"+key]
+	if !ok {
+		return nil, storage.ObjectInfo{}, apperr.NotFound(nil)
+	}
+	return io.NopCloser(bytes.NewReader(obj.data)), storage.ObjectInfo{
+		Key:         key,
+		ContentType: obj.contentType,
+		Size:        int64(len(obj.data)),
+	}, nil
+}
+
+func (m *testMemObjectStore) DeleteObject(_ context.Context, bucket, key string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.objects, bucket+"/"+key)
+	return nil
+}
+
+func TestQuizRoutes_CapabilityPolicyLiveEnforcement(t *testing.T) {
+	pool, _ := testdb.Setup(t, true)
+	ctx := context.Background()
+	q := database.NewQueries(pool)
+	if _, err := seed.Run(ctx, q); err != nil {
+		t.Fatalf("seed.Run: %v", err)
+	}
+	if err := auth.EnsureBootstrapAdmin(ctx, q, "admin@cobham.local", "admin", "AdminPass123!"); err != nil {
+		t.Fatalf("EnsureBootstrapAdmin: %v", err)
+	}
+
+	var rdb *goredis.Client
+	if redisURL := os.Getenv("TEST_REDIS_URL"); redisURL != "" {
+		var err error
+		rdb, err = platformredis.NewClient(redisURL)
+		if err != nil {
+			t.Fatalf("connect TEST_REDIS_URL: %v", err)
+		}
+		_ = rdb.Del(ctx, "system:access_policy").Err()
+		t.Cleanup(func() { _ = rdb.Close() })
+	}
+
+	clk := clock.NewFixed(time.Date(2026, 11, 30, 15, 30, 0, 0, time.UTC))
+	cfg := config.Config{
+		NetworkMode:            config.NetworkModeLAN,
+		JWTSecret:              "integration-test-secret-at-least-32-bytes",
+		JWTAccessTTL:           15 * time.Minute,
+		JWTRefreshTTL:          7 * 24 * time.Hour,
+		CookieSecure:           false,
+		AllowPrivateLANOrigins: true,
+		MinIOBucket:            "cobham-media",
+		ProxyPort:              80,
+		LogLevel:               "error",
+	}
+	handler := server.NewRouterWithStorage(cfg, logger.New(cfg.LogLevel), pool, rdb, clk, newTestMemObjectStore())
+
+	regRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/auth/register", map[string]string{
+		"email":    "player1@cobham.local",
+		"username": "player1",
+		"password": "Password123!",
+	}, "")
+	if regRec.Code != http.StatusCreated {
+		t.Fatalf("register failed (%d): %s", regRec.Code, regRec.Body.String())
+	}
+	playerToken, _, _ := loginAs(t, handler, "player1", "Password123!")
+
+	// Default player policy has can_create_quiz = false -> 403 ERR_FORBIDDEN.
+	denyRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes", map[string]any{
+		"categorySlug": "study",
+		"title":        "Không được phép",
+	}, playerToken)
+	if denyRec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 before policy grant, got %d: %s", denyRec.Code, denyRec.Body.String())
+	}
+
+	// Admin updates policy live granting role_capabilities.player.can_create_quiz = true.
+	adminToken, _, _ := loginAs(t, handler, "admin@cobham.local", "AdminPass123!")
+	updatedPolicy := contracts.DefaultAccessPolicy()
+	updatedPolicy.RoleCapabilities.Player.CanCreateQuiz = true
+	polRec := doJSONRequest(t, handler, http.MethodPatch, "/api/v1/admin/settings/access-policy", updatedPolicy, adminToken)
+	if polRec.Code != http.StatusOK {
+		t.Fatalf("update access policy failed (%d): %s", polRec.Code, polRec.Body.String())
+	}
+
+	// Player now immediately creates a quiz, adds a question, publishes, previews evaluation, and uploads/streams media.
+	createRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes", map[string]any{
+		"categorySlug": "study",
+		"title":        "Đề thi của Player 1",
+		"visibility":   "public",
+	}, playerToken)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201 after policy grant, got %d: %s", createRec.Code, createRec.Body.String())
+	}
+	var createResp struct {
+		Quiz struct {
+			ID string `json:"id"`
+		} `json:"quiz"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode created quiz: %v", err)
+	}
+	quizID := createResp.Quiz.ID
+
+	addQRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes/"+quizID+"/questions", map[string]any{
+		"type": contracts.QuestionTypeSingleChoice,
+		"content": map[string]any{
+			"text": "1 + 1 = ?",
+			"options": []map[string]any{
+				{"id": "a", "text": "2"},
+				{"id": "b", "text": "3"},
+			},
+		},
+		"answerSchema": map[string]any{"correctOptionId": "a"},
+		"settings":     map[string]any{"difficulty": "easy", "basePoints": 100, "timeLimit": 30},
+		"explanation":  "Tổng bằng 2.",
+	}, playerToken)
+	if addQRec.Code != http.StatusCreated {
+		t.Fatalf("add question failed (%d): %s", addQRec.Code, addQRec.Body.String())
+	}
+	var addQResp struct {
+		Question struct {
+			ID string `json:"id"`
+		} `json:"question"`
+	}
+	if err := json.Unmarshal(addQRec.Body.Bytes(), &addQResp); err != nil {
+		t.Fatalf("decode added question: %v", err)
+	}
+
+	pubRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes/"+quizID+"/publish", nil, playerToken)
+	if pubRec.Code != http.StatusOK {
+		t.Fatalf("publish failed (%d): %s", pubRec.Code, pubRec.Body.String())
+	}
+
+	prevRec := doJSONRequest(t, handler, http.MethodPost, "/api/v1/quizzes/"+quizID+"/preview-evaluate", map[string]any{
+		"questionId": addQResp.Question.ID,
+		"submission": map[string]any{"selectedOptionId": "a"},
+	}, playerToken)
+	if prevRec.Code != http.StatusOK {
+		t.Fatalf("preview-evaluate failed (%d): %s", prevRec.Code, prevRec.Body.String())
+	}
+	var prevResp struct {
+		Evaluation contracts.EvaluationResult `json:"evaluation"`
+	}
+	if err := json.Unmarshal(prevRec.Body.Bytes(), &prevResp); err != nil {
+		t.Fatalf("decode preview eval: %v", err)
+	}
+	if !prevResp.Evaluation.IsCorrect {
+		t.Fatalf("expected preview evaluation IsCorrect=true, got %+v", prevResp)
+	}
+
+	// Upload PNG via multipart and verify streaming at /media/{id}.
+	var mb bytes.Buffer
+	mw := multipart.NewWriter(&mb)
+	fw, err := mw.CreateFormFile("file", "sample.png")
+	if err != nil {
+		t.Fatalf("CreateFormFile: %v", err)
+	}
+	pngBytes := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRlivee2e")
+	if _, err := fw.Write(pngBytes); err != nil {
+		t.Fatalf("fw.Write: %v", err)
+	}
+	_ = mw.Close()
+
+	upReq := httptest.NewRequest(http.MethodPost, "/api/v1/media/upload", &mb)
+	upReq.Header.Set("Content-Type", mw.FormDataContentType())
+	upReq.Header.Set("Authorization", "Bearer "+playerToken)
+	upRec := httptest.NewRecorder()
+	handler.ServeHTTP(upRec, upReq)
+	if upRec.Code != http.StatusCreated {
+		t.Fatalf("media upload failed (%d): %s", upRec.Code, upRec.Body.String())
+	}
+	var upResp struct {
+		Asset struct {
+			URL string `json:"url"`
+		} `json:"asset"`
+	}
+	if err := json.Unmarshal(upRec.Body.Bytes(), &upResp); err != nil {
+		t.Fatalf("decode upload resp: %v", err)
+	}
+
+	streamRec := httptest.NewRecorder()
+	handler.ServeHTTP(streamRec, httptest.NewRequest(http.MethodGet, upResp.Asset.URL, nil))
+	if streamRec.Code != http.StatusOK || !bytes.Equal(streamRec.Body.Bytes(), pngBytes) {
+		t.Fatalf("media stream mismatch status=%d len=%d", streamRec.Code, streamRec.Body.Len())
+	}
+
+	// Revoking player's can_create_quiz immediately blocks all authoring edit/publish/topic/question mutations.
+	updatedPolicy.RoleCapabilities.Player.CanCreateQuiz = false
+	revPolRec := doJSONRequest(t, handler, http.MethodPatch, "/api/v1/admin/settings/access-policy", updatedPolicy, adminToken)
+	if revPolRec.Code != http.StatusOK {
+		t.Fatalf("revoke policy failed (%d): %s", revPolRec.Code, revPolRec.Body.String())
+	}
+	for _, tc := range []struct {
+		method string
+		path   string
+		body   any
+	}{
+		{http.MethodPatch, "/api/v1/quizzes/" + quizID, map[string]any{"categorySlug": "study", "title": "After Revoke"}},
+		{http.MethodPost, "/api/v1/quizzes/" + quizID + "/topics", map[string]any{"title": "Revoked Topic"}},
+		{http.MethodPost, "/api/v1/quizzes/" + quizID + "/publish", nil},
+		{http.MethodGet, "/api/v1/quizzes/" + quizID + "?view=editor", nil},
+	} {
+		rec := doJSONRequest(t, handler, tc.method, tc.path, tc.body, playerToken)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("%s %s expected 403 after can_create_quiz revocation, got %d: %s", tc.method, tc.path, rec.Code, rec.Body.String())
+		}
 	}
 }

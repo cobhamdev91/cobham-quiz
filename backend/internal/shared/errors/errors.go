@@ -35,6 +35,16 @@ const (
 	ErrCannotDemoteLastAdmin = "ERR_CANNOT_DEMOTE_LAST_ADMIN"
 	// ErrInvalidCredentials indicates an invalid username/email or password combination.
 	ErrInvalidCredentials = "ERR_INVALID_CREDENTIALS"
+	// ErrQuestionInvalid indicates an invalid question content, answer schema, or submission shape.
+	ErrQuestionInvalid = "ERR_QUESTION_INVALID"
+	// ErrQuizNotPublishable indicates a quiz cannot be published until it has at least one valid question.
+	ErrQuizNotPublishable = "ERR_QUIZ_NOT_PUBLISHABLE"
+	// ErrQuizCloneDisabled indicates duplicating a quiz is prohibited by its visibility or allow_clone policy.
+	ErrQuizCloneDisabled = "ERR_QUIZ_CLONE_DISABLED"
+	// ErrMediaTooLarge indicates an uploaded file exceeds the allowed byte limit.
+	ErrMediaTooLarge = "ERR_MEDIA_TOO_LARGE"
+	// ErrMediaUnsupportedType indicates an uploaded file uses a disallowed or mismatched MIME type.
+	ErrMediaUnsupportedType = "ERR_MEDIA_UNSUPPORTED_TYPE"
 	// ErrInternal indicates an unexpected internal server failure.
 	ErrInternal = "ERR_INTERNAL"
 )

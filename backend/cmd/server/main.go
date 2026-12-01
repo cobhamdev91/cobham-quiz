@@ -23,6 +23,9 @@ import (
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/admin"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/auth"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/media"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/quiz"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/seed"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/system"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
@@ -30,18 +33,42 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/logger"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/ratelimit"
 	platformredis "github.com/cobhamdev91/cobham-quiz/backend/internal/platform/redis"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/storage"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
-// NewRouter constructs the fully wired Phase 1 HTTP router mounted at /api/v1.
+// NewRouter constructs the HTTP router using a configured MinIO object store when MINIO_ENDPOINT is set.
 func NewRouter(
 	cfg config.Config,
 	log *slog.Logger,
 	pool *pgxpool.Pool,
 	rdb *goredis.Client,
 	clk clock.Clock,
+) http.Handler {
+	var store storage.ObjectStore
+	if strings.TrimSpace(cfg.MinIOEndpoint) != "" {
+		minioStore, err := storage.NewMinIOStore(cfg)
+		if err != nil {
+			if log != nil {
+				log.Error("init minio object store failed", "error", err)
+			}
+		} else {
+			store = minioStore
+		}
+	}
+	return NewRouterWithStorage(cfg, log, pool, rdb, clk, store)
+}
+
+// NewRouterWithStorage constructs the fully wired HTTP router with an explicit ObjectStore implementation.
+func NewRouterWithStorage(
+	cfg config.Config,
+	log *slog.Logger,
+	pool *pgxpool.Pool,
+	rdb *goredis.Client,
+	clk clock.Clock,
+	store storage.ObjectStore,
 ) http.Handler {
 	if clk == nil {
 		clk = clock.RealClock{}
@@ -63,6 +90,13 @@ func NewRouter(
 	adminSvc := admin.NewService(pool, q, sysSvc, sysSvc, authSvc, clk)
 	adminHandler := admin.NewHandler(adminSvc)
 
+	qEngine := question.NewDefaultRegistry()
+	quizSvc := quiz.NewService(pool, q, qEngine, clk)
+	quizHandler := quiz.NewHandler(quizSvc)
+
+	mediaSvc := media.NewService(q, store, cfg.MinIOBucket)
+	mediaHandler := media.NewHandler(mediaSvc)
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
@@ -74,6 +108,8 @@ func NewRouter(
 		sysHandler.RegisterRoutes(api)
 		authHandler.RegisterRoutes(api)
 		adminHandler.RegisterRoutes(api, authMW)
+		quizHandler.RegisterRoutes(api, authMW)
+		mediaHandler.RegisterRoutes(api, r, authMW)
 	})
 
 	return r
@@ -165,7 +201,13 @@ func runServe(cfg config.Config, log *slog.Logger) {
 	}
 	defer func() { _ = rdb.Close() }()
 
-	router := NewRouter(cfg, log, pool, rdb, clock.RealClock{})
+	store, err := storage.NewMinIOStore(cfg)
+	if err != nil {
+		log.Error("init minio object store failed", "error", err)
+		os.Exit(1)
+	}
+
+	router := NewRouterWithStorage(cfg, log, pool, rdb, clock.RealClock{}, store)
 	srv := &http.Server{
 		Addr:              cfg.ServerAddr,
 		Handler:           router,

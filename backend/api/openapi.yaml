@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: Cobham Quiz Platform API (Phase 1)
-  version: 1.0.0
+  title: Cobham Quiz Platform API
+  version: 2.0.0
   description: >
-    Single Source of Truth REST contract for Phase 1 Foundation, Auth, System Discovery, and Admin Governance.
+    Single Source of Truth REST contract for Phase 1 Foundation/Auth/Admin and Phase 2 Quiz Builder, 6-Type Question Engine, JSON Import/Export, and MinIO Media Assets.
     All error responses use machine-readable codes and metadata translated by the client i18n dictionary.
 servers:
   - url: /api/v1
@@ -12,6 +12,8 @@ tags:
   - name: System
   - name: Auth
   - name: Admin
+  - name: Quiz
+  - name: Media
 paths:
   /healthz:
     get:
@@ -559,6 +561,541 @@ paths:
                     items:
                       $ref: "#/components/schemas/AuditLogItem"
 
+  /quizzes:
+    get:
+      tags: [Quiz]
+      summary: List quizzes with category, tag, search, ownership, visibility, and pagination filters
+      parameters:
+        - in: query
+          name: category
+          schema:
+            type: string
+        - in: query
+          name: tag
+          schema:
+            type: string
+        - in: query
+          name: search
+          schema:
+            type: string
+        - in: query
+          name: mine
+          schema:
+            type: boolean
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Paginated quiz summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [quizzes, total, limit, offset]
+                properties:
+                  quizzes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/QuizSummary"
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+    post:
+      tags: [Quiz]
+      summary: Create a new draft quiz (requires can_create_quiz capability)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizMetadataInput"
+      responses:
+        "201":
+          description: Draft quiz created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSummaryResponse"
+        "403":
+          description: Missing can_create_quiz capability (ERR_FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /quizzes/import:
+    post:
+      tags: [Quiz]
+      summary: Atomically validate and import a Cobham Portable v1 or legacy questions.json quiz
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PortableQuizPayload"
+      responses:
+        "201":
+          description: Quiz imported into draft workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EditorQuizDetailResponse"
+        "400":
+          description: Validation or question invariant failure (ERR_QUESTION_INVALID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /quizzes/{id}:
+    get:
+      tags: [Quiz]
+      summary: Fetch quiz detail in sanitized public mode or owner-only editor mode (?view=editor)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: view
+          schema:
+            type: string
+            enum: [public, editor]
+      responses:
+        "200":
+          description: Quiz details with answer_schema stripped in public mode
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/PublicQuizDetailResponse"
+                  - $ref: "#/components/schemas/EditorQuizDetailResponse"
+        "403":
+          description: Unauthorized editor or private quiz access
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      tags: [Quiz]
+      summary: Update quiz metadata (owner or admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizMetadataInput"
+      responses:
+        "200":
+          description: Quiz updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSummaryResponse"
+    delete:
+      tags: [Quiz]
+      summary: Delete a quiz (owner or admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Quiz deleted
+
+  /quizzes/{id}/publish:
+    post:
+      tags: [Quiz]
+      summary: Publish a quiz after validating >= 1 active valid question
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Quiz published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSummaryResponse"
+        "400":
+          description: Quiz has 0 active valid questions (ERR_QUIZ_NOT_PUBLISHABLE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /quizzes/{id}/duplicate:
+    post:
+      tags: [Quiz]
+      summary: Clone a quiz, topics, and non-deleted questions into caller's draft workspace
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          description: Quiz duplicated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizSummaryResponse"
+        "403":
+          description: Cloning disabled (ERR_QUIZ_CLONE_DISABLED / ERR_FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /quizzes/{id}/export:
+    get:
+      tags: [Quiz]
+      summary: Export full portable JSON quiz definition (owner or admin only)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: PortableQuizPayload JSON including answer schemas and explanations
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortableQuizPayload"
+        "403":
+          description: Non-owner export forbidden (ERR_FORBIDDEN)
+
+  /quizzes/{id}/preview-evaluate:
+    post:
+      tags: [Quiz]
+      summary: Dry-run grade one answer in Quiz Builder preview mode (owner or admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionId, submission]
+              properties:
+                questionId:
+                  type: string
+                  format: uuid
+                submission:
+                  type: object
+                  additionalProperties: true
+      responses:
+        "200":
+          description: Deterministic evaluation result with explanation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewEvaluationResult"
+
+  /quizzes/{id}/topics:
+    post:
+      tags: [Quiz]
+      summary: Create an ordered topic inside a quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopicInput"
+      responses:
+        "201":
+          description: Topic created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopicResponse"
+
+  /quizzes/{id}/topics/{topicId}:
+    patch:
+      tags: [Quiz]
+      summary: Update topic title or description
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopicInput"
+      responses:
+        "200":
+          description: Topic updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopicResponse"
+    delete:
+      tags: [Quiz]
+      summary: Delete a topic while preserving its questions uncategorized
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: path
+          name: topicId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Topic deleted
+
+  /quizzes/{id}/questions:
+    post:
+      tags: [Quiz]
+      summary: Validate and create a new question of any supported MVP type
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "201":
+          description: Question created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionResponse"
+        "400":
+          description: Invalid question schema (ERR_QUESTION_INVALID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /quizzes/{id}/questions/reorder:
+    put:
+      tags: [Quiz]
+      summary: Persist ordered question sequence [0..N-1]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionIds]
+              properties:
+                questionIds:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        "200":
+          description: Reordered active questions returned
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questions]
+                properties:
+                  questions:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EditorQuestion"
+
+  /questions/{id}:
+    patch:
+      tags: [Quiz]
+      summary: Update an existing active question (owner or admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "200":
+          description: Question updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuestionResponse"
+    delete:
+      tags: [Quiz]
+      summary: Soft-delete a question (sets deleted_at; demotes published quiz if 0 remain)
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Question soft-deleted
+
+  /media/upload:
+    post:
+      tags: [Media]
+      summary: Upload a validated image/audio/video file (<= 10 MiB, magic-byte checked) to MinIO
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Uploaded MediaAsset with relative /media/{id} URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAssetResponse"
+        "413":
+          description: File exceeds 10 MiB limit (ERR_MEDIA_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "415":
+          description: Disallowed or spoofed MIME signature (ERR_MEDIA_UNSUPPORTED_TYPE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /media/{id}:
+    get:
+      tags: [Media]
+      summary: Stream uploaded media asset from MinIO with X-Content-Type-Options nosniff
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Binary media stream
+        "404":
+          description: Media asset not found
+
 components:
   securitySchemes:
     bearerAuth:
@@ -591,6 +1128,11 @@ components:
                 - ERR_ANONYMOUS_SOLO_DISABLED
                 - ERR_CANNOT_DEMOTE_LAST_ADMIN
                 - ERR_INVALID_CREDENTIALS
+                - ERR_QUESTION_INVALID
+                - ERR_QUIZ_NOT_PUBLISHABLE
+                - ERR_QUIZ_CLONE_DISABLED
+                - ERR_MEDIA_TOO_LARGE
+                - ERR_MEDIA_UNSUPPORTED_TYPE
                 - ERR_INTERNAL
             params:
               type: object
@@ -872,3 +1414,364 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    QuestionType:
+      type: string
+      enum: [single_choice, multiple_choice, true_false, short_answer, fill_blank, matching]
+
+    QuestionSettings:
+      type: object
+      properties:
+        difficulty:
+          type: string
+          default: medium
+        basePoints:
+          type: integer
+          default: 100
+        timeLimit:
+          type: integer
+          default: 30
+        partialCredit:
+          type: boolean
+          default: false
+
+    QuizMetadataInput:
+      type: object
+      required: [title]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        categorySlug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          type: string
+          enum: [public, unlisted, private]
+        allowClone:
+          type: boolean
+        defaultRules:
+          type: object
+          additionalProperties: true
+
+    QuestionInput:
+      type: object
+      required: [type, content, answerSchema]
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/QuestionType"
+        content:
+          type: object
+          additionalProperties: true
+        answerSchema:
+          type: object
+          additionalProperties: true
+        settings:
+          $ref: "#/components/schemas/QuestionSettings"
+        explanation:
+          type: string
+
+    QuizSummary:
+      type: object
+      required: [id, categoryId, categorySlug, categoryName, slug, title, visibility, allowClone, status, topicCount, questionCount]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        ownerUsername:
+          type: string
+        categoryId:
+          type: string
+          format: uuid
+        categorySlug:
+          type: string
+        categoryName:
+          type: string
+        slug:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          type: string
+          enum: [public, unlisted, private]
+        allowClone:
+          type: boolean
+        defaultRules:
+          type: object
+          additionalProperties: true
+        status:
+          type: string
+          enum: [draft, published, archived]
+        topicCount:
+          type: integer
+        questionCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    QuizSummaryResponse:
+      type: object
+      required: [quiz]
+      properties:
+        quiz:
+          $ref: "#/components/schemas/QuizSummary"
+
+    TopicInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+
+    TopicResponse:
+      type: object
+      required: [topic]
+      properties:
+        topic:
+          $ref: "#/components/schemas/QuizTopic"
+
+    QuestionResponse:
+      type: object
+      required: [question]
+      properties:
+        question:
+          $ref: "#/components/schemas/EditorQuestion"
+
+    QuizTopic:
+      type: object
+      required: [id, quizId, orderIndex, title, description, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        orderIndex:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    PublicQuestion:
+      type: object
+      required: [id, quizId, type, content, settings, orderIndex]
+      properties:
+        id:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        topicId:
+          type: string
+          format: uuid
+        type:
+          $ref: "#/components/schemas/QuestionType"
+        content:
+          type: object
+          additionalProperties: true
+        settings:
+          $ref: "#/components/schemas/QuestionSettings"
+        orderIndex:
+          type: integer
+
+    EditorQuestion:
+      allOf:
+        - $ref: "#/components/schemas/PublicQuestion"
+        - type: object
+          required: [answerSchema, explanation, createdAt, updatedAt]
+          properties:
+            answerSchema:
+              type: object
+              additionalProperties: true
+            explanation:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    PublicQuizDetailResponse:
+      type: object
+      required: [quiz]
+      properties:
+        quiz:
+          allOf:
+            - $ref: "#/components/schemas/QuizSummary"
+            - type: object
+              required: [topics, questions]
+              properties:
+                topics:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/QuizTopic"
+                questions:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/PublicQuestion"
+
+    EditorQuizDetailResponse:
+      type: object
+      required: [quiz]
+      properties:
+        quiz:
+          allOf:
+            - $ref: "#/components/schemas/QuizSummary"
+            - type: object
+              required: [topics, questions]
+              properties:
+                topics:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/QuizTopic"
+                questions:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/EditorQuestion"
+
+    PreviewEvaluationResult:
+      type: object
+      required: [questionId, evaluation, explanation, answerSchema]
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        evaluation:
+          type: object
+          required: [isCorrect, correctnessRatio, canonicalKey]
+          properties:
+            isCorrect:
+              type: boolean
+            correctnessRatio:
+              type: number
+            canonicalKey:
+              type: string
+            feedback:
+              type: object
+              additionalProperties: true
+        explanation:
+          type: string
+        answerSchema:
+          type: object
+          additionalProperties: true
+
+    MediaAsset:
+      type: object
+      required: [id, contentType, sizeBytes, url, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        uploaderId:
+          type: string
+          format: uuid
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          format: int64
+        url:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    MediaAssetResponse:
+      type: object
+      required: [asset]
+      properties:
+        asset:
+          $ref: "#/components/schemas/MediaAsset"
+
+    PortableQuestion:
+      type: object
+      required: [type, content, answerSchema]
+      properties:
+        topicIndex:
+          type: integer
+        topicTitle:
+          type: string
+        type:
+          $ref: "#/components/schemas/QuestionType"
+        content:
+          type: object
+          additionalProperties: true
+        answerSchema:
+          type: object
+          additionalProperties: true
+        settings:
+          $ref: "#/components/schemas/QuestionSettings"
+        explanation:
+          type: string
+
+    PortableQuizPayload:
+      type: object
+      required: [title, questions]
+      properties:
+        schemaVersion:
+          type: integer
+          default: 1
+        title:
+          type: string
+        description:
+          type: string
+        categorySlug:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        visibility:
+          type: string
+          enum: [public, unlisted, private]
+        allowClone:
+          type: boolean
+        defaultRules:
+          type: object
+          additionalProperties: true
+        topics:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+              description:
+                type: string
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortableQuestion"
