@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Cobham Quiz Platform API
-  version: 2.0.0
+  version: 3.0.0
   description: >
-    Single Source of Truth REST contract for Phase 1 Foundation/Auth/Admin and Phase 2 Quiz Builder, 6-Type Question Engine, JSON Import/Export, and MinIO Media Assets.
+    Single Source of Truth REST contract covering Phase 1 (Auth/Admin), Phase 2 (Quiz Builder, 6-Type Question Engine, Media), and Phase 3 (Core Game Engine, Scoring Pipeline, Survival, Free-Sheet, Progress Flags & History).
     All error responses use machine-readable codes and metadata translated by the client i18n dictionary.
 servers:
   - url: /api/v1
@@ -14,6 +14,7 @@ tags:
   - name: Admin
   - name: Quiz
   - name: Media
+  - name: Game
 paths:
   /healthz:
     get:
@@ -1096,12 +1097,425 @@ paths:
         "404":
           description: Media asset not found
 
+  /game-modes:
+    get:
+      tags: [Game]
+      summary: List registered Solo game modes, rule defaults, and capabilities
+      responses:
+        "200":
+          description: Ordered list of registered game mode descriptors
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [modes]
+                properties:
+                  modes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/GameModeDescriptor"
+
+  /sessions:
+    post:
+      tags: [Game]
+      summary: Create an immutable game session snapshot for a solo player
+      security:
+        - {}
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSessionRequest"
+      responses:
+        "201":
+          description: Created solo game session (also sets HttpOnly cobham_solo_token cookie for anonymous/guest runs)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateSessionResponse"
+        "400":
+          description: Invalid rules, unknown mode, or no matching questions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Anonymous solo disabled or quiz restricted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/history:
+    get:
+      tags: [Game]
+      summary: List paginated solo session history for the authenticated registered user
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: mode
+          schema:
+            type: string
+        - in: query
+          name: status
+          schema:
+            type: string
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 20
+        - in: query
+          name: offset
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: Paginated session history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameHistoryResult"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Guest tokens cannot access personal history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/{id}:
+    get:
+      tags: [Game]
+      summary: Fetch live session state snapshot (reconciles expired deadlines atomically)
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Active or completed session snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEnvelope"
+        "403":
+          description: Unauthorized caller or invalid player token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/{id}/drafts:
+    put:
+      tags: [Game]
+      summary: Save or update an editable answer draft in a free_sheet session
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutDraftRequest"
+      responses:
+        "200":
+          description: Updated session snapshot with persisted draft map
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEnvelope"
+        "400":
+          description: Invalid draft payload or session is not free_sheet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Question already locked, session paused/completed, or player eliminated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/{id}/answers:
+    post:
+      tags: [Game]
+      summary: Submit an idempotent answer for evaluation and scoring
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitAnswerRequest"
+      responses:
+        "200":
+          description: Graded turn outcome and updated session snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmitAnswerOutcome"
+        "409":
+          description: Question expired, session paused/completed, idempotency conflict, or player eliminated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/{id}/next:
+    post:
+      tags: [Game]
+      summary: Advance past settled immediate feedback or skip current question
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                skip:
+                  type: boolean
+                  default: false
+      responses:
+        "200":
+          description: Refreshed session snapshot at next question or completed state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEnvelope"
+        "409":
+          description: Session completed/paused or player eliminated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/{id}/pause:
+    post:
+      tags: [Game]
+      summary: Pause an active session when permitted by rules
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Paused session snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEnvelope"
+        "403":
+          description: Pausing disallowed by mode rules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /sessions/{id}/resume:
+    post:
+      tags: [Game]
+      summary: Resume a paused session and restore authoritative timers
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Resumed session snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEnvelope"
+
+  /sessions/{id}/finish:
+    post:
+      tags: [Game]
+      summary: Finalize session early, batch-grade free_sheet drafts, and generate analytics
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Completed session snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionEnvelope"
+
+  /sessions/{id}/result:
+    get:
+      tags: [Game]
+      summary: Fetch finalized summary, topic analytics, and ordered question reviews
+      security:
+        - bearerAuth: []
+        - playerTokenHeader: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Completed session analytics detail
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [result]
+                properties:
+                  result:
+                    $ref: "#/components/schemas/GameResultDetail"
+        "409":
+          description: Session not yet completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /progress/questions/{questionId}/flag:
+    post:
+      tags: [Game]
+      summary: Toggle persistent bookmark flag on an accessible source question
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: questionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [flagged]
+              properties:
+                flagged:
+                  type: boolean
+      responses:
+        "200":
+          description: Updated flag state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [questionId, flagged]
+                properties:
+                  questionId:
+                    type: string
+                    format: uuid
+                  flagged:
+                    type: boolean
+
+  /quizzes/{id}/progress-summary:
+    get:
+      tags: [Game]
+      summary: Get user wrong, flagged, union, and mastered question counts for a quiz
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Quiz mastery progress summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [summary]
+                properties:
+                  summary:
+                    $ref: "#/components/schemas/QuizProgressSummary"
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    playerTokenHeader:
+      type: apiKey
+      in: header
+      name: X-Session-Player-Token
 
   schemas:
     ErrorEnvelope:
@@ -1133,6 +1547,13 @@ components:
                 - ERR_QUIZ_CLONE_DISABLED
                 - ERR_MEDIA_TOO_LARGE
                 - ERR_MEDIA_UNSUPPORTED_TYPE
+                - ERR_GAME_MODE_NOT_FOUND
+                - ERR_SESSION_COMPLETED
+                - ERR_SESSION_PAUSED
+                - ERR_SESSION_NOT_PAUSED
+                - ERR_QUESTION_EXPIRED
+                - ERR_NO_MATCHING_QUESTIONS
+                - ERR_PLAYER_ELIMINATED
                 - ERR_INTERNAL
             params:
               type: object
@@ -1775,3 +2196,637 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PortableQuestion"
+
+    SessionRules:
+      type: object
+      properties:
+        questionLimit:
+          type: integer
+        topicIds:
+          type: array
+          items:
+            type: string
+        reviewFilter:
+          type: string
+          enum: [all, wrong, flagged, wrong_or_flagged]
+        navigationMode:
+          type: string
+          enum: [sequential_locked, free_sheet]
+        allowAnswerChange:
+          type: boolean
+        revealTiming:
+          type: string
+          enum: [immediate, on_question_end, on_game_end]
+        maxLives:
+          type: integer
+        stopOnLastSurvivor:
+          type: boolean
+        shuffleQuestions:
+          type: boolean
+        shuffleOptions:
+          type: boolean
+        questionTimeLimitSec:
+          type: integer
+        globalTimeLimitSec:
+          type: integer
+        speedBonusEnabled:
+          type: boolean
+        speedBonusMax:
+          type: integer
+        streakBonusEnabled:
+          type: boolean
+        streakStepBonus:
+          type: integer
+        streakMaxCap:
+          type: integer
+        difficultyMultiplier:
+          type: boolean
+        negativePenalty:
+          type: integer
+        minScore:
+          type: integer
+        immediateFeedback:
+          type: boolean
+        allowPause:
+          type: boolean
+        allowSkip:
+          type: boolean
+
+    ModeCapabilities:
+      type: object
+      required:
+        - usesPerQuestionTimer
+        - usesGlobalTimer
+        - supportsTopicFilter
+        - supportsReviewFilter
+        - supportsPause
+        - supportsSkip
+        - supportsImmediateReview
+        - supportsScoring
+        - supportsSurvival
+        - supportsFreeSheet
+      properties:
+        usesPerQuestionTimer:
+          type: boolean
+        usesGlobalTimer:
+          type: boolean
+        supportsTopicFilter:
+          type: boolean
+        supportsReviewFilter:
+          type: boolean
+        supportsPause:
+          type: boolean
+        supportsSkip:
+          type: boolean
+        supportsImmediateReview:
+          type: boolean
+        supportsScoring:
+          type: boolean
+        supportsSurvival:
+          type: boolean
+        supportsFreeSheet:
+          type: boolean
+
+    GameModeDescriptor:
+      type: object
+      required: [id, group, nameKey, descriptionKey, defaultRules, capabilities]
+      properties:
+        id:
+          type: string
+        group:
+          type: string
+        nameKey:
+          type: string
+        descriptionKey:
+          type: string
+        defaultRules:
+          $ref: "#/components/schemas/SessionRules"
+        capabilities:
+          $ref: "#/components/schemas/ModeCapabilities"
+
+    ScoreDelta:
+      type: object
+      required: [component, delta]
+      properties:
+        component:
+          type: string
+        delta:
+          type: integer
+
+    GameQuestionDTO:
+      type: object
+      required: [id, topicTitle, orderIndex, type, content, settings, isFlagged]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceQuestionId:
+          type: string
+          format: uuid
+        topicId:
+          type: string
+          format: uuid
+        topicTitle:
+          type: string
+        orderIndex:
+          type: integer
+        type:
+          $ref: "#/components/schemas/QuestionType"
+        content:
+          type: object
+          additionalProperties: true
+        settings:
+          $ref: "#/components/schemas/QuestionSettings"
+        isFlagged:
+          type: boolean
+
+    GamePlayerState:
+      type: object
+      required: [id, displayName, status, remainingLives, score, streak, bestStreak, correctCount, answeredCount, totalLatencyMs]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        status:
+          type: string
+        remainingLives:
+          type: integer
+        score:
+          type: integer
+        streak:
+          type: integer
+        bestStreak:
+          type: integer
+        correctCount:
+          type: integer
+        answeredCount:
+          type: integer
+        totalLatencyMs:
+          type: integer
+          format: int64
+
+    AnsweredSummaryItem:
+      type: object
+      required: [sessionQuestionId, orderIndex, skipped, timedOut, isCorrect, correctnessRatio, pointsAwarded]
+      properties:
+        sessionQuestionId:
+          type: string
+          format: uuid
+        orderIndex:
+          type: integer
+        skipped:
+          type: boolean
+        timedOut:
+          type: boolean
+        isCorrect:
+          type: boolean
+        correctnessRatio:
+          type: number
+        pointsAwarded:
+          type: integer
+
+    CurrentQuestionFeedback:
+      type: object
+      required: [sessionQuestionId, evaluation, pointsAwarded, scoreBreakdown]
+      properties:
+        sessionQuestionId:
+          type: string
+          format: uuid
+        evaluation:
+          type: object
+          required: [isCorrect, correctnessRatio]
+          properties:
+            isCorrect:
+              type: boolean
+            correctnessRatio:
+              type: number
+        pointsAwarded:
+          type: integer
+        scoreBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreDelta"
+        answerSchema:
+          type: object
+          additionalProperties: true
+        explanation:
+          type: string
+
+    GameSessionSnapshot:
+      type: object
+      required:
+        - id
+        - quizTitle
+        - mode
+        - rules
+        - capabilities
+        - status
+        - version
+        - currentQuestionIndex
+        - totalQuestions
+        - awaitingNext
+        - hasMoreQuestions
+        - serverNow
+        - pausedRemainingMs
+        - player
+        - answeredHistory
+      properties:
+        id:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        quizTitle:
+          type: string
+        mode:
+          type: string
+        rules:
+          $ref: "#/components/schemas/SessionRules"
+        capabilities:
+          $ref: "#/components/schemas/ModeCapabilities"
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        currentQuestionIndex:
+          type: integer
+        totalQuestions:
+          type: integer
+        awaitingNext:
+          type: boolean
+        hasMoreQuestions:
+          type: boolean
+        serverNow:
+          type: string
+          format: date-time
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        questionStartedAt:
+          type: string
+          format: date-time
+        questionDeadlineAt:
+          type: string
+          format: date-time
+        sessionDeadlineAt:
+          type: string
+          format: date-time
+        pausedRemainingMs:
+          type: integer
+        player:
+          $ref: "#/components/schemas/GamePlayerState"
+        currentQuestion:
+          $ref: "#/components/schemas/GameQuestionDTO"
+        currentQuestionFeedback:
+          $ref: "#/components/schemas/CurrentQuestionFeedback"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameQuestionDTO"
+        drafts:
+          type: object
+          additionalProperties: true
+        checkedFeedback:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/CurrentQuestionFeedback"
+        answeredHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnsweredSummaryItem"
+
+    SessionEnvelope:
+      type: object
+      required: [session]
+      properties:
+        session:
+          $ref: "#/components/schemas/GameSessionSnapshot"
+
+    CreateSessionRequest:
+      type: object
+      required: [quizId, mode]
+      properties:
+        quizId:
+          type: string
+          format: uuid
+        mode:
+          type: string
+        displayName:
+          type: string
+        rules:
+          $ref: "#/components/schemas/SessionRules"
+
+    CreateSessionResponse:
+      type: object
+      required: [session]
+      properties:
+        session:
+          $ref: "#/components/schemas/GameSessionSnapshot"
+        playerToken:
+          type: string
+
+    PutDraftRequest:
+      type: object
+      required: [sessionQuestionId, submission]
+      properties:
+        sessionQuestionId:
+          type: string
+          format: uuid
+        submission:
+          type: object
+          additionalProperties: true
+
+    SubmitAnswerRequest:
+      type: object
+      required: [sessionQuestionId, submission]
+      properties:
+        sessionQuestionId:
+          type: string
+          format: uuid
+        idempotencyKey:
+          type: string
+        submission:
+          type: object
+          additionalProperties: true
+
+    SubmitAnswerOutcome:
+      type: object
+      required: [idempotentReplay, sessionQuestionId, pointsAwarded, scoreBreakdown, session]
+      properties:
+        idempotentReplay:
+          type: boolean
+        sessionQuestionId:
+          type: string
+          format: uuid
+        pointsAwarded:
+          type: integer
+        scoreBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreDelta"
+        evaluation:
+          type: object
+          additionalProperties: true
+        answerSchema:
+          type: object
+          additionalProperties: true
+        explanation:
+          type: string
+        session:
+          $ref: "#/components/schemas/GameSessionSnapshot"
+
+    GameResultSummary:
+      type: object
+      required:
+        - totalQuestions
+        - answeredCount
+        - correctCount
+        - partialCount
+        - incorrectCount
+        - skippedCount
+        - timedOutCount
+        - unansweredCount
+        - score
+        - maxPossibleScore
+        - accuracyPercent
+        - bestStreak
+        - totalLatencyMs
+        - avgLatencyMs
+        - durationSec
+        - rank
+        - eliminated
+      properties:
+        totalQuestions:
+          type: integer
+        answeredCount:
+          type: integer
+        correctCount:
+          type: integer
+        partialCount:
+          type: integer
+        incorrectCount:
+          type: integer
+        skippedCount:
+          type: integer
+        timedOutCount:
+          type: integer
+        unansweredCount:
+          type: integer
+        score:
+          type: integer
+        maxPossibleScore:
+          type: integer
+        accuracyPercent:
+          type: number
+        bestStreak:
+          type: integer
+        totalLatencyMs:
+          type: integer
+          format: int64
+        avgLatencyMs:
+          type: integer
+        durationSec:
+          type: integer
+        rank:
+          type: string
+        eliminated:
+          type: boolean
+
+    TopicBreakdownItem:
+      type: object
+      required: [topicTitle, totalQuestions, answeredCount, correctCount, accuracyPercent, avgLatencyMs, pointsEarned]
+      properties:
+        topicId:
+          type: string
+          format: uuid
+        topicTitle:
+          type: string
+        totalQuestions:
+          type: integer
+        answeredCount:
+          type: integer
+        correctCount:
+          type: integer
+        accuracyPercent:
+          type: number
+        avgLatencyMs:
+          type: integer
+        pointsEarned:
+          type: integer
+
+    QuestionReviewItem:
+      type: object
+      required:
+        - sessionQuestionId
+        - orderIndex
+        - topicTitle
+        - type
+        - content
+        - answerSchema
+        - settings
+        - explanation
+        - answered
+        - skipped
+        - timedOut
+        - isCorrect
+        - correctnessRatio
+        - latencyMs
+        - pointsAwarded
+        - isFlagged
+      properties:
+        sessionQuestionId:
+          type: string
+          format: uuid
+        sourceQuestionId:
+          type: string
+          format: uuid
+        orderIndex:
+          type: integer
+        topicId:
+          type: string
+          format: uuid
+        topicTitle:
+          type: string
+        type:
+          $ref: "#/components/schemas/QuestionType"
+        content:
+          type: object
+          additionalProperties: true
+        answerSchema:
+          type: object
+          additionalProperties: true
+        settings:
+          $ref: "#/components/schemas/QuestionSettings"
+        explanation:
+          type: string
+        answered:
+          type: boolean
+        skipped:
+          type: boolean
+        timedOut:
+          type: boolean
+        submission:
+          type: object
+          additionalProperties: true
+        isCorrect:
+          type: boolean
+        correctnessRatio:
+          type: number
+        latencyMs:
+          type: integer
+        pointsAwarded:
+          type: integer
+        isFlagged:
+          type: boolean
+        scoreBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreDelta"
+
+    GameResultDetail:
+      type: object
+      required: [sessionId, quizTitle, mode, rules, status, summary, topicBreakdown, questionReviews]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        quizTitle:
+          type: string
+        mode:
+          type: string
+        rules:
+          $ref: "#/components/schemas/SessionRules"
+        status:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        summary:
+          $ref: "#/components/schemas/GameResultSummary"
+        topicBreakdown:
+          type: array
+          items:
+            $ref: "#/components/schemas/TopicBreakdownItem"
+        questionReviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuestionReviewItem"
+
+    GameHistoryItem:
+      type: object
+      required: [sessionId, quizTitle, mode, status, score, accuracyPercent, correctCount, answeredCount, totalQuestions, createdAt]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        quizTitle:
+          type: string
+        mode:
+          type: string
+        status:
+          type: string
+        score:
+          type: integer
+        accuracyPercent:
+          type: number
+        correctCount:
+          type: integer
+        answeredCount:
+          type: integer
+        totalQuestions:
+          type: integer
+        rank:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    GameHistoryResult:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameHistoryItem"
+        total:
+          type: integer
+          format: int64
+
+    QuizProgressSummary:
+      type: object
+      required: [quizId, wrongCount, flaggedCount, wrongOrFlaggedCount, masteredCount]
+      properties:
+        quizId:
+          type: string
+          format: uuid
+        wrongCount:
+          type: integer
+        flaggedCount:
+          type: integer
+        wrongOrFlaggedCount:
+          type: integer
+        masteredCount:
+          type: integer
