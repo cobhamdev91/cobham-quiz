@@ -197,7 +197,7 @@ async function handleCaptainLock(): Promise<void> {
 
       <GameTimerBar
         v-if="sess?.questionDeadlineAt && roundPhase === 'question_active'"
-        :label="t('room.arena.submittedCount', { count: snap.submittedCount, total: snap.activePlayerCount })"
+        :label="t('game.hud.questionTimerLabel')"
         :started-at="sess.questionStartedAt"
         :deadline-at="sess.questionDeadlineAt"
         :server-now="alignedServerNow"
@@ -227,11 +227,11 @@ async function handleCaptainLock(): Promise<void> {
       </div>
     </div>
 
-    <!-- Live Quiz / Host Presenter Console -->
-    <div v-if="isHost && (isLiveQuiz || !room.hostParticipates)" class="gba-dialog space-y-3 p-4">
+    <!-- Live Quiz / Host Presenter & Match Controls -->
+    <div v-if="isHost" class="gba-dialog space-y-3 p-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="font-pixel text-xl font-bold text-[#1E293B]">
-          {{ t('room.arena.hostPresenterMode') }}
+          {{ isLiveQuiz || !room.hostParticipates ? t('room.arena.hostPresenterMode') : t('room.lobby.roleHost') }}
         </span>
         <div class="flex flex-wrap gap-2">
           <button
@@ -244,7 +244,7 @@ async function handleCaptainLock(): Promise<void> {
             <span>{{ t('room.arena.revealBtn') }}</span>
           </button>
           <button
-            v-if="roundPhase === 'question_ended'"
+            v-if="roundPhase === 'question_ended' && (isLiveQuiz || !room.hostParticipates)"
             type="button"
             class="gba-btn gba-btn-primary"
             @click="roomStore.nextQuestion(room.id)"

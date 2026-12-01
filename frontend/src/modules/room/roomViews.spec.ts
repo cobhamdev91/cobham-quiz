@@ -280,6 +280,9 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
 
     const wrapper = mount(MultiplayerArenaPanel)
     expect(wrapper.text()).toContain('PlayerRed2: hn')
+    expect(wrapper.text()).toContain('Thời gian câu này')
+    expect(wrapper.text()).toContain('Kết thúc sớm')
+    expect(wrapper.findAll('button').find((b) => b.text().includes('Hiện đáp án'))).toBeUndefined()
 
     const sigBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Chắc chắn')!
     await sigBtn.trigger('click')
