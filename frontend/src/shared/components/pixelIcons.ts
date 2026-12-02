@@ -16,6 +16,9 @@ export const PIXEL_ICON_NAMES = [
   'cursor',
 ] as const
 
+/**
+ * Supported sprite keys inside `PIXEL_ICON_SPRITES`.
+ */
 export type PixelIconName = (typeof PIXEL_ICON_NAMES)[number]
 
 /**

@@ -7,8 +7,11 @@
   --cb-px-bg-header: #132038;
   --cb-px-bg-card: #111c30;
   --cb-px-bg-hover: #172742;
+  --cb-px-bg-active: #1a2d4d;
+  --cb-px-bg-muted: #0b1220;
   --cb-px-border-steel: #33507a;
   --cb-px-border-hi: #5b82b8;
+  --cb-px-steel-hi: #5b82b8;
   --cb-px-border-lo: #04070e;
 
   --cb-px-emerald: #34f59a;
@@ -272,6 +275,12 @@
   box-shadow: inset 0 2px 0 var(--cb-px-cyan), 2px 2px 0 var(--cb-px-border-lo);
 }
 
+.cb-tab-inactive {
+  border-color: var(--cb-px-border-steel);
+  background-color: var(--cb-px-bg-deep);
+  color: var(--cb-px-muted);
+}
+
 /* Progress track & stepped fill */
 .cb-progress-track {
   height: 14px;
@@ -319,14 +328,6 @@
   border-radius: 0;
   background-color: var(--cb-px-emerald-bg);
   color: var(--cb-px-emerald);
-  box-shadow: 3px 3px 0 var(--cb-px-border-lo);
-}
-
-.cb-alert-info {
-  border: 2px solid var(--cb-px-cyan-border);
-  border-radius: 0;
-  background-color: var(--cb-px-cyan-bg);
-  color: var(--cb-px-cyan);
   box-shadow: 3px 3px 0 var(--cb-px-border-lo);
 }
 

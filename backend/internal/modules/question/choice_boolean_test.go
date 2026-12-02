@@ -326,3 +326,46 @@ func TestTrueFalseHandler(t *testing.T) {
 	_, err = reg.Evaluate(contracts.QuestionTypeTrueFalse, answer, contracts.QuestionSettings{}, json.RawMessage(`{}`))
 	assertQuestionInvalid(t, err)
 }
+
+func TestMediaURLValidation(t *testing.T) {
+	reg := question.NewDefaultRegistry()
+	badURLs := []string{
+		"",
+		"javascript:alert(1)",
+		"data:image/svg+xml,<svg onload=alert(1)>",
+		"data:text/html,<script>alert(1)</script>",
+		"//evil.example.com/payload.png",
+		"/media/../../etc/passwd",
+		"file:///etc/passwd",
+	}
+
+	for _, bad := range badURLs {
+		rawBad, _ := json.Marshal(bad)
+		assertQuestionInvalid(t, reg.ValidateDefinition(
+			contracts.QuestionTypeSingleChoice,
+			json.RawMessage(`{"text":"Stem","media":[{"mediaId":"m1","type":"image/png","url":`+string(rawBad)+`}],"options":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}`),
+			json.RawMessage(`{"correctOptionId":"a"}`),
+		))
+		assertQuestionInvalid(t, reg.ValidateDefinition(
+			contracts.QuestionTypeMultipleChoice,
+			json.RawMessage(`{"text":"Stem","options":[{"id":"a","text":"A","media":{"type":"image/png","url":`+string(rawBad)+`}},{"id":"b","text":"B"}]}`),
+			json.RawMessage(`{"correctOptionIds":["a"]}`),
+		))
+		assertQuestionInvalid(t, reg.ValidateDefinition(
+			contracts.QuestionTypeTrueFalse,
+			json.RawMessage(`{"text":"Stem","media":[{"type":"image/png","url":`+string(rawBad)+`}]}`),
+			json.RawMessage(`{"correctValue":true}`),
+		))
+	}
+
+	for _, good := range []string{"/media/550e8400-e29b-41d4-a716-446655440000", "/api/v1/media/abc", "https://cdn.example.com/img.png"} {
+		rawGood, _ := json.Marshal(good)
+		if err := reg.ValidateDefinition(
+			contracts.QuestionTypeTrueFalse,
+			json.RawMessage(`{"text":"Stem","media":[{"type":"image/png","url":`+string(rawGood)+`}]}`),
+			json.RawMessage(`{"correctValue":true}`),
+		); err != nil {
+			t.Fatalf("expected valid media url %q to pass: %v", good, err)
+		}
+	}
+}

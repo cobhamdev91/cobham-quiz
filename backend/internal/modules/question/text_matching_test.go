@@ -298,3 +298,22 @@ func TestMatchingHandler_DistractorsAndShuffle(t *testing.T) {
 		t.Fatalf("expected trimmed matching canonical key l1=r1|l2=r2|l3=r3, got %q", keyWithSpaces)
 	}
 }
+
+func TestTextAndMatchingMediaURLValidation(t *testing.T) {
+	reg := question.NewDefaultRegistry()
+	assertQuestionInvalid(t, reg.ValidateDefinition(
+		contracts.QuestionTypeShortAnswer,
+		json.RawMessage(`{"text":"Q","media":[{"type":"image/png","url":"javascript:alert(1)"}]}`),
+		json.RawMessage(`{"acceptedAnswers":["ok"]}`),
+	))
+	assertQuestionInvalid(t, reg.ValidateDefinition(
+		contracts.QuestionTypeFillBlank,
+		json.RawMessage(`{"template":"Fill {{b1}}","media":[{"type":"image/png","url":"data:text/html,hi"}]}`),
+		json.RawMessage(`{"blanks":{"b1":{"acceptedAnswers":["ok"]}}}`),
+	))
+	assertQuestionInvalid(t, reg.ValidateDefinition(
+		contracts.QuestionTypeMatching,
+		json.RawMessage(`{"text":"Match","leftItems":[{"id":"l1","text":"L1","media":{"type":"image/png","url":"//evil.test/x.png"}},{"id":"l2","text":"L2"}],"rightItems":[{"id":"r1","text":"R1"},{"id":"r2","text":"R2"}]}`),
+		json.RawMessage(`{"pairs":{"l1":"r1","l2":"r2"}}`),
+	))
+}

@@ -222,6 +222,10 @@ describe('AdminDashboardView', () => {
     await wrapper.get('[data-testid="toggle-status-admin-1"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain(t('ERR_CANNOT_DEMOTE_LAST_ADMIN'))
+
+    // Mobile cards (<md) include revokeSessions and resetPassword parity
+    expect(wrapper.find('[data-testid="mobile-revoke-user-2"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="mobile-reset-user-2"]').exists()).toBe(true)
     wrapper.unmount()
   })
 
@@ -288,6 +292,7 @@ describe('AdminDashboardView', () => {
       name: 'Học tập & Nghiên cứu',
       orderIndex: 5,
     })
+    expect(wrapper.find('[data-testid="mobile-edit-category-cat-1"]').exists()).toBe(true)
   })
 
   it('applies .cb-tab-active on selected tabs with SFX and keeps reset-password inline (.cb-panel-muted) while create-user uses CyberModal (.cb-dialog)', async () => {

@@ -346,20 +346,26 @@ export const useRoomStore = defineStore('room', () => {
     }
   }
 
+  async function executeRoomAction<T>(action: () => Promise<T>): Promise<T> {
+    errorMessage.value = null
+    try {
+      return await action()
+    } catch (err) {
+      errorMessage.value = formatErrorMessage(err)
+      throw err
+    }
+  }
+
   /** Updates room networkMode or passcode settings while waiting in lobby. */
   async function updateRoom(
     roomId: string,
     body: { networkMode?: 'lan' | 'public'; passcode?: string; clearPasscode?: boolean },
   ): Promise<PublicRoomSnapshot> {
-    errorMessage.value = null
-    try {
+    return executeRoomAction(async () => {
       const snap = await apiClient.patch<PublicRoomSnapshot>(`/rooms/${roomId}`, body, { headers: roomHeaders(roomId) })
       applySnapshot(snap)
       return snap
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
   /** Toggles room lock, late join, or team swap locks. */
@@ -367,95 +373,87 @@ export const useRoomStore = defineStore('room', () => {
     roomId: string,
     body: { isLocked?: boolean; allowLateJoin?: boolean; teamsLocked?: boolean },
   ): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/lock`, body, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/lock`, body, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
   /** Kicks a participant out of roomId cleanly. */
   async function kickMember(roomId: string, memberId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(
-      `/rooms/${roomId}/kick`,
-      { memberId },
-      { headers: roomHeaders(roomId) },
-    )
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(
+        `/rooms/${roomId}/kick`,
+        { memberId },
+        { headers: roomHeaders(roomId) },
+      )
+      applySnapshot(snap)
+    })
   }
 
   /** Leaves the active room and clears stored room member token. */
   async function leaveRoom(roomId: string): Promise<void> {
-    await apiClient.post(`/rooms/${roomId}/leave`, {}, { headers: roomHeaders(roomId) })
-    writeStorage(`${TOKEN_STORAGE_PREFIX}${roomId}`, null)
-    memberToken.value = null
-    disconnectSocket()
-    activeRoom.value = null
+    await executeRoomAction(async () => {
+      await apiClient.post(`/rooms/${roomId}/leave`, {}, { headers: roomHeaders(roomId) })
+      writeStorage(`${TOKEN_STORAGE_PREFIX}${roomId}`, null)
+      memberToken.value = null
+      disconnectSocket()
+      activeRoom.value = null
+    })
   }
 
   /** Dispatches team creation, assignment, auto-balancing, or captain selection. */
   async function manageTeams(roomId: string, body: ManageTeamsRequest): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/teams`, body, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/teams`, body, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
   /** Starts the multiplayer match from the lobby. */
   async function startMatch(roomId: string): Promise<void> {
-    errorMessage.value = null
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/start`, {}, { headers: roomHeaders(roomId) })
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
   /** Submits an individual player answer for the current round. */
   async function submitAnswer(roomId: string, questionId: string, submission: unknown): Promise<void> {
-    errorMessage.value = null
     const idempotencyKey = `room-${roomId}-${questionId}-${currentMember.value?.id ?? 'm'}`
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(
         `/rooms/${roomId}/answers`,
         { questionId, idempotencyKey, submission },
         { headers: roomHeaders(roomId) },
       )
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
   /** Broadcasts an ephemeral teammate draft during consensus rounds. */
   async function submitTeamDraft(roomId: string, questionId: string, submission: unknown): Promise<void> {
-    errorMessage.value = null
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(
         `/rooms/${roomId}/team-draft`,
         { questionId, submission },
         { headers: roomHeaders(roomId) },
       )
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
   /** Locks in the consensus answer on behalf of the player's team. */
   async function lockTeamAnswer(roomId: string, questionId: string, submission?: unknown): Promise<void> {
-    errorMessage.value = null
     const idempotencyKey = `teamlock-${roomId}-${questionId}-${currentMember.value?.teamId ?? 't'}`
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(
         `/rooms/${roomId}/team-lock`,
         { questionId, idempotencyKey, submission },
         { headers: roomHeaders(roomId) },
       )
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
   /** Emits a canonical quick teammate signal (`signal_sure`, `signal_unsure`, `signal_wait`, `signal_agree`) over WebSocket. */
@@ -465,27 +463,35 @@ export const useRoomStore = defineStore('room', () => {
 
   /** Forces immediate reveal of the active question results (host action). */
   async function revealQuestion(roomId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reveal`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reveal`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
   /** Advances the room to the next question or final screen (host action). */
   async function nextQuestion(roomId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/next`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/next`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
   /** Terminates the match immediately and computes rankings (host action). */
   async function finishMatch(roomId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/finish`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/finish`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
   /** Resets a completed room back to waiting lobby state for replay (host action). */
   async function resetRoom(roomId: string): Promise<void> {
-    lastResult.value = null
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reset`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      lastResult.value = null
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reset`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
   /** Fetches the detailed match leaderboard and question review summary. */

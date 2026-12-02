@@ -114,6 +114,9 @@ func (h *FillBlankHandler) ValidateDefinition(contentRaw, answerRaw json.RawMess
 	if err := decodeJSONStrict(contentRaw, &content, "content"); err != nil {
 		return err
 	}
+	if err := validateMediaRefs(content.Media, "content.media"); err != nil {
+		return err
+	}
 	_, blanks, err := parseFillBlankTemplate(content.Template)
 	if err != nil {
 		return err

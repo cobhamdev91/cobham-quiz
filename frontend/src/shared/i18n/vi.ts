@@ -41,7 +41,7 @@ export const viMessages: Record<string, string> = {
 
   // Brand & navigation
   'app.name': 'Cobham Quiz',
-  'app.tagline': 'Create · Play · Compete · Collaborate',
+  'app.tagline': 'Tạo đề · Tự luyện · Thi đấu · Phòng LAN',
   'nav.home': 'Trang chủ',
   'nav.rooms': 'Phòng chơi',
   'nav.history': 'Lịch sử chơi',
@@ -605,10 +605,6 @@ export const viMessages: Record<string, string> = {
   'room.arena.teamDraftsTitle': 'Thảo luận nội bộ đội',
   'room.arena.lockTeamBtn': 'Đội trưởng: Chốt đáp án chung!',
   'room.arena.signalLabel': 'Tín hiệu nhanh:',
-  'room.arena.signals.sure': 'Chắc chắn',
-  'room.arena.signals.unsure': 'Phân vân',
-  'room.arena.signals.wait': 'Chờ chút',
-  'room.arena.signals.agree': 'Đồng ý',
   'room.arena.eliminatedShort': '(LOẠI)',
   'room.arena.leaderboardTitle': 'Bảng xếp hạng trực tiếp',
   'room.arena.teamLeaderboardTitle': 'Bảng điểm các đội',

@@ -157,7 +157,7 @@ describe('app router guards and sitemap routes', () => {
 
     await router.push('/missing/unknown/route')
     expect(router.currentRoute.value.name).toBe('not-found')
-    expect(router.currentRoute.value.meta.layout).toBe('public')
+    expect(router.currentRoute.value.meta.layout).toBe('error')
   })
 
   it('allows guest callers onto guestOnly /login and /register while redirecting signed-in non-guest users to home', () => {

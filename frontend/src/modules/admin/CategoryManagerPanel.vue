@@ -135,16 +135,59 @@ async function confirmDeleteCategory(): Promise<void> {
             {{ cat.isActive ? t('admin.categories.active') : t('admin.categories.retired') }}
           </span>
         </div>
-        <p class="text-sm font-bold text-[var(--cb-px-text)]">{{ cat.name }}</p>
-        <p class="text-xs text-[var(--cb-px-muted)]">{{ cat.description }}</p>
-        <div class="flex flex-wrap gap-2 pt-1">
-          <button type="button" class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs" @click="handleToggleActive(cat)">
-            {{ t('admin.categories.toggleActive') }}
-          </button>
-          <button type="button" class="cb-btn cb-btn-danger min-h-9 px-3 text-xs" @click="deleteTarget = cat">
-            {{ t('admin.categories.delete') }}
-          </button>
+        <div v-if="editingId === cat.id" class="space-y-2 pt-1">
+          <input
+            v-model="editForm.name"
+            type="text"
+            required
+            :aria-label="t('admin.categories.name')"
+            class="cb-input text-xs"
+          />
+          <input
+            v-model="editForm.description"
+            type="text"
+            :aria-label="t('admin.categories.description')"
+            class="cb-input text-xs"
+          />
+          <input
+            v-model.number="editForm.orderIndex"
+            type="number"
+            min="0"
+            :aria-label="t('admin.categories.order')"
+            class="cb-input cb-hud text-xs"
+          />
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="cb-btn cb-btn-primary min-h-9 px-3 text-xs" @click="saveEdit(cat.id)">
+              <Check class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('admin.categories.save') }}</span>
+            </button>
+            <button type="button" class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs" @click="cancelEdit">
+              <X class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('admin.categories.cancel') }}</span>
+            </button>
+          </div>
         </div>
+        <template v-else>
+          <p class="text-sm font-bold text-[var(--cb-px-text)]">{{ cat.name }}</p>
+          <p class="text-xs text-[var(--cb-px-muted)]">{{ cat.description }}</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button
+              :data-testid="`mobile-edit-category-${cat.id}`"
+              type="button"
+              class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs"
+              @click="startEdit(cat)"
+            >
+              <Pencil class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('admin.categories.edit') }}</span>
+            </button>
+            <button type="button" class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs" @click="handleToggleActive(cat)">
+              {{ t('admin.categories.toggleActive') }}
+            </button>
+            <button type="button" class="cb-btn cb-btn-danger min-h-9 px-3 text-xs" @click="deleteTarget = cat">
+              {{ t('admin.categories.delete') }}
+            </button>
+          </div>
+        </template>
       </article>
     </div>
 

@@ -37,6 +37,7 @@ const quickRoomCode = ref('')
 
 const isRegistered = computed(() => authStore.isAuthenticated && !authStore.isGuest)
 const canCreateQuiz = computed(() => authStore.isAdmin || authStore.hasCapability('can_create_quiz'))
+const hasWorkspaceLinks = computed(() => canCreateQuiz.value || isRegistered.value)
 const identityLabel = computed(() => authStore.user?.username || authStore.user?.guestName || '')
 const roleBadgeLabel = computed(() => (authStore.user ? t(`nav.role.${authStore.user.role}`) : ''))
 const roleBadgeClass = computed(() => {
@@ -86,7 +87,7 @@ async function handleLogout(): Promise<void> {
       <div class="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
-          class="cb-btn cb-btn-ghost min-h-10 min-w-10 px-2 lg:hidden"
+          class="cb-btn cb-btn-ghost min-h-10 min-w-10 px-2 md:hidden"
           :aria-label="mobileDrawerOpen ? t('nav.closeMenu') : t('nav.openMenu')"
           :aria-expanded="mobileDrawerOpen"
           @click="mobileDrawerOpen = !mobileDrawerOpen"
@@ -157,7 +158,7 @@ async function handleLogout(): Promise<void> {
     <!-- Mobile Navigation Slide Drawer -->
     <div
       v-if="mobileDrawerOpen"
-      class="fixed inset-x-0 bottom-14 top-14 z-40 overflow-y-auto border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] p-4 lg:hidden"
+      class="fixed inset-x-0 bottom-14 top-14 z-40 overflow-y-auto border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] p-4 md:hidden"
     >
       <form class="mb-4 flex gap-2" @submit.prevent="submitQuickJoin">
         <input
@@ -208,7 +209,7 @@ async function handleLogout(): Promise<void> {
       <!-- Desktop Left Cyber Rail (232px) -->
       <aside
         data-testid="cyber-sidebar"
-        class="hidden w-[232px] shrink-0 flex-col justify-between border-r-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] p-3 lg:flex"
+        class="hidden w-[232px] shrink-0 flex-col justify-between border-r-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] p-3 md:flex"
       >
         <div class="space-y-5">
           <div class="space-y-1">
@@ -233,7 +234,7 @@ async function handleLogout(): Promise<void> {
             </RouterLink>
           </div>
 
-          <div v-if="authStore.isAuthenticated" class="space-y-1">
+          <div v-if="hasWorkspaceLinks" class="space-y-1">
             <p class="cb-hud px-2 text-[11px] font-bold tracking-wider text-[var(--cb-px-dim)]">
               {{ t('nav.section.workspace') }}
             </p>
@@ -309,7 +310,7 @@ async function handleLogout(): Promise<void> {
         </div>
       </aside>
 
-      <main id="main-content" class="min-w-0 flex-1 px-4 py-5 pb-20 sm:px-6 lg:px-8 lg:pb-8">
+      <main id="main-content" class="min-w-0 flex-1 px-4 py-5 pb-20 sm:px-6 md:px-8 md:pb-8">
         <div class="mx-auto max-w-6xl">
           <slot />
         </div>
@@ -319,7 +320,7 @@ async function handleLogout(): Promise<void> {
     <!-- Mobile Bottom Bar (<= 56px height, max 4 actions) -->
     <nav
       data-testid="mobile-bottom-nav"
-      class="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] lg:hidden"
+      class="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] md:hidden"
       :aria-label="t('app.name')"
     >
       <RouterLink

@@ -1,7 +1,7 @@
 /**
  * Layout shell variants matched on route.meta.layout across the application.
  */
-export type RouteLayoutKind = 'public' | 'dashboard' | 'builder' | 'gameplay' | 'auth' | 'admin'
+export type RouteLayoutKind = 'public' | 'dashboard' | 'builder' | 'gameplay' | 'auth' | 'admin' | 'error'
 
 /**
  * Canonical route names used across vue-router guards, navigation links, and tests.

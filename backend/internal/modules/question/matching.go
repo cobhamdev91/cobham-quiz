@@ -59,6 +59,11 @@ func validateMatchingItems(items []MatchingItem, field string, minCount int) (ma
 		if _, dup := ids[id]; dup {
 			return nil, invalidQuestion(field+".id", "duplicate")
 		}
+		if item.Media != nil {
+			if err := validateMediaRef(*item.Media, field+".media"); err != nil {
+				return nil, err
+			}
+		}
 		if strings.TrimSpace(item.Text) == "" && item.Media == nil {
 			return nil, invalidQuestion(field+".text", "required")
 		}
@@ -75,6 +80,9 @@ func (h *MatchingHandler) ValidateDefinition(contentRaw, answerRaw json.RawMessa
 	}
 	if strings.TrimSpace(content.Text) == "" {
 		return invalidQuestion("content.text", "required")
+	}
+	if err := validateMediaRefs(content.Media, "content.media"); err != nil {
+		return err
 	}
 	leftIDs, err := validateMatchingItems(content.LeftItems, "content.leftItems", 2)
 	if err != nil {

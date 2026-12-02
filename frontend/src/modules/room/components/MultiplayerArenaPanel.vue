@@ -127,6 +127,24 @@ async function handleSubmitIndividual(): Promise<void> {
   }
 }
 
+async function handleHostReveal(): Promise<void> {
+  await roomStore.revealQuestion(room.value.id).catch(() => {
+    playError()
+  })
+}
+
+async function handleHostNext(): Promise<void> {
+  await roomStore.nextQuestion(room.value.id).catch(() => {
+    playError()
+  })
+}
+
+async function handleHostFinish(): Promise<void> {
+  await roomStore.finishMatch(room.value.id).catch(() => {
+    playError()
+  })
+}
+
 async function handleCaptainLock(): Promise<void> {
   if (!currentQ.value || submitting.value) return
   submitting.value = true
@@ -224,7 +242,7 @@ async function handleCaptainLock(): Promise<void> {
             v-if="roundPhase === 'question_active' && (isLiveQuiz || !room.hostParticipates)"
             type="button"
             class="cb-btn cb-btn-amber min-h-11"
-            @click="roomStore.revealQuestion(room.id)"
+            @click="handleHostReveal"
           >
             <Eye class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.arena.revealBtn') }}</span>
@@ -233,12 +251,12 @@ async function handleCaptainLock(): Promise<void> {
             v-if="roundPhase === 'question_ended' && (isLiveQuiz || !room.hostParticipates)"
             type="button"
             class="cb-btn cb-btn-cyan min-h-11"
-            @click="roomStore.nextQuestion(room.id)"
+            @click="handleHostNext"
           >
             <SkipForward class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.arena.nextBtn') }}</span>
           </button>
-          <button type="button" class="cb-btn cb-btn-secondary min-h-11" @click="roomStore.finishMatch(room.id)">
+          <button type="button" class="cb-btn cb-btn-secondary min-h-11" @click="handleHostFinish">
             <Flag class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.arena.finishEarlyBtn') }}</span>
           </button>

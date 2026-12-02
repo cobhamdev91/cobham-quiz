@@ -210,5 +210,23 @@ describe('blankTokens utility and QuestionRenderer', () => {
     expect(checkedBtn.find('[data-pixel-cursor="true"]').exists()).toBe(true)
     expect(partialWrapper.get('[data-test="question-feedback"]').classes()).toContain('cb-alert-warn')
   })
+
+  it('strips unsafe stem and option media URLs before rendering img elements', () => {
+    const q = makeQuestion({
+      type: 'single_choice',
+      content: {
+        text: 'Media security check',
+        media: [{ type: 'image/png', url: 'javascript:alert(1)', alt: 'bad' }],
+        options: [
+          { id: 'a', text: 'Safe', media: { type: 'image/png', url: '/media/ok-img', alt: 'safe' } },
+          { id: 'b', text: 'Unsafe', media: { type: 'image/png', url: 'data:text/html,<script>', alt: 'unsafe' } },
+        ],
+      },
+    })
+    const wrapper = mount(QuestionRenderer, { props: { question: q } })
+    const imgs = wrapper.findAll('img')
+    expect(imgs).toHaveLength(1)
+    expect(imgs[0]?.attributes('src')).toBe('/media/ok-img')
+  })
 })
 

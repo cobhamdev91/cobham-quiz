@@ -184,7 +184,7 @@ const routes: RouteRecordRaw[] = [
     path: ROUTE_PATHS.NOT_FOUND,
     name: ROUTE_NAMES.NOT_FOUND,
     component: () => import('@/modules/dashboard/NotFoundView.vue'),
-    meta: { layout: 'public' } satisfies AppRouteMeta,
+    meta: { layout: 'error' } satisfies AppRouteMeta,
   },
 ]
 

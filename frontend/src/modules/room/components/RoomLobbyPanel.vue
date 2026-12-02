@@ -149,17 +149,30 @@ async function copyShareLink(): Promise<void> {
 
 async function handleToggleLock(): Promise<void> {
   playSelect()
-  await roomStore.lockRoom(room.value.id, { isLocked: !room.value.isLocked })
+  await roomStore.lockRoom(room.value.id, { isLocked: !room.value.isLocked }).catch(() => {
+    playError()
+  })
 }
 
 async function handleToggleLateJoin(): Promise<void> {
   playSelect()
-  await roomStore.lockRoom(room.value.id, { allowLateJoin: !room.value.allowLateJoin })
+  await roomStore.lockRoom(room.value.id, { allowLateJoin: !room.value.allowLateJoin }).catch(() => {
+    playError()
+  })
 }
 
 async function handleToggleTeamsLock(): Promise<void> {
   playSelect()
-  await roomStore.lockRoom(room.value.id, { teamsLocked: !room.value.teamsLocked })
+  await roomStore.lockRoom(room.value.id, { teamsLocked: !room.value.teamsLocked }).catch(() => {
+    playError()
+  })
+}
+
+async function handleManageTeams(body: Parameters<typeof roomStore.manageTeams>[1]): Promise<void> {
+  playSelect()
+  await roomStore.manageTeams(room.value.id, body).catch(() => {
+    playError()
+  })
 }
 
 async function handleStart(): Promise<void> {
@@ -176,8 +189,12 @@ async function handleStart(): Promise<void> {
 
 async function handleLeave(): Promise<void> {
   playNav()
-  await roomStore.leaveRoom(room.value.id)
-  emit('left')
+  try {
+    await roomStore.leaveRoom(room.value.id)
+    emit('left')
+  } catch {
+    playError()
+  }
 }
 
 async function confirmKickMember(): Promise<void> {
@@ -348,7 +365,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="cb-btn cb-btn-secondary min-h-10 px-3 text-xs"
-            @click="roomStore.manageTeams(room.id, { action: 'create' })"
+            @click="handleManageTeams({ action: 'create' })"
           >
             <Plus class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ t('room.lobby.createTeamBtn') }}</span>
@@ -356,7 +373,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="cb-btn cb-btn-cyan min-h-10 px-3 text-xs"
-            @click="roomStore.manageTeams(room.id, { action: 'auto_assign' })"
+            @click="handleManageTeams({ action: 'auto_assign' })"
           >
             <Shuffle class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ t('room.lobby.autoAssignBtn') }}</span>
@@ -398,7 +415,7 @@ onBeforeUnmount(() => {
                 v-if="isHost && tm.captainMemberId !== m.id"
                 type="button"
                 class="shrink-0 text-[11px] font-bold text-[var(--cb-px-cyan)] hover:underline"
-                @click="roomStore.manageTeams(room.id, { action: 'set_captain', teamId: tm.id, memberId: m.id })"
+                @click="handleManageTeams({ action: 'set_captain', teamId: tm.id, memberId: m.id })"
               >
                 {{ t('room.lobby.setCaptainBtn') }}
               </button>
@@ -409,7 +426,7 @@ onBeforeUnmount(() => {
             v-if="(!room.teamsLocked || isHost) && snap.currentMember?.teamId !== tm.id && (snap.currentMember?.role !== 'host' || room.hostParticipates)"
             type="button"
             class="cb-btn cb-btn-secondary min-h-10 w-full text-xs"
-            @click="roomStore.manageTeams(room.id, { action: 'join', teamId: tm.id })"
+            @click="handleManageTeams({ action: 'join', teamId: tm.id })"
           >
             {{ t('room.lobby.joinTeamBtn') }}
           </button>

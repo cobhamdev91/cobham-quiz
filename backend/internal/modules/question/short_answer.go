@@ -47,6 +47,9 @@ func (h *ShortAnswerHandler) ValidateDefinition(contentRaw, answerRaw json.RawMe
 	if strings.TrimSpace(content.Text) == "" {
 		return invalidQuestion("content.text", "required")
 	}
+	if err := validateMediaRefs(content.Media, "content.media"); err != nil {
+		return err
+	}
 
 	var answer shortAnswerSchema
 	if err := decodeJSONStrict(answerRaw, &answer, "answerSchema"); err != nil {

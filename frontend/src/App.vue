@@ -4,6 +4,7 @@ import { RouterView, useRoute } from 'vue-router'
 import AppShell from '@/shared/layouts/AppShell.vue'
 import AuthShell from '@/shared/layouts/AuthShell.vue'
 import BuilderShell from '@/shared/layouts/BuilderShell.vue'
+import ErrorShell from '@/shared/layouts/ErrorShell.vue'
 import GameplayShell from '@/shared/layouts/GameplayShell.vue'
 import type { RouteLayoutKind } from '@/shared/constants/routes'
 import { useAuthStore } from '@/shared/stores/authStore'
@@ -20,6 +21,7 @@ const LAYOUT_COMPONENTS: Record<RouteLayoutKind, Component> = {
   builder: BuilderShell,
   gameplay: GameplayShell,
   auth: AuthShell,
+  error: ErrorShell,
 }
 
 const activeShell = computed<Component>(() => {

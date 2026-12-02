@@ -199,7 +199,43 @@ async function handleResetPassword(userId: string): Promise<void> {
             <button type="button" class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs" @click="handleToggleStatus(user)">
               {{ user.status === 'disabled' ? t('admin.users.enable') : t('admin.users.disable') }}
             </button>
+            <button
+              :data-testid="`mobile-revoke-${user.id}`"
+              type="button"
+              class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs"
+              @click="adminStore.revokeUserSessions(user.id)"
+            >
+              <ShieldOff class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('admin.users.revokeSessions') }}</span>
+            </button>
+            <button
+              :data-testid="`mobile-reset-${user.id}`"
+              type="button"
+              class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs"
+              @click="resetTargetId = resetTargetId === user.id ? null : user.id; playNav()"
+            >
+              <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('admin.users.resetPassword') }}</span>
+            </button>
           </div>
+
+          <form
+            v-if="resetTargetId === user.id"
+            class="cb-panel-muted mt-2 flex flex-wrap items-center gap-2 p-2"
+            @submit.prevent="handleResetPassword(user.id)"
+          >
+            <input
+              v-model="newPassword"
+              type="password"
+              minlength="8"
+              required
+              :placeholder="t('admin.users.resetPrompt')"
+              class="cb-input min-w-0 flex-1 text-xs"
+            />
+            <button type="submit" class="cb-btn cb-btn-primary min-h-9 px-3 text-xs">
+              {{ t('admin.policy.save') }}
+            </button>
+          </form>
         </article>
       </div>
 

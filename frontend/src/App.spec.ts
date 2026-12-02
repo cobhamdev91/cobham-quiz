@@ -25,6 +25,7 @@ function createTestRouter() {
       { path: '/sessions/:id', name: 'game-session', component: { template: '<div data-testid="view-session">Session</div>' }, meta: { layout: 'gameplay' } },
       { path: '/quizzes/new', name: 'quiz-new', component: { template: '<div data-testid="view-builder">Builder</div>' }, meta: { layout: 'builder' } },
       { path: '/admin', name: 'admin', component: { template: '<div>Admin</div>' }, meta: { layout: 'admin' } },
+      { path: '/:pathMatch(.*)*', name: 'not-found', component: { template: '<div data-testid="view-not-found">404</div>' }, meta: { layout: 'error' } },
     ],
   })
 }
@@ -153,5 +154,44 @@ describe('App 5-layout dispatch and Cyber Arcade shells', () => {
     expect(wrapper.find('[data-testid="auth-shell"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="view-login"]').exists()).toBe(true)
+  })
+
+  it('hides empty Workspace section heading from room-locked guest callers in AppShell', async () => {
+    const authStore = useAuthStore()
+    authStore.accessToken = 'guest-jwt'
+    authStore.user = {
+      id: 'g-1',
+      role: 'guest',
+      isGuest: true,
+      roomCode: 'AB12CD',
+      guestName: 'Khách',
+      capabilities: {},
+    }
+
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain(t('nav.section.workspace'))
+  })
+
+  it('dispatches minimal ErrorShell without sidebar or bottom nav for error/not-found routes', async () => {
+    const router = createTestRouter()
+    await router.push('/no-such-route')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.find('[data-testid="error-shell"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="mobile-bottom-nav"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="view-not-found"]').exists()).toBe(true)
   })
 })

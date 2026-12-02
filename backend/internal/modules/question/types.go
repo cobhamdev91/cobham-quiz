@@ -4,8 +4,10 @@ package question
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 
@@ -76,9 +78,64 @@ func decodeJSONStrict(raw json.RawMessage, dst any, field string) error {
 	return nil
 }
 
+func validateMediaURL(rawURL, field string) error {
+	trimmed := strings.TrimSpace(rawURL)
+	if trimmed == "" {
+		return invalidQuestion(field, "required")
+	}
+	if strings.HasPrefix(trimmed, "//") || strings.Contains(trimmed, "\\") {
+		return invalidQuestion(field, "unsafe_url")
+	}
+	for i := 0; i < len(trimmed); i++ {
+		if trimmed[i] < 0x20 || trimmed[i] == 0x7f {
+			return invalidQuestion(field, "unsafe_url")
+		}
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil {
+		return invalidQuestion(field, "unsafe_url")
+	}
+	if parsed.Scheme == "" && parsed.Host == "" {
+		for _, seg := range strings.Split(parsed.Path, "/") {
+			if seg == ".." {
+				return invalidQuestion(field, "unsafe_url")
+			}
+		}
+		if (strings.HasPrefix(parsed.Path, "/media/") && len(parsed.Path) > len("/media/")) ||
+			(strings.HasPrefix(parsed.Path, "/api/v1/media/") && len(parsed.Path) > len("/api/v1/media/")) {
+			return nil
+		}
+		return invalidQuestion(field, "unsafe_url")
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if (scheme == "https" || scheme == "http") && strings.TrimSpace(parsed.Host) != "" {
+		return nil
+	}
+	return invalidQuestion(field, "unsafe_url")
+}
+
+func validateMediaRef(ref MediaRef, field string) error {
+	if strings.TrimSpace(ref.Type) == "" {
+		return invalidQuestion(field+".type", "required")
+	}
+	return validateMediaURL(ref.URL, field+".url")
+}
+
+func validateMediaRefs(refs []MediaRef, field string) error {
+	for idx, ref := range refs {
+		if err := validateMediaRef(ref, fmt.Sprintf("%s.%d", field, idx)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func validateChoiceContent(content ChoiceContent) (map[string]struct{}, error) {
 	if strings.TrimSpace(content.Text) == "" {
 		return nil, invalidQuestion("content.text", "required")
+	}
+	if err := validateMediaRefs(content.Media, "content.media"); err != nil {
+		return nil, err
 	}
 	if len(content.Options) < 2 {
 		return nil, invalidQuestion("content.options", "min_options")
@@ -92,6 +149,11 @@ func validateChoiceContent(content ChoiceContent) (map[string]struct{}, error) {
 		}
 		if _, dup := seen[id]; dup {
 			return nil, invalidQuestion("content.options.id", "duplicate")
+		}
+		if opt.Media != nil {
+			if err := validateMediaRef(*opt.Media, "content.options.media"); err != nil {
+				return nil, err
+			}
 		}
 		if strings.TrimSpace(opt.Text) == "" && opt.Media == nil {
 			return nil, invalidQuestion("content.options.text", "required")

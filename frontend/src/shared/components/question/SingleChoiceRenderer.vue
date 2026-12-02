@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { CheckCircle2 } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
-import { getMediaKind } from '@/shared/utils/media'
+import { getMediaKind, resolveSafeOptionMedia } from '@/shared/utils/media'
 import type { ChoiceQuestionContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/index'
 
 const props = defineProps<{
@@ -78,9 +78,9 @@ function selectOption(optionId: string): void {
         <div class="flex-1 space-y-2">
           <span class="block leading-snug">{{ opt.text }}</span>
           <img
-            v-if="opt.media?.url && getMediaKind(opt.media.type) === 'image'"
-            :src="opt.media.url"
-            :alt="opt.media.alt || opt.text"
+            v-if="resolveSafeOptionMedia(opt.media) && getMediaKind(opt.media!.type) === 'image'"
+            :src="resolveSafeOptionMedia(opt.media)!.url"
+            :alt="opt.media!.alt || opt.text"
             class="max-h-36 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-contain"
           />
         </div>

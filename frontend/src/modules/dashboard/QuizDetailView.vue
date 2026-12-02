@@ -188,7 +188,9 @@ onMounted(() => {
               <span class="cb-badge cb-badge-neutral">#{{ idx + 1 }} · {{ t(`question.type.${q.type}`) }}</span>
               <p class="text-sm font-semibold text-[var(--cb-px-text)]">{{ questionStemPreview(q) }}</p>
             </div>
-            <span class="cb-hud text-xs text-[var(--cb-px-amber)]">{{ q.settings.basePoints }} pts</span>
+            <span class="cb-hud text-xs text-[var(--cb-px-amber)]">
+              {{ t('room.arena.pointsDelta', { delta: q.settings.basePoints }) }}
+            </span>
           </li>
         </ol>
       </section>

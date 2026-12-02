@@ -30,6 +30,9 @@ export function formatErrorMessage(err: unknown): string {
   return t('ERR_INTERNAL')
 }
 
+/**
+ * Request configuration overrides passed to `ApiClient` HTTP methods.
+ */
 export interface RequestOptions {
   method?: string
   body?: unknown

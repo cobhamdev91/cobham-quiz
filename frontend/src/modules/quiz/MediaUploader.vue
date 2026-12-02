@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { ImagePlus, Trash2, Upload } from 'lucide-vue-next'
 import { useQuizStore } from '@/shared/stores/quizStore'
-import { getMediaKind } from '@/shared/utils/media'
+import { getMediaKind, sanitizeMediaUrl } from '@/shared/utils/media'
 import { t } from '@/shared/i18n/vi'
 import type { MediaRef } from '@/shared/types/index'
 
@@ -113,8 +113,8 @@ function removeMedia(idx: number): void {
         class="cb-card flex items-center gap-2 p-1.5"
       >
         <img
-          v-if="getMediaKind(item.type) === 'image'"
-          :src="item.url"
+          v-if="getMediaKind(item.type) === 'image' && sanitizeMediaUrl(item.url)"
+          :src="sanitizeMediaUrl(item.url)!"
           :alt="item.alt || ''"
           class="h-12 w-12 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-cover"
         />

@@ -158,4 +158,29 @@ describe('useRoomStore multi-tab tokens, WS dispatch, and clock sync', () => {
     })
     expect(store.lastResult).toBeNull()
   })
+
+  it('populates localized errorMessage on lock, kick, teams, and presenter/round action failures', async () => {
+    const mockFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: { code: 'ERR_FORBIDDEN' } }), { status: 403 }),
+    )
+    vi.stubGlobal('fetch', mockFetch)
+
+    const store = useRoomStore()
+    const actions: Array<() => Promise<unknown>> = [
+      () => store.lockRoom('r1', { isLocked: true }),
+      () => store.kickMember('r1', 'm2'),
+      () => store.leaveRoom('r1'),
+      () => store.manageTeams('r1', { action: 'create' }),
+      () => store.revealQuestion('r1'),
+      () => store.nextQuestion('r1'),
+      () => store.finishMatch('r1'),
+      () => store.resetRoom('r1'),
+    ]
+
+    for (const run of actions) {
+      store.errorMessage = null
+      await expect(run()).rejects.toThrow()
+      expect(store.errorMessage).toBeTruthy()
+    }
+  })
 })
