@@ -32,12 +32,12 @@ type RealtimeBroker struct {
 	hub *WSHub
 	log *slog.Logger
 
-	mu           sync.RWMutex
-	memStates    map[uuid.UUID]HotRoomState
-	memDrafts    map[string]map[uuid.UUID]TeamDraftEntry // key: roomId:sessionId:qId
-	memSeq       map[uuid.UUID]*atomic.Int64
-	presence     map[string]*memberPresenceEntry // key: roomId:memberId
-	lastReveal   map[string]QuestionRevealPayload // key: roomId:sessionId:qIndex
+	mu         sync.RWMutex
+	memStates  map[uuid.UUID]HotRoomState
+	memDrafts  map[string]map[uuid.UUID]TeamDraftEntry // key: roomId:sessionId:qId
+	memSeq     map[uuid.UUID]*atomic.Int64
+	presence   map[string]*memberPresenceEntry  // key: roomId:memberId
+	lastReveal map[string]QuestionRevealPayload // key: roomId:sessionId:qIndex
 }
 
 type memberPresenceEntry struct {

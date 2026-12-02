@@ -635,8 +635,8 @@ func loadSessionBundle(ctx context.Context, q pgQueryer, sessionID uuid.UUID) (
 	var answers []RoomAnswerRecord
 	for aRows.Next() {
 		var (
-			ans    RoomAnswerRecord
-			bdRaw  []byte
+			ans   RoomAnswerRecord
+			bdRaw []byte
 		)
 		if err := aRows.Scan(
 			&ans.ID, &ans.SessionID, &ans.SessionQuestionID, &ans.SessionPlayerID, &ans.TeamID, &ans.RoomMemberID,

@@ -25,4 +25,3 @@ func NewClient(redisURL string) (*goredis.Client, error) {
 	}
 	return client, nil
 }
-

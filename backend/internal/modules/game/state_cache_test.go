@@ -125,4 +125,3 @@ func TestRedisHotStateCacheRoundTrip(t *testing.T) {
 	}
 	var _ *goredis.Client
 }
-

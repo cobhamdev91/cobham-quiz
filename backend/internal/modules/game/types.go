@@ -214,27 +214,27 @@ type PlayerAnswerRecord struct {
 // HotSessionState stores the complete active session state inside Redis cache.
 // It is internal-only and must be projected through PublicSessionSnapshot before HTTP serialization.
 type HotSessionState struct {
-	ID                   uuid.UUID                 `json:"id"`
-	QuizID               *uuid.UUID                `json:"quizId,omitempty"`
-	QuizTitle            string                    `json:"quizTitle"`
-	HostUserID           *uuid.UUID                `json:"hostUserId,omitempty"`
-	Mode                 string                    `json:"mode"`
-	Rules                SessionRules              `json:"rules"`
-	Status               string                    `json:"status"`
-	Version              int64                     `json:"version"`
-	CurrentQuestionIndex int                       `json:"currentQuestionIndex"`
-	TotalQuestions       int                       `json:"totalQuestions"`
-	ShuffleSeed          int64                     `json:"shuffleSeed"`
-	StartedAt            *time.Time                `json:"startedAt,omitempty"`
-	EndedAt              *time.Time                `json:"endedAt,omitempty"`
-	QuestionStartedAt    *time.Time                `json:"questionStartedAt,omitempty"`
-	QuestionDeadlineAt   *time.Time                `json:"questionDeadlineAt,omitempty"`
-	SessionDeadlineAt    *time.Time                `json:"sessionDeadlineAt,omitempty"`
-	PausedRemainingMs    int                       `json:"pausedRemainingMs"`
-	CreatedAt            time.Time                 `json:"createdAt"`
-	Player               SessionPlayerRecord       `json:"player"`
-	Questions            []SessionQuestionSnapshot `json:"questions"`
-	Answers              []PlayerAnswerRecord      `json:"answers"`
+	ID                   uuid.UUID                  `json:"id"`
+	QuizID               *uuid.UUID                 `json:"quizId,omitempty"`
+	QuizTitle            string                     `json:"quizTitle"`
+	HostUserID           *uuid.UUID                 `json:"hostUserId,omitempty"`
+	Mode                 string                     `json:"mode"`
+	Rules                SessionRules               `json:"rules"`
+	Status               string                     `json:"status"`
+	Version              int64                      `json:"version"`
+	CurrentQuestionIndex int                        `json:"currentQuestionIndex"`
+	TotalQuestions       int                        `json:"totalQuestions"`
+	ShuffleSeed          int64                      `json:"shuffleSeed"`
+	StartedAt            *time.Time                 `json:"startedAt,omitempty"`
+	EndedAt              *time.Time                 `json:"endedAt,omitempty"`
+	QuestionStartedAt    *time.Time                 `json:"questionStartedAt,omitempty"`
+	QuestionDeadlineAt   *time.Time                 `json:"questionDeadlineAt,omitempty"`
+	SessionDeadlineAt    *time.Time                 `json:"sessionDeadlineAt,omitempty"`
+	PausedRemainingMs    int                        `json:"pausedRemainingMs"`
+	CreatedAt            time.Time                  `json:"createdAt"`
+	Player               SessionPlayerRecord        `json:"player"`
+	Questions            []SessionQuestionSnapshot  `json:"questions"`
+	Answers              []PlayerAnswerRecord       `json:"answers"`
 	FreeSheetDrafts      map[string]json.RawMessage `json:"freeSheetDrafts,omitempty"`
 }
 
@@ -261,26 +261,26 @@ type CurrentQuestionFeedback struct {
 
 // PublicSessionSnapshot represents the safe HTTP response describing live session progress.
 type PublicSessionSnapshot struct {
-	ID                      uuid.UUID                `json:"id"`
-	QuizID                  *uuid.UUID               `json:"quizId,omitempty"`
-	QuizTitle               string                   `json:"quizTitle"`
-	Mode                    string                   `json:"mode"`
-	Rules                   SessionRules             `json:"rules"`
-	Capabilities            ModeCapabilities         `json:"capabilities"`
-	Status                  string                   `json:"status"`
-	Version                 int64                    `json:"version"`
-	CurrentQuestionIndex    int                      `json:"currentQuestionIndex"`
-	TotalQuestions          int                      `json:"totalQuestions"`
-	AwaitingNext            bool                     `json:"awaitingNext"`
-	HasMoreQuestions        bool                     `json:"hasMoreQuestions"`
-	ServerNow               time.Time                `json:"serverNow"`
-	StartedAt               *time.Time               `json:"startedAt,omitempty"`
-	EndedAt                 *time.Time               `json:"endedAt,omitempty"`
-	QuestionStartedAt       *time.Time               `json:"questionStartedAt,omitempty"`
-	QuestionDeadlineAt      *time.Time               `json:"questionDeadlineAt,omitempty"`
-	SessionDeadlineAt       *time.Time               `json:"sessionDeadlineAt,omitempty"`
-	PausedRemainingMs       int                      `json:"pausedRemainingMs"`
-	Player                  PublicPlayerState        `json:"player"`
+	ID                      uuid.UUID                          `json:"id"`
+	QuizID                  *uuid.UUID                         `json:"quizId,omitempty"`
+	QuizTitle               string                             `json:"quizTitle"`
+	Mode                    string                             `json:"mode"`
+	Rules                   SessionRules                       `json:"rules"`
+	Capabilities            ModeCapabilities                   `json:"capabilities"`
+	Status                  string                             `json:"status"`
+	Version                 int64                              `json:"version"`
+	CurrentQuestionIndex    int                                `json:"currentQuestionIndex"`
+	TotalQuestions          int                                `json:"totalQuestions"`
+	AwaitingNext            bool                               `json:"awaitingNext"`
+	HasMoreQuestions        bool                               `json:"hasMoreQuestions"`
+	ServerNow               time.Time                          `json:"serverNow"`
+	StartedAt               *time.Time                         `json:"startedAt,omitempty"`
+	EndedAt                 *time.Time                         `json:"endedAt,omitempty"`
+	QuestionStartedAt       *time.Time                         `json:"questionStartedAt,omitempty"`
+	QuestionDeadlineAt      *time.Time                         `json:"questionDeadlineAt,omitempty"`
+	SessionDeadlineAt       *time.Time                         `json:"sessionDeadlineAt,omitempty"`
+	PausedRemainingMs       int                                `json:"pausedRemainingMs"`
+	Player                  PublicPlayerState                  `json:"player"`
 	CurrentQuestion         *PublicQuestionDTO                 `json:"currentQuestion,omitempty"`
 	CurrentQuestionFeedback *CurrentQuestionFeedback           `json:"currentQuestionFeedback,omitempty"`
 	Questions               []PublicQuestionDTO                `json:"questions,omitempty"`
@@ -318,14 +318,14 @@ type SubmitAnswerInput struct {
 
 // SubmitAnswerOutcome summarizes grading results and the refreshed session state after submitting an answer.
 type SubmitAnswerOutcome struct {
-	IdempotentReplay bool                       `json:"idempotentReplay"`
-	SessionQuestionID uuid.UUID                 `json:"sessionQuestionId"`
-	PointsAwarded    int                        `json:"pointsAwarded"`
-	ScoreBreakdown   []ScoreDelta               `json:"scoreBreakdown"`
-	Evaluation       *contracts.EvaluationResult `json:"evaluation,omitempty"`
-	AnswerSchema     json.RawMessage            `json:"answerSchema,omitempty"`
-	Explanation      string                     `json:"explanation,omitempty"`
-	Session          PublicSessionSnapshot      `json:"session"`
+	IdempotentReplay  bool                        `json:"idempotentReplay"`
+	SessionQuestionID uuid.UUID                   `json:"sessionQuestionId"`
+	PointsAwarded     int                         `json:"pointsAwarded"`
+	ScoreBreakdown    []ScoreDelta                `json:"scoreBreakdown"`
+	Evaluation        *contracts.EvaluationResult `json:"evaluation,omitempty"`
+	AnswerSchema      json.RawMessage             `json:"answerSchema,omitempty"`
+	Explanation       string                      `json:"explanation,omitempty"`
+	Session           PublicSessionSnapshot       `json:"session"`
 }
 
 // CreateSessionInput requests creation of a new solo quiz session.
@@ -344,23 +344,23 @@ type CreateSessionResponse struct {
 
 // GameResultSummary stores aggregated post-game KPIs in game_results.summary.
 type GameResultSummary struct {
-	TotalQuestions    int     `json:"totalQuestions"`
-	AnsweredCount     int     `json:"answeredCount"`
-	CorrectCount      int     `json:"correctCount"`
-	PartialCount      int     `json:"partialCount"`
-	IncorrectCount    int     `json:"incorrectCount"`
-	SkippedCount      int     `json:"skippedCount"`
-	TimedOutCount     int     `json:"timedOutCount"`
-	UnansweredCount   int     `json:"unansweredCount"`
-	Score             int     `json:"score"`
-	MaxPossibleScore  int     `json:"maxPossibleScore"`
-	AccuracyPercent   float64 `json:"accuracyPercent"`
-	BestStreak        int     `json:"bestStreak"`
-	TotalLatencyMs    int64   `json:"totalLatencyMs"`
-	AvgLatencyMs      int     `json:"avgLatencyMs"`
-	DurationSec       int     `json:"durationSec"`
-	Rank              string  `json:"rank"`
-	Eliminated        bool    `json:"eliminated"`
+	TotalQuestions   int     `json:"totalQuestions"`
+	AnsweredCount    int     `json:"answeredCount"`
+	CorrectCount     int     `json:"correctCount"`
+	PartialCount     int     `json:"partialCount"`
+	IncorrectCount   int     `json:"incorrectCount"`
+	SkippedCount     int     `json:"skippedCount"`
+	TimedOutCount    int     `json:"timedOutCount"`
+	UnansweredCount  int     `json:"unansweredCount"`
+	Score            int     `json:"score"`
+	MaxPossibleScore int     `json:"maxPossibleScore"`
+	AccuracyPercent  float64 `json:"accuracyPercent"`
+	BestStreak       int     `json:"bestStreak"`
+	TotalLatencyMs   int64   `json:"totalLatencyMs"`
+	AvgLatencyMs     int     `json:"avgLatencyMs"`
+	DurationSec      int     `json:"durationSec"`
+	Rank             string  `json:"rank"`
+	Eliminated       bool    `json:"eliminated"`
 }
 
 // TopicBreakdownItem summarizes accuracy and latency metrics for a single quiz topic.
@@ -391,12 +391,12 @@ type QuestionReviewItem struct {
 	Skipped           bool                       `json:"skipped"`
 	TimedOut          bool                       `json:"timedOut"`
 	Submission        json.RawMessage            `json:"submission,omitempty"`
-	IsCorrect        bool                       `json:"isCorrect"`
-	CorrectnessRatio float64                    `json:"correctnessRatio"`
-	LatencyMs        int                        `json:"latencyMs"`
-	PointsAwarded    int                        `json:"pointsAwarded"`
-	IsFlagged        bool                       `json:"isFlagged"`
-	ScoreBreakdown   []ScoreDelta               `json:"scoreBreakdown,omitempty"`
+	IsCorrect         bool                       `json:"isCorrect"`
+	CorrectnessRatio  float64                    `json:"correctnessRatio"`
+	LatencyMs         int                        `json:"latencyMs"`
+	PointsAwarded     int                        `json:"pointsAwarded"`
+	IsFlagged         bool                       `json:"isFlagged"`
+	ScoreBreakdown    []ScoreDelta               `json:"scoreBreakdown,omitempty"`
 }
 
 // GameResultDetail returns finalized summary, topic analytics, and full question review items for a completed session.
@@ -454,4 +454,3 @@ type QuizProgressSummary struct {
 	WrongOrFlaggedCount int       `json:"wrongOrFlaggedCount"`
 	MasteredCount       int       `json:"masteredCount"`
 }
-

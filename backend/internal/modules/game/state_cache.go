@@ -148,4 +148,3 @@ func (c *RedisHotStateCache) SetUserFlag(ctx context.Context, userID, questionID
 	}
 	return c.SetUserFlags(ctx, userID, flags)
 }
-

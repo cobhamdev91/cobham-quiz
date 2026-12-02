@@ -358,4 +358,3 @@ func parseUUIDParam(w http.ResponseWriter, r *http.Request, param, field string)
 	}
 	return parsed, true
 }
-

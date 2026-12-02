@@ -8,15 +8,15 @@ import (
 )
 
 type topicAccumulator struct {
-	topicID       *uuid.UUID
-	topicTitle    string
-	total         int
-	answered      int
-	resolved      int
-	correct       int
-	sumRatio      float64
-	totalLatency  int64
-	pointsEarned  int
+	topicID      *uuid.UUID
+	topicTitle   string
+	total        int
+	answered     int
+	resolved     int
+	correct      int
+	sumRatio     float64
+	totalLatency int64
+	pointsEarned int
 }
 
 // ComputeResult deterministically computes final session KPIs and ordered per-topic analytics from settled session records.
@@ -258,4 +258,3 @@ func rankFromAccuracy(accuracy float64, answeredCount int) string {
 		return "D"
 	}
 }
-

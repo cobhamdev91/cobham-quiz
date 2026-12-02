@@ -37,4 +37,3 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 func NewQueries(db sqlcgen.DBTX) *sqlcgen.Queries {
 	return sqlcgen.New(db)
 }
-

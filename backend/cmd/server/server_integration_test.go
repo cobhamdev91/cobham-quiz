@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	goredis "github.com/redis/go-redis/v9"
 	"github.com/gorilla/websocket"
+	goredis "github.com/redis/go-redis/v9"
 
 	server "github.com/cobhamdev91/cobham-quiz/backend/cmd/server"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/auth"

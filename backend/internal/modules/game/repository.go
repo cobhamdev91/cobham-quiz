@@ -107,4 +107,3 @@ type HotStateStore interface {
 	// SetUserFlag updates one question flag entry inside the user's cached flag map when present.
 	SetUserFlag(ctx context.Context, userID, questionID uuid.UUID, flagged bool) error
 }
-

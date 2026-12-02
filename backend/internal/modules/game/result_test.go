@@ -140,4 +140,3 @@ func TestComputeResultEmptyOrSkipped(t *testing.T) {
 		t.Fatalf("expected Eliminated=true when player status is eliminated")
 	}
 }
-

@@ -315,4 +315,3 @@ func TestHandlerRoutesAuthAndTokens(t *testing.T) {
 		t.Fatalf("PUT /drafts expected 200, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
-

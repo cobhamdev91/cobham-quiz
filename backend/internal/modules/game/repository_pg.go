@@ -812,4 +812,3 @@ func persistProgressBatch(ctx context.Context, tx pgx.Tx, items []ProgressMutati
 	}
 	return nil
 }
-

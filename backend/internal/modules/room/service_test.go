@@ -53,10 +53,10 @@ func (s *stubSystemProvider) NetworkInfo() system.NetworkInfo {
 }
 
 type memRoomRepo struct {
-	mu       sync.Mutex
-	rooms    map[uuid.UUID]room.HotRoomState
-	results  map[uuid.UUID]room.LoadedRoomResult
-	roles    map[uuid.UUID]string
+	mu      sync.Mutex
+	rooms   map[uuid.UUID]room.HotRoomState
+	results map[uuid.UUID]room.LoadedRoomResult
+	roles   map[uuid.UUID]string
 }
 
 func newMemRoomRepo() *memRoomRepo {

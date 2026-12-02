@@ -134,24 +134,24 @@ type TeamConfig struct {
 
 // RoomRules configures per-match mechanics derived cleanly from game.SessionRules plus multiplayer flags.
 type RoomRules struct {
-	QuestionTimeLimitSec   int      `json:"questionTimeLimitSec"`
-	ShuffleQuestions       bool     `json:"shuffleQuestions"`
-	ShuffleOptions         bool     `json:"shuffleOptions"`
-	QuestionLimit          int      `json:"questionLimit"`
-	TopicIDs               []string `json:"topicIds,omitempty"`
-	SpeedBonusEnabled      bool     `json:"speedBonusEnabled"`
-	SpeedBonusMax          int      `json:"speedBonusMax"`
-	StreakBonusEnabled     bool     `json:"streakBonusEnabled"`
-	StreakStepBonus        int      `json:"streakStepBonus"`
-	StreakMaxCap           int      `json:"streakMaxCap"`
-	DifficultyMultiplier   bool     `json:"difficultyMultiplier"`
-	NegativePenalty        int      `json:"negativePenalty"`
-	MinScore               int      `json:"minScore"`
-	MaxLives               int      `json:"maxLives"`
-	StopOnLastSurvivor     bool     `json:"stopOnLastSurvivor"`
-	EarlyCloseOnAllSubmit  bool     `json:"earlyCloseOnAllSubmitted"`
-	NavigationMode         string   `json:"navigationMode"`
-	RevealTiming           string   `json:"revealTiming"`
+	QuestionTimeLimitSec  int      `json:"questionTimeLimitSec"`
+	ShuffleQuestions      bool     `json:"shuffleQuestions"`
+	ShuffleOptions        bool     `json:"shuffleOptions"`
+	QuestionLimit         int      `json:"questionLimit"`
+	TopicIDs              []string `json:"topicIds,omitempty"`
+	SpeedBonusEnabled     bool     `json:"speedBonusEnabled"`
+	SpeedBonusMax         int      `json:"speedBonusMax"`
+	StreakBonusEnabled    bool     `json:"streakBonusEnabled"`
+	StreakStepBonus       int      `json:"streakStepBonus"`
+	StreakMaxCap          int      `json:"streakMaxCap"`
+	DifficultyMultiplier  bool     `json:"difficultyMultiplier"`
+	NegativePenalty       int      `json:"negativePenalty"`
+	MinScore              int      `json:"minScore"`
+	MaxLives              int      `json:"maxLives"`
+	StopOnLastSurvivor    bool     `json:"stopOnLastSurvivor"`
+	EarlyCloseOnAllSubmit bool     `json:"earlyCloseOnAllSubmitted"`
+	NavigationMode        string   `json:"navigationMode"`
+	RevealTiming          string   `json:"revealTiming"`
 }
 
 // ToSessionRules converts RoomRules into game.SessionRules so ScoringPipeline and ComputeResultForScope apply identically.
@@ -254,26 +254,26 @@ type RoomTeamRecord struct {
 
 // RoomSessionRecord stores match-level state inside game_sessions + Redis hot state.
 type RoomSessionRecord struct {
-	ID                   uuid.UUID     `json:"id"`
-	RoomID               uuid.UUID     `json:"roomId"`
-	QuizID               *uuid.UUID    `json:"quizId,omitempty"`
-	QuizTitle            string        `json:"quizTitle"`
-	HostUserID           *uuid.UUID    `json:"hostUserId,omitempty"`
-	Mode                 string        `json:"mode"`
-	Rules                RoomConfig    `json:"rules"`
-	Status               string        `json:"status"`
-	RoundPhase           string        `json:"roundPhase"`
-	Version              int64         `json:"version"`
-	CurrentQuestionIndex int           `json:"currentQuestionIndex"`
-	TotalQuestions       int           `json:"totalQuestions"`
-	ShuffleSeed          int64         `json:"shuffleSeed"`
-	StartedAt            *time.Time    `json:"startedAt,omitempty"`
-	EndedAt              *time.Time    `json:"endedAt,omitempty"`
-	QuestionStartedAt    *time.Time    `json:"questionStartedAt,omitempty"`
-	QuestionDeadlineAt   *time.Time    `json:"questionDeadlineAt,omitempty"`
-	QuestionEndedAt      *time.Time    `json:"questionEndedAt,omitempty"`
-	ForfeitedByMemberID  *uuid.UUID    `json:"forfeitedByMemberId,omitempty"`
-	CreatedAt            time.Time     `json:"createdAt"`
+	ID                   uuid.UUID  `json:"id"`
+	RoomID               uuid.UUID  `json:"roomId"`
+	QuizID               *uuid.UUID `json:"quizId,omitempty"`
+	QuizTitle            string     `json:"quizTitle"`
+	HostUserID           *uuid.UUID `json:"hostUserId,omitempty"`
+	Mode                 string     `json:"mode"`
+	Rules                RoomConfig `json:"rules"`
+	Status               string     `json:"status"`
+	RoundPhase           string     `json:"roundPhase"`
+	Version              int64      `json:"version"`
+	CurrentQuestionIndex int        `json:"currentQuestionIndex"`
+	TotalQuestions       int        `json:"totalQuestions"`
+	ShuffleSeed          int64      `json:"shuffleSeed"`
+	StartedAt            *time.Time `json:"startedAt,omitempty"`
+	EndedAt              *time.Time `json:"endedAt,omitempty"`
+	QuestionStartedAt    *time.Time `json:"questionStartedAt,omitempty"`
+	QuestionDeadlineAt   *time.Time `json:"questionDeadlineAt,omitempty"`
+	QuestionEndedAt      *time.Time `json:"questionEndedAt,omitempty"`
+	ForfeitedByMemberID  *uuid.UUID `json:"forfeitedByMemberId,omitempty"`
+	CreatedAt            time.Time  `json:"createdAt"`
 }
 
 // RoomSessionPlayerRecord tracks a contestant's score, streak, accuracy, latency, and lives inside one room match.
@@ -298,22 +298,22 @@ type RoomSessionPlayerRecord struct {
 
 // RoomAnswerRecord stores one individual OR team consensus answer row for a session question.
 type RoomAnswerRecord struct {
-	ID                uuid.UUID               `json:"id"`
-	SessionID         uuid.UUID               `json:"sessionId"`
-	SessionQuestionID uuid.UUID               `json:"sessionQuestionId"`
-	SessionPlayerID   *uuid.UUID              `json:"sessionPlayerId,omitempty"`
-	TeamID            *uuid.UUID              `json:"teamId,omitempty"`
-	RoomMemberID      *uuid.UUID              `json:"roomMemberId,omitempty"`
-	IdempotencyKey    string                  `json:"idempotencyKey"`
-	Submission        json.RawMessage         `json:"submission"`
-	CanonicalKey      string                  `json:"canonicalKey,omitempty"`
-	IsCorrect         bool                    `json:"isCorrect"`
-	CorrectnessRatio  float64                 `json:"correctnessRatio"`
-	LatencyMs         int                     `json:"latencyMs"`
-	PointsAwarded     int                     `json:"pointsAwarded"`
-	ScoreBreakdown    []game.ScoreDelta       `json:"scoreBreakdown,omitempty"`
-	TimedOut          bool                    `json:"timedOut"`
-	AnsweredAt        time.Time               `json:"answeredAt"`
+	ID                uuid.UUID         `json:"id"`
+	SessionID         uuid.UUID         `json:"sessionId"`
+	SessionQuestionID uuid.UUID         `json:"sessionQuestionId"`
+	SessionPlayerID   *uuid.UUID        `json:"sessionPlayerId,omitempty"`
+	TeamID            *uuid.UUID        `json:"teamId,omitempty"`
+	RoomMemberID      *uuid.UUID        `json:"roomMemberId,omitempty"`
+	IdempotencyKey    string            `json:"idempotencyKey"`
+	Submission        json.RawMessage   `json:"submission"`
+	CanonicalKey      string            `json:"canonicalKey,omitempty"`
+	IsCorrect         bool              `json:"isCorrect"`
+	CorrectnessRatio  float64           `json:"correctnessRatio"`
+	LatencyMs         int               `json:"latencyMs"`
+	PointsAwarded     int               `json:"pointsAwarded"`
+	ScoreBreakdown    []game.ScoreDelta `json:"scoreBreakdown,omitempty"`
+	TimedOut          bool              `json:"timedOut"`
+	AnsweredAt        time.Time         `json:"answeredAt"`
 }
 
 // TeamDraftEntry holds a live teammate's selected draft before team consensus locks.
@@ -328,14 +328,14 @@ type TeamDraftEntry struct {
 
 // HotRoomState caches the entire live room, roster, teams, active match, and drafts for zero-read synchronization.
 type HotRoomState struct {
-	Room      RoomRecord                      `json:"room"`
-	Members   []RoomMemberRecord              `json:"members"`
-	Teams     []RoomTeamRecord                `json:"teams"`
-	Session   *RoomSessionRecord              `json:"session,omitempty"`
-	Players   []RoomSessionPlayerRecord       `json:"players,omitempty"`
-	Questions []game.SessionQuestionSnapshot  `json:"questions,omitempty"`
-	Answers   []RoomAnswerRecord              `json:"answers,omitempty"`
-	Drafts    map[string][]TeamDraftEntry     `json:"drafts,omitempty"`
+	Room      RoomRecord                     `json:"room"`
+	Members   []RoomMemberRecord             `json:"members"`
+	Teams     []RoomTeamRecord               `json:"teams"`
+	Session   *RoomSessionRecord             `json:"session,omitempty"`
+	Players   []RoomSessionPlayerRecord      `json:"players,omitempty"`
+	Questions []game.SessionQuestionSnapshot `json:"questions,omitempty"`
+	Answers   []RoomAnswerRecord             `json:"answers,omitempty"`
+	Drafts    map[string][]TeamDraftEntry    `json:"drafts,omitempty"`
 }
 
 // RoomDirectoryItem summarizes an unlocked waiting or late-joinable room for GET /api/v1/rooms.
@@ -402,16 +402,16 @@ type PublicLeaderboardEntry struct {
 
 // PublicTeamLeaderboardEntry summarizes a ranked team for team_coop matches.
 type PublicTeamLeaderboardEntry struct {
-	Rank           int    `json:"rank"`
+	Rank           int       `json:"rank"`
 	TeamID         uuid.UUID `json:"teamId"`
-	Name           string `json:"name"`
-	Color          string `json:"color"`
-	Score          int    `json:"score"`
-	Streak         int    `json:"streak"`
-	RemainingLives int    `json:"remainingLives"`
-	Status         string `json:"status"`
-	MemberCount    int    `json:"memberCount"`
-	SubmittedCount int    `json:"submittedCount"`
+	Name           string    `json:"name"`
+	Color          string    `json:"color"`
+	Score          int       `json:"score"`
+	Streak         int       `json:"streak"`
+	RemainingLives int       `json:"remainingLives"`
+	Status         string    `json:"status"`
+	MemberCount    int       `json:"memberCount"`
+	SubmittedCount int       `json:"submittedCount"`
 }
 
 // PublicRoomSnapshot is the secret-stripped room + live round view returned over REST and room:state WS events.
@@ -442,14 +442,14 @@ type OptionHistogramItem struct {
 
 // QuestionRevealPayload carries authoritative answer resolution emitted in answer:result & stored on snapshot.
 type QuestionRevealPayload struct {
-	QuestionIndex   int                     `json:"questionIndex"`
-	QuestionID      uuid.UUID               `json:"questionId"`
-	Explanation     string                  `json:"explanation,omitempty"`
-	AnswerSchema    json.RawMessage         `json:"answerSchema,omitempty"`
-	OptionCounts    []OptionHistogramItem   `json:"optionCounts,omitempty"`
-	YourResult      *MemberQuestionOutcome  `json:"yourResult,omitempty"`
-	TeamOutcome     *TeamQuestionOutcome    `json:"teamOutcome,omitempty"`
-	NextQuestionAt  *time.Time              `json:"nextQuestionAt,omitempty"`
+	QuestionIndex  int                    `json:"questionIndex"`
+	QuestionID     uuid.UUID              `json:"questionId"`
+	Explanation    string                 `json:"explanation,omitempty"`
+	AnswerSchema   json.RawMessage        `json:"answerSchema,omitempty"`
+	OptionCounts   []OptionHistogramItem  `json:"optionCounts,omitempty"`
+	YourResult     *MemberQuestionOutcome `json:"yourResult,omitempty"`
+	TeamOutcome    *TeamQuestionOutcome   `json:"teamOutcome,omitempty"`
+	NextQuestionAt *time.Time             `json:"nextQuestionAt,omitempty"`
 }
 
 // MemberQuestionOutcome reports a player's outcome for a revealed question.
