@@ -108,7 +108,7 @@ async function handlePlayAgain(): Promise<void> {
       <h2 class="mb-4 cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
         {{ t('room.arena.leaderboardTitle') }}
       </h2>
-      <div class="space-y-2">
+      <div class="max-h-96 space-y-2 overflow-y-auto pr-1">
         <div
           v-for="row in result.rankings"
           :key="row.memberId"
@@ -149,25 +149,27 @@ async function handlePlayAgain(): Promise<void> {
         {{ t('game.result.reviewsTitle', { count: result.questionReviews.length }) }}
       </h2>
 
-      <div
-        v-for="(item, idx) in result.questionReviews"
-        :key="item.questionId"
-        class="cb-panel-muted space-y-2.5 p-4"
-      >
-        <p class="text-sm font-bold text-[var(--cb-px-text)]">
-          #{{ idx + 1 }} · {{ extractQuestionPrompt(item.content) }}
-        </p>
-        <AnswerRevealBox
-          :type="item.type"
-          :content="item.content as unknown as QuestionContent"
-          :answer-schema="item.answerSchema as unknown as AnswerSchema"
-        />
-        <p
-          v-if="item.explanation"
-          class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-panel)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
+      <div class="max-h-[640px] space-y-3 overflow-y-auto pr-1">
+        <div
+          v-for="(item, idx) in result.questionReviews"
+          :key="item.questionId"
+          class="cb-panel-muted space-y-2.5 p-4"
         >
-          {{ item.explanation }}
-        </p>
+          <p class="text-sm font-bold text-[var(--cb-px-text)]">
+            #{{ idx + 1 }} · {{ extractQuestionPrompt(item.content) }}
+          </p>
+          <AnswerRevealBox
+            :type="item.type"
+            :content="item.content as unknown as QuestionContent"
+            :answer-schema="item.answerSchema as unknown as AnswerSchema"
+          />
+          <p
+            v-if="item.explanation"
+            class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-panel)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
+          >
+            {{ item.explanation }}
+          </p>
+        </div>
       </div>
     </div>
   </div>

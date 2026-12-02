@@ -72,8 +72,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="cb-panel space-y-3 p-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+  <aside class="cb-panel flex min-h-0 flex-1 flex-col gap-3 p-4">
+    <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
       <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
         {{ t('builder.questionsListTitle', { count: questions.length }) }}
       </h2>
@@ -93,7 +93,11 @@ onBeforeUnmount(() => {
       {{ t('builder.emptyQuestionsNotice') }}
     </p>
 
-    <ul ref="listEl" class="space-y-2">
+    <ul
+      ref="listEl"
+      data-testid="builder-question-list"
+      class="min-h-0 max-h-80 flex-1 space-y-2 overflow-y-auto pr-1 lg:max-h-none"
+    >
       <li
         v-for="(q, idx) in questions"
         :key="q.id"

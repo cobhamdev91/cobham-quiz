@@ -86,7 +86,7 @@ async function handleJoin(codeOverride?: string): Promise<void> {
     </header>
 
     <div class="grid gap-6 lg:grid-cols-3">
-      <div class="cb-panel h-fit p-5 lg:col-span-1">
+      <div class="cb-panel h-fit p-5 lg:sticky lg:top-0 lg:col-span-1">
         <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-[var(--cb-px-text)]">
           <KeyRound class="h-5 w-5 text-[var(--cb-px-amber)]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('room.directory.joinCardTitle') }}</span>

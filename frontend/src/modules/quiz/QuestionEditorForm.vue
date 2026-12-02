@@ -72,7 +72,7 @@ function handleSubmit(): void {
 
 <template>
   <form data-test="question-form" class="cb-panel p-5" @submit.prevent="handleSubmit">
-    <div class="grid gap-5 xl:grid-cols-12">
+    <div class="grid gap-5 xl:grid-cols-12 xl:items-start">
       <div class="space-y-5 xl:col-span-8">
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
@@ -191,7 +191,10 @@ function handleSubmit(): void {
         />
       </div>
 
-      <div class="xl:col-span-4 xl:border-l-2 xl:border-[var(--cb-px-border-steel)] xl:pl-5">
+      <div
+        data-testid="builder-settings-panel"
+        class="xl:sticky xl:top-0 xl:col-span-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:border-l-2 xl:border-[var(--cb-px-border-steel)] xl:pl-5 xl:pr-1"
+      >
         <QuestionSettingsPanel
           :question-id="draft.questionId"
           :type="draft.type"

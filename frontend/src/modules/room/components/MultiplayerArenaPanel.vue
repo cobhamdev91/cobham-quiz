@@ -311,7 +311,7 @@ async function handleCaptainLock(): Promise<void> {
               </button>
             </div>
 
-            <div v-if="roomStore.recentSignals.length > 0" class="space-y-1">
+            <div v-if="roomStore.recentSignals.length > 0" class="max-h-28 space-y-1 overflow-y-auto pr-1">
               <p
                 v-for="(s, idx) in roomStore.recentSignals"
                 :key="idx"
@@ -399,13 +399,13 @@ async function handleCaptainLock(): Promise<void> {
         </div>
       </div>
 
-      <aside class="space-y-4">
+      <aside class="space-y-4 lg:sticky lg:top-0">
         <div v-if="snap.teamLeaderboard && snap.teamLeaderboard.length > 0" class="cb-panel p-4">
           <h2 class="mb-3 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-amber)]">
             <Trophy class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.arena.teamLeaderboardTitle') }}</span>
           </h2>
-          <div class="space-y-2">
+          <div class="max-h-56 space-y-2 overflow-y-auto pr-1">
             <div
               v-for="tm in snap.teamLeaderboard"
               :key="tm.teamId"
@@ -427,7 +427,10 @@ async function handleCaptainLock(): Promise<void> {
             <Trophy class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.arena.leaderboardTitle') }}</span>
           </h2>
-          <ul class="space-y-2">
+          <ul
+            data-testid="arena-leaderboard-list"
+            class="max-h-96 space-y-2 overflow-y-auto pr-1 lg:max-h-[calc(100vh-19rem)]"
+          >
             <li
               v-for="entry in snap.leaderboard ?? []"
               :key="entry.memberId"

@@ -217,4 +217,34 @@ describe('App 5-layout dispatch and Cyber Arcade shells', () => {
     expect(headerPill.classes()).toContain('md:inline-flex')
     expect(wrapper.get('[data-testid="mobile-bottom-nav"]').text()).toContain(t('nav.joinShort'))
   })
+
+  it('separates independent scroll containers across AppShell, BuilderShell, and GameplayShell on desktop', async () => {
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const appWrapper = mount(App, { global: { plugins: [router] } })
+    expect(appWrapper.get('[data-testid="cyber-sidebar"]').classes()).toContain('md:overflow-hidden')
+    expect(appWrapper.get('[data-testid="sidebar-nav-scroll"]').classes()).toContain('overflow-y-auto')
+    expect(appWrapper.get('main#main-content').classes()).toContain('md:overflow-y-auto')
+
+    await router.push('/sessions/sess-1')
+    expect(appWrapper.get('[data-testid="gameplay-shell"]').classes()).toContain('md:overflow-hidden')
+    expect(appWrapper.get('main#main-content').classes()).toContain('md:overflow-y-auto')
+
+    const authStore = useAuthStore()
+    authStore.accessToken = 'creator-jwt'
+    authStore.user = {
+      id: 'u-creator',
+      email: 'c@cobham.local',
+      username: 'creator1',
+      role: 'creator',
+      status: 'active',
+      isGuest: false,
+      capabilities: { can_create_quiz: true },
+    }
+    await router.push('/quizzes/new')
+    expect(appWrapper.get('[data-testid="builder-shell"]').classes()).toContain('lg:overflow-hidden')
+    expect(appWrapper.get('main#main-content').classes()).toContain('lg:overflow-hidden')
+  })
 })

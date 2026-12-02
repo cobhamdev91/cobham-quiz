@@ -738,6 +738,7 @@ describe('Game UI Components & Views (Cyber Arcade Grid)', () => {
     await flushPromises()
 
     expect(wrapper.get('[data-test="survival-lives-hud"]').text()).toContain('2/3')
+    expect(wrapper.get('[data-testid="freesheet-grid-scroll"]').classes()).toContain('overflow-y-auto')
     expect(wrapper.get('[data-test="sheet-nav-0"]').text()).toContain('1')
     expect(wrapper.get('[data-test="sheet-nav-1"]').text()).toContain('2')
 

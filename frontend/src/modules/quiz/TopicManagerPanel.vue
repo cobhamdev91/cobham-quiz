@@ -25,7 +25,7 @@ function handleAdd(): void {
 </script>
 
 <template>
-  <section class="cb-panel space-y-3 p-4">
+  <section class="cb-panel shrink-0 space-y-3 p-4">
     <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
       {{ t('builder.topicsTitle') }}
     </h2>
@@ -50,7 +50,7 @@ function handleAdd(): void {
       </button>
     </form>
 
-    <ul v-if="topics.length > 0" class="flex flex-wrap gap-2">
+    <ul v-if="topics.length > 0" class="flex max-h-32 flex-wrap gap-2 overflow-y-auto pr-1">
       <li
         v-for="tp in topics"
         :key="tp.id"

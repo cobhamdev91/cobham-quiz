@@ -45,7 +45,7 @@ function buttonToneClass(qItem: GameQuestionDTO, idx: number): string {
       </span>
     </div>
 
-    <div class="flex flex-wrap gap-1.5">
+    <div data-testid="freesheet-grid-scroll" class="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1">
       <button
         v-for="(qItem, idx) in session.questions"
         :key="qItem.id"
