@@ -223,4 +223,65 @@ func TestPostgresRepositoryCreateMutateConsensusAndHistory(t *testing.T) {
 			t.Fatalf("expected cross-broker presence offline + disconnectedAt via Redis, got %+v", enriched[0])
 		}
 	}
+
+	// Verify ListOpenRooms PrivateLANOnly directory filtering & exact Total count in Postgres.
+	boolPtr := func(v bool) *bool { return &v }
+	pubRoomID := uuid.New()
+	pubRoom := room.RoomRecord{
+		ID:               pubRoomID,
+		Code:             "PUBWAN",
+		QuizID:           &quizID,
+		NetworkMode:      room.NetworkModePublic,
+		HostUserID:       &hostID,
+		HostParticipates: true,
+		AllowLateJoin:    true,
+		MaxPlayers:       10,
+		Mode:             room.ModeSpeedRace,
+		Status:           room.RoomStatusWaiting,
+		Config:           cfg,
+		CreatedAt:        now.Add(2 * time.Second),
+		UpdatedAt:        now.Add(2 * time.Second),
+	}
+	pubHostMember := room.RoomMemberRecord{
+		ID:          uuid.New(),
+		RoomID:      pubRoomID,
+		UserID:      &hostID,
+		DisplayName: "Pub Host",
+		Role:        room.MemberRoleHost,
+		Status:      room.MemberStatusActive,
+		LastSeenAt:  now.Add(2 * time.Second),
+		JoinedAt:    now.Add(2 * time.Second),
+	}
+	if err := repo.CreateRoom(ctx, pubRoom, pubHostMember, nil); err != nil {
+		t.Fatalf("CreateRoom PUBWAN: %v", err)
+	}
+	lanRoom2ID := uuid.New()
+	lanRoom2 := pubRoom
+	lanRoom2.ID = lanRoom2ID
+	lanRoom2.Code = "LANRM2"
+	lanRoom2.NetworkMode = room.NetworkModeLAN
+	lanHostMember2 := pubHostMember
+	lanHostMember2.ID = uuid.New()
+	lanHostMember2.RoomID = lanRoom2ID
+	if err := repo.CreateRoom(ctx, lanRoom2, lanHostMember2, nil); err != nil {
+		t.Fatalf("CreateRoom LANRM2: %v", err)
+	}
+
+	wanDir, err := repo.ListOpenRooms(ctx, nil, room.RoomDirectoryFilter{
+		Limit:          10,
+		PrivateLANOnly: boolPtr(false),
+	})
+	if err != nil {
+		t.Fatalf("ListOpenRooms WAN filter: %v", err)
+	}
+	if wanDir.Total != 1 || len(wanDir.Items) != 1 || wanDir.Items[0].Code != "PUBWAN" || wanDir.Items[0].NetworkMode != room.NetworkModePublic {
+		t.Fatalf("expected strictly 1 public room PUBWAN for WAN directory, got total=%d items=%+v", wanDir.Total, wanDir.Items)
+	}
+	lanDir, err := repo.ListOpenRooms(ctx, nil, room.RoomDirectoryFilter{
+		Limit:          10,
+		PrivateLANOnly: boolPtr(true),
+	})
+	if err != nil || lanDir.Total != 2 || len(lanDir.Items) != 2 {
+		t.Fatalf("expected 2 open rooms (PUBWAN + LANRM2) in LAN directory, got total=%d err=%v", lanDir.Total, err)
+	}
 }

@@ -33,13 +33,14 @@ type OriginCheckFunc func(origin string) bool
 
 // Handler exposes HTTP REST endpoints and the /ws WebSocket gateway for multiplayer rooms.
 type Handler struct {
-	svc          *Service
-	broker       *RealtimeBroker
-	hub          *WSHub
-	tokenAuth    AccessTokenAuthenticator
-	checkOrigin  OriginCheckFunc
-	cookieSecure bool
-	upgrader     websocket.Upgrader
+	svc              *Service
+	broker           *RealtimeBroker
+	hub              *WSHub
+	tokenAuth        AccessTokenAuthenticator
+	checkOrigin      OriginCheckFunc
+	cookieSecure     bool
+	cookieSecureMode string
+	upgrader         websocket.Upgrader
 }
 
 // NewHandler constructs a multiplayer room HTTP + WebSocket Handler.
@@ -51,13 +52,30 @@ func NewHandler(
 	checkOrigin OriginCheckFunc,
 	cookieSecure bool,
 ) *Handler {
+	mode := httpx.CookieSecureFalse
+	if cookieSecure {
+		mode = httpx.CookieSecureTrue
+	}
+	return NewHandlerWithCookieMode(svc, broker, hub, tokenAuth, checkOrigin, mode)
+}
+
+// NewHandlerWithCookieMode constructs a multiplayer room Handler using an explicit cookie security policy mode ("auto" | "true" | "false").
+func NewHandlerWithCookieMode(
+	svc *Service,
+	broker *RealtimeBroker,
+	hub *WSHub,
+	tokenAuth AccessTokenAuthenticator,
+	checkOrigin OriginCheckFunc,
+	cookieSecureMode string,
+) *Handler {
 	h := &Handler{
-		svc:          svc,
-		broker:       broker,
-		hub:          hub,
-		tokenAuth:    tokenAuth,
-		checkOrigin:  checkOrigin,
-		cookieSecure: cookieSecure,
+		svc:              svc,
+		broker:           broker,
+		hub:              hub,
+		tokenAuth:        tokenAuth,
+		checkOrigin:      checkOrigin,
+		cookieSecure:     cookieSecureMode == httpx.CookieSecureTrue,
+		cookieSecureMode: cookieSecureMode,
 	}
 	h.upgrader = websocket.Upgrader{
 		ReadBufferSize:  4096,
@@ -160,7 +178,7 @@ func (h *Handler) CreateRoom(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	h.setMemberTokenCookie(w, res.MemberToken)
+	h.setMemberTokenCookie(w, r, res.MemberToken)
 	httpx.WriteJSON(w, http.StatusCreated, res)
 }
 
@@ -179,7 +197,7 @@ func (h *Handler) JoinRoom(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	h.setMemberTokenCookie(w, res.MemberToken)
+	h.setMemberTokenCookie(w, r, res.MemberToken)
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
@@ -540,6 +558,10 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
+	if err := ensureRoomLANAccess(r.Context(), state.Room); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
 
 	mIdx := findMemberIndexForPrincipalOrToken(state.Members, caller, memberToken)
 	if mIdx < 0 {
@@ -563,14 +585,19 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	callerIsLAN := CallerIsPrivateLAN(r.Context())
 	now := h.svc.clock.Now().UTC()
+	h.broker.SetMemberNetworkClass(roomID, member.ID, callerIsLAN, now)
 	h.broker.MarkConnected(roomID, member.ID, now)
-	client := h.hub.Register(conn, roomID, member.ID, member.TeamID, member.Role)
+	client := h.hub.RegisterWithNet(conn, roomID, member.ID, member.TeamID, member.Role, callerIsLAN)
 
 	// Immediately deliver authoritative resync snapshot and publish updated online presence to peers.
 	h.svc.syncAndBroadcastState(r.Context(), state, nil)
 
 	wsCtx := context.Background()
+	if netInfo, ok := httpx.NetInfoFromContext(r.Context()); ok {
+		wsCtx = httpx.ContextWithNetInfo(wsCtx, netInfo)
+	}
 	mid := member.ID
 	client.RunPumps(
 		wsCtx,
@@ -715,7 +742,7 @@ func (h *Handler) extractWSAuth(r *http.Request) (*contracts.Principal, string) 
 	return caller, memberToken
 }
 
-func (h *Handler) setMemberTokenCookie(w http.ResponseWriter, token string) {
+func (h *Handler) setMemberTokenCookie(w http.ResponseWriter, r *http.Request, token string) {
 	if token == "" {
 		return
 	}
@@ -726,7 +753,7 @@ func (h *Handler) setMemberTokenCookie(w http.ResponseWriter, token string) {
 		MaxAge:   roomCookieMaxAgeSec,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
-		Secure:   h.cookieSecure,
+		Secure:   httpx.ShouldUseSecureCookie(r, h.cookieSecureMode),
 	})
 }
 

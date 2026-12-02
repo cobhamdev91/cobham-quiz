@@ -22,15 +22,26 @@ const (
 
 // Handler exposes HTTP REST endpoints for Game Modes, Solo Sessions, Progress Flagging, and History.
 type Handler struct {
-	svc          *Service
-	cookieSecure bool
+	svc              *Service
+	cookieSecure     bool
+	cookieSecureMode string
 }
 
 // NewHandler constructs a game HTTP Handler backed by svc.
 func NewHandler(svc *Service, cookieSecure bool) *Handler {
+	mode := httpx.CookieSecureFalse
+	if cookieSecure {
+		mode = httpx.CookieSecureTrue
+	}
+	return NewHandlerWithCookieMode(svc, mode)
+}
+
+// NewHandlerWithCookieMode constructs a game HTTP Handler with an explicit cookie security mode ("auto" | "true" | "false").
+func NewHandlerWithCookieMode(svc *Service, cookieSecureMode string) *Handler {
 	return &Handler{
-		svc:          svc,
-		cookieSecure: cookieSecure,
+		svc:              svc,
+		cookieSecure:     cookieSecureMode == httpx.CookieSecureTrue,
+		cookieSecureMode: cookieSecureMode,
 	}
 }
 
@@ -88,7 +99,7 @@ func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 			MaxAge:   soloCookieMaxAgeSec,
 			HttpOnly: true,
 			SameSite: http.SameSiteLaxMode,
-			Secure:   h.cookieSecure,
+			Secure:   httpx.ShouldUseSecureCookie(r, h.cookieSecureMode),
 		})
 	}
 

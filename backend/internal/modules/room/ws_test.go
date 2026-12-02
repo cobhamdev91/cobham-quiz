@@ -120,3 +120,56 @@ func TestWSHubTeamIsolationAndRedisPubSubFanout(t *testing.T) {
 		t.Fatal("expected kicked client WebSocket connection to close immediately after room:kicked")
 	}
 }
+
+func TestWSHubHasNonLANClientTracking(t *testing.T) {
+	hub := room.NewWSHub(nil)
+	roomID := uuid.New()
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		isLAN := r.URL.Query().Get("lan") == "1"
+		mid := uuid.New()
+		c := hub.RegisterWithNet(conn, roomID, mid, nil, room.MemberRolePlayer, isLAN)
+		defer hub.Unregister(c)
+		for {
+			if _, _, err := conn.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}))
+	defer srv.Close()
+
+	wsBase := "ws" + strings.TrimPrefix(srv.URL, "http")
+	lanConn, _, err := websocket.DefaultDialer.Dial(wsBase+"?lan=1", nil)
+	if err != nil {
+		t.Fatalf("dial LAN: %v", err)
+	}
+	if hub.HasNonLANClient(roomID) {
+		t.Fatalf("expected HasNonLANClient=false when only LAN client connected")
+	}
+
+	wanConn, _, err := websocket.DefaultDialer.Dial(wsBase+"?lan=0", nil)
+	if err != nil {
+		t.Fatalf("dial WAN: %v", err)
+	}
+	connectDeadline := time.Now().Add(2 * time.Second)
+	for !hub.HasNonLANClient(roomID) && time.Now().Before(connectDeadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !hub.HasNonLANClient(roomID) {
+		t.Fatalf("expected HasNonLANClient=true while WAN socket connected")
+	}
+	_ = wanConn.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for hub.HasNonLANClient(roomID) && time.Now().Before(deadline) {
+		time.Sleep(15 * time.Millisecond)
+	}
+	if hub.HasNonLANClient(roomID) {
+		t.Fatalf("expected HasNonLANClient=false after WAN socket disconnect")
+	}
+	_ = lanConn.Close()
+}

@@ -45,7 +45,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if res.RefreshToken != "" {
-		h.setRefreshCookie(w, res.RefreshToken, h.svc.Config().JWTRefreshTTL)
+		h.setRefreshCookie(w, r, res.RefreshToken, h.svc.Config().JWTRefreshTTL)
 	}
 	httpx.WriteJSON(w, http.StatusCreated, res)
 }
@@ -62,7 +62,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	h.setRefreshCookie(w, res.RefreshToken, h.svc.Config().JWTRefreshTTL)
+	h.setRefreshCookie(w, r, res.RefreshToken, h.svc.Config().JWTRefreshTTL)
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
@@ -85,7 +85,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	h.setRefreshCookie(w, res.RefreshToken, h.svc.Config().JWTRefreshTTL)
+	h.setRefreshCookie(w, r, res.RefreshToken, h.svc.Config().JWTRefreshTTL)
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
@@ -96,7 +96,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	h.clearRefreshCookie(w)
+	h.clearRefreshCookie(w, r)
 	httpx.WriteJSON(w, http.StatusNoContent, nil)
 }
 
@@ -125,26 +125,39 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, p)
 }
 
-func (h *Handler) setRefreshCookie(w http.ResponseWriter, token string, ttl time.Duration) {
+func (h *Handler) cookieSecureForRequest(r *http.Request) bool {
+	cfg := h.svc.Config()
+	mode := cfg.CookieSecureMode
+	if mode == "" {
+		if cfg.CookieSecure {
+			mode = httpx.CookieSecureTrue
+		} else {
+			mode = httpx.CookieSecureFalse
+		}
+	}
+	return httpx.ShouldUseSecureCookie(r, mode)
+}
+
+func (h *Handler) setRefreshCookie(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    token,
 		Path:     "/",
 		MaxAge:   int(ttl.Seconds()),
 		HttpOnly: true,
-		Secure:   h.svc.Config().CookieSecure,
+		Secure:   h.cookieSecureForRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-func (h *Handler) clearRefreshCookie(w http.ResponseWriter) {
+func (h *Handler) clearRefreshCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
 		HttpOnly: true,
-		Secure:   h.svc.Config().CookieSecure,
+		Secure:   h.cookieSecureForRequest(r),
 		SameSite: http.SameSiteLaxMode,
 	})
 }

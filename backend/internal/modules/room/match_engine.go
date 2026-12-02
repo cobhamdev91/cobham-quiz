@@ -27,6 +27,9 @@ func (s *Service) StartMatch(ctx context.Context, caller *contracts.Principal, r
 	if err != nil {
 		return PublicRoomSnapshot{}, err
 	}
+	if err := ensureRoomLANAccess(ctx, preState.Room); err != nil {
+		return PublicRoomSnapshot{}, err
+	}
 	if !isHostOrAdmin(preState.Room, caller) {
 		return PublicRoomSnapshot{}, apperr.Forbidden(apperr.ErrForbidden, nil)
 	}
@@ -234,6 +237,9 @@ func (s *Service) SubmitAnswer(ctx context.Context, caller *contracts.Principal,
 	)
 
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		if state.Room.Status != RoomStatusPlaying || state.Session == nil {
 			return nil, apperr.Conflict(apperr.ErrConflict, map[string]any{"reason": "match_not_active"})
 		}
@@ -393,6 +399,9 @@ func (s *Service) SubmitTeamDraft(ctx context.Context, caller *contracts.Princip
 	if err != nil {
 		return PublicRoomSnapshot{}, err
 	}
+	if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+		return PublicRoomSnapshot{}, err
+	}
 	if state.Room.Status != RoomStatusPlaying || state.Session == nil {
 		return PublicRoomSnapshot{}, apperr.Conflict(apperr.ErrConflict, map[string]any{"reason": "match_not_active"})
 	}
@@ -481,6 +490,9 @@ func (s *Service) LockTeamAnswer(ctx context.Context, caller *contracts.Principa
 	if err != nil {
 		return PublicRoomSnapshot{}, err
 	}
+	if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+		return PublicRoomSnapshot{}, err
+	}
 	if state.Room.Status != RoomStatusPlaying || state.Session == nil {
 		return PublicRoomSnapshot{}, apperr.Conflict(apperr.ErrConflict, map[string]any{"reason": "match_not_active"})
 	}
@@ -544,6 +556,9 @@ func (s *Service) SendTeamSignal(ctx context.Context, caller *contracts.Principa
 	if err != nil {
 		return err
 	}
+	if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+		return err
+	}
 	viewer := findViewerMember(state.Members, caller, memberToken)
 	if viewer == nil || viewer.TeamID == nil {
 		return apperr.Forbidden(apperr.ErrForbidden, nil)
@@ -578,6 +593,9 @@ func (s *Service) RevealQuestion(ctx context.Context, caller *contracts.Principa
 	)
 
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, nil)
 		}
@@ -625,6 +643,9 @@ func (s *Service) FinishMatch(ctx context.Context, caller *contracts.Principal, 
 	now := s.clock.Now().UTC()
 	var matchResult RoomResultDetail
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, nil)
 		}
@@ -649,6 +670,9 @@ func (s *Service) FinishMatch(ctx context.Context, caller *contracts.Principal, 
 func (s *Service) ResetRoom(ctx context.Context, caller *contracts.Principal, roomID uuid.UUID, memberToken string) (PublicRoomSnapshot, error) {
 	now := s.clock.Now().UTC()
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, nil)
 		}
@@ -789,8 +813,13 @@ func (s *Service) advanceOrCompleteRoom(
 		matchResult  *RoomResultDetail
 	)
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
-		if !systemTriggered && !isHostOrAdmin(state.Room, caller) {
-			return nil, apperr.Forbidden(apperr.ErrForbidden, nil)
+		if !systemTriggered {
+			if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+				return nil, err
+			}
+			if !isHostOrAdmin(state.Room, caller) {
+				return nil, apperr.Forbidden(apperr.ErrForbidden, nil)
+			}
 		}
 		if state.Room.Status != RoomStatusPlaying || state.Session == nil {
 			if systemTriggered {

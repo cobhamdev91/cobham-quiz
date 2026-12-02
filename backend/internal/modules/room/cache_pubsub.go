@@ -41,12 +41,13 @@ type RealtimeBroker struct {
 }
 
 type memberPresenceEntry struct {
-	RoomID         uuid.UUID
-	MemberID       uuid.UUID
-	Online         bool
-	ConnCount      int
-	LastSeenAt     time.Time
-	DisconnectedAt *time.Time
+	RoomID          uuid.UUID
+	MemberID        uuid.UUID
+	Online          bool
+	ConnCount       int
+	LastSeenAt      time.Time
+	DisconnectedAt  *time.Time
+	LastSeenFromLAN *bool `json:"lastSeenFromLan,omitempty"`
 }
 
 // NewRealtimeBroker creates a RealtimeBroker backed optionally by Redis and attached to hub.
@@ -177,9 +178,18 @@ func (b *RealtimeBroker) Publish(ctx context.Context, env WSEnvelope) {
 }
 
 type cachedHotRoomState struct {
-	State        HotRoomState         `json:"state"`
-	PasscodeHash string               `json:"passcodeHash,omitempty"`
-	MemberHashes map[uuid.UUID]string `json:"memberHashes,omitempty"`
+	State          HotRoomState         `json:"state"`
+	PasscodeHash   string               `json:"passcodeHash,omitempty"`
+	MemberHashes   map[uuid.UUID]string `json:"memberHashes,omitempty"`
+	MemberLANFlags map[uuid.UUID]*bool  `json:"memberLanFlags,omitempty"`
+}
+
+func cloneBoolPtr(bp *bool) *bool {
+	if bp == nil {
+		return nil
+	}
+	v := *bp
+	return &v
 }
 
 func cloneTimePtr(tp *time.Time) *time.Time {
@@ -195,6 +205,7 @@ func cloneHotRoomState(st HotRoomState) HotRoomState {
 	out.Members = slices.Clone(st.Members)
 	for i := range out.Members {
 		out.Members[i].DisconnectedAt = cloneTimePtr(st.Members[i].DisconnectedAt)
+		out.Members[i].LastSeenFromLAN = cloneBoolPtr(st.Members[i].LastSeenFromLAN)
 	}
 	out.Teams = slices.Clone(st.Teams)
 	if st.Session != nil {
@@ -227,15 +238,20 @@ func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
 	b.mu.Unlock()
 	if b.rdb != nil {
 		memberHashes := make(map[uuid.UUID]string, len(state.Members))
+		memberLANFlags := make(map[uuid.UUID]*bool, len(state.Members))
 		for _, m := range state.Members {
 			if m.PlayerTokenHash != "" {
 				memberHashes[m.ID] = m.PlayerTokenHash
 			}
+			if m.LastSeenFromLAN != nil {
+				memberLANFlags[m.ID] = cloneBoolPtr(m.LastSeenFromLAN)
+			}
 		}
 		envelope := cachedHotRoomState{
-			State:        state,
-			PasscodeHash: state.Room.PasscodeHash,
-			MemberHashes: memberHashes,
+			State:          state,
+			PasscodeHash:   state.Room.PasscodeHash,
+			MemberHashes:   memberHashes,
+			MemberLANFlags: memberLANFlags,
 		}
 		if raw, err := json.Marshal(envelope); err == nil {
 			_ = b.rdb.Set(ctx, roomStateCacheKey(state.Room.ID), raw, roomStateTTL).Err()
@@ -254,6 +270,9 @@ func (b *RealtimeBroker) GetState(ctx context.Context, roomID uuid.UUID) (HotRoo
 				for i := range st.Members {
 					if h, ok := envelope.MemberHashes[st.Members[i].ID]; ok {
 						st.Members[i].PlayerTokenHash = h
+					}
+					if f, ok := envelope.MemberLANFlags[st.Members[i].ID]; ok {
+						st.Members[i].LastSeenFromLAN = cloneBoolPtr(f)
 					}
 				}
 				return st, true
@@ -462,7 +481,34 @@ func (b *RealtimeBroker) SetPresence(roomID, memberID uuid.UUID, online bool, di
 	b.persistPresenceEntry(roomID, memberID, snapshot)
 }
 
-// EnrichMembers annotates live Online + DisconnectedAt metadata onto RoomMemberRecord slices.
+// SetMemberNetworkClass records whether memberID last joined or connected from a private LAN IP.
+func (b *RealtimeBroker) SetMemberNetworkClass(roomID, memberID uuid.UUID, isPrivateLAN bool, now time.Time) {
+	if b == nil {
+		return
+	}
+	key := presenceKey(roomID, memberID)
+	b.mu.Lock()
+	p, ok := b.presence[key]
+	if !ok {
+		p = &memberPresenceEntry{
+			RoomID:     roomID,
+			MemberID:   memberID,
+			Online:     true,
+			LastSeenAt: now,
+		}
+		b.presence[key] = p
+	}
+	p.LastSeenFromLAN = cloneBoolPtr(&isPrivateLAN)
+	if now.After(p.LastSeenAt) {
+		p.LastSeenAt = now
+	}
+	snapshot := *p
+	snapshot.LastSeenFromLAN = cloneBoolPtr(p.LastSeenFromLAN)
+	b.mu.Unlock()
+	b.persistPresenceEntry(roomID, memberID, snapshot)
+}
+
+// EnrichMembers annotates live Online, DisconnectedAt, and LastSeenFromLAN metadata onto RoomMemberRecord slices.
 func (b *RealtimeBroker) EnrichMembers(roomID uuid.UUID, members []RoomMemberRecord) {
 	var redisPresence map[string]memberPresenceEntry
 	if b.rdb != nil {
@@ -495,6 +541,9 @@ func (b *RealtimeBroker) EnrichMembers(roomID uuid.UUID, members []RoomMemberRec
 				members[i].DisconnectedAt = &d
 			} else {
 				members[i].DisconnectedAt = nil
+			}
+			if p.LastSeenFromLAN != nil {
+				members[i].LastSeenFromLAN = cloneBoolPtr(p.LastSeenFromLAN)
 			}
 			if p.LastSeenAt.After(members[i].LastSeenAt) {
 				members[i].LastSeenAt = p.LastSeenAt
