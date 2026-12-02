@@ -178,7 +178,7 @@ onMounted(() => {
           icon="book"
         />
 
-        <ol v-else class="space-y-2.5">
+        <ol v-else class="max-h-[520px] space-y-2.5 overflow-y-auto pr-1">
           <li
             v-for="(q, idx) in quiz.questions"
             :key="q.id"

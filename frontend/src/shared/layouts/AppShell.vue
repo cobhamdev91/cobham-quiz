@@ -74,7 +74,7 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <div class="cb-bg-grid flex min-h-screen flex-col text-[var(--cb-px-text)]">
+  <div class="cb-bg-grid flex min-h-screen flex-col text-[var(--cb-px-text)] md:h-screen md:overflow-hidden">
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 cb-btn cb-btn-cyan"
@@ -83,7 +83,7 @@ async function handleLogout(): Promise<void> {
     </a>
 
     <!-- Compact Top Arcade Header (56px / <= 64px) -->
-    <header class="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-3 sm:px-5">
+    <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-3 sm:px-5">
       <div class="flex min-w-0 items-center gap-2.5">
         <button
           type="button"
@@ -205,13 +205,16 @@ async function handleLogout(): Promise<void> {
       </nav>
     </div>
 
-    <div class="flex flex-1">
+    <div class="flex min-h-0 flex-1 md:overflow-hidden">
       <!-- Desktop Left Cyber Rail (232px) -->
       <aside
         data-testid="cyber-sidebar"
-        class="hidden w-[232px] shrink-0 flex-col justify-between border-r-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] p-3 md:flex"
+        class="hidden w-[232px] shrink-0 flex-col justify-between border-r-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] md:flex md:h-full md:overflow-hidden"
       >
-        <div class="space-y-5">
+        <div
+          data-testid="sidebar-nav-scroll"
+          class="min-h-0 flex-1 space-y-5 overflow-y-auto p-3"
+        >
           <div class="space-y-1">
             <p class="cb-hud px-2 text-[11px] font-bold tracking-wider text-[var(--cb-px-dim)]">
               {{ t('nav.section.discover') }}
@@ -281,36 +284,41 @@ async function handleLogout(): Promise<void> {
           </div>
         </div>
 
-        <div class="cb-panel-muted space-y-2.5 p-3">
-          <template v-if="authStore.isAuthenticated && authStore.user">
-            <div class="space-y-1">
-              <p class="truncate text-xs font-extrabold text-[var(--cb-px-text)]">{{ identityLabel }}</p>
-              <span class="cb-badge" :class="roleBadgeClass">{{ roleBadgeLabel }}</span>
-            </div>
-            <button
-              type="button"
-              class="cb-btn cb-btn-danger min-h-9 w-full justify-center text-xs"
-              @click="handleLogout"
-            >
-              <LogOut class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{{ t('nav.logout') }}</span>
-            </button>
-          </template>
+        <div class="shrink-0 border-t-2 border-[var(--cb-px-border-steel)] p-3">
+          <div class="cb-panel-muted space-y-2.5 p-3">
+            <template v-if="authStore.isAuthenticated && authStore.user">
+              <div class="space-y-1">
+                <p class="truncate text-xs font-extrabold text-[var(--cb-px-text)]">{{ identityLabel }}</p>
+                <span class="cb-badge" :class="roleBadgeClass">{{ roleBadgeLabel }}</span>
+              </div>
+              <button
+                type="button"
+                class="cb-btn cb-btn-danger min-h-9 w-full justify-center text-xs"
+                @click="handleLogout"
+              >
+                <LogOut class="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{{ t('nav.logout') }}</span>
+              </button>
+            </template>
 
-          <template v-else>
-            <RouterLink to="/register" class="cb-btn cb-btn-secondary min-h-9 w-full text-xs">
-              <UserPlus class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{{ t('nav.register') }}</span>
-            </RouterLink>
-            <RouterLink to="/guest" class="cb-btn cb-btn-ghost min-h-9 w-full text-xs">
-              <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{{ t('nav.guest') }}</span>
-            </RouterLink>
-          </template>
+            <template v-else>
+              <RouterLink to="/register" class="cb-btn cb-btn-secondary min-h-9 w-full text-xs">
+                <UserPlus class="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{{ t('nav.register') }}</span>
+              </RouterLink>
+              <RouterLink to="/guest" class="cb-btn cb-btn-ghost min-h-9 w-full text-xs">
+                <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{{ t('nav.guest') }}</span>
+              </RouterLink>
+            </template>
+          </div>
         </div>
       </aside>
 
-      <main id="main-content" class="min-w-0 flex-1 px-4 py-5 pb-20 sm:px-6 md:px-8 md:pb-8">
+      <main
+        id="main-content"
+        class="min-h-0 min-w-0 flex-1 px-4 py-5 pb-20 sm:px-6 md:overflow-y-auto md:px-8 md:pb-8"
+      >
         <div class="mx-auto max-w-6xl">
           <slot />
         </div>

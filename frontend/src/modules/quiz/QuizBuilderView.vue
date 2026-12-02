@@ -231,9 +231,9 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col">
+  <div class="flex min-h-screen flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
     <!-- Sticky Top Studio Toolbar (56px / compact controls) -->
-    <header class="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-4 py-2 sm:px-6">
+    <header class="sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-4 py-2 sm:px-6">
       <div class="flex min-w-0 items-center gap-3">
         <RouterLink to="/" class="cb-btn cb-btn-ghost min-h-10 px-3 text-xs" @click="playNav">
           <ArrowLeft class="h-4 w-4" aria-hidden="true" />
@@ -303,18 +303,22 @@ onMounted(() => {
       </div>
     </header>
 
-    <div class="mx-auto w-full max-w-[1440px] flex-1 space-y-5 p-4 sm:p-6">
-      <div v-if="noticeMessage" role="status" class="cb-alert-success px-4 py-3 text-sm font-medium">
+    <div class="mx-auto flex w-full max-w-[1440px] min-h-0 flex-1 flex-col gap-5 p-4 sm:p-6 lg:overflow-hidden">
+      <div v-if="noticeMessage" role="status" class="cb-alert-success shrink-0 px-4 py-3 text-sm font-medium">
         {{ noticeMessage }}
       </div>
-      <div v-if="quizStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+      <div v-if="quizStore.errorMessage" role="alert" class="cb-alert-error shrink-0 px-4 py-3 text-sm font-medium">
         {{ quizStore.errorMessage }}
       </div>
 
       <!-- 3-Pane Responsive Studio Layout -->
-      <div class="grid gap-5 lg:grid-cols-12">
+      <div class="grid min-h-0 flex-1 gap-5 lg:grid-cols-12 lg:overflow-hidden">
         <!-- Left Rail: Topics & Ordered Question Navigator -->
-        <div v-if="activeQuizId" class="space-y-4 lg:col-span-4 xl:col-span-3">
+        <div
+          v-if="activeQuizId"
+          data-testid="builder-left-rail"
+          class="flex min-h-0 flex-col gap-4 lg:col-span-4 lg:h-full lg:overflow-hidden xl:col-span-3"
+        >
           <TopicManagerPanel
             :topics="editorQuiz?.topics ?? []"
             :disabled="quizStore.saving"
@@ -333,7 +337,11 @@ onMounted(() => {
         </div>
 
         <!-- Center/Right Canvas: Question Form & Quiz Metadata -->
-        <div :class="activeQuizId ? 'space-y-5 lg:col-span-8 xl:col-span-9' : 'space-y-5 lg:col-span-12'">
+        <div
+          data-testid="builder-main-canvas"
+          class="min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1"
+          :class="activeQuizId ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12'"
+        >
           <form
             data-test="metadata-form"
             class="cb-panel space-y-4 p-5"

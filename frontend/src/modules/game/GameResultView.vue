@@ -251,53 +251,55 @@ onMounted(async () => {
           {{ t('game.result.reviewsTitle', { count: detail.questionReviews.length }) }}
         </h2>
 
-        <article
-          v-for="item in detail.questionReviews"
-          :key="item.sessionQuestionId"
-          class="cb-panel space-y-3 p-4 sm:p-5"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="cb-badge cb-badge-neutral cb-hud">#{{ item.orderIndex + 1 }}</span>
-              <span class="cb-badge" :class="reviewStatusClass(item)">{{ reviewStatusLabel(item) }}</span>
-              <span v-if="item.topicTitle" class="cb-badge cb-badge-cyan">{{ item.topicTitle }}</span>
+        <div class="max-h-[640px] space-y-3 overflow-y-auto pr-1">
+          <article
+            v-for="item in detail.questionReviews"
+            :key="item.sessionQuestionId"
+            class="cb-panel space-y-3 p-4 sm:p-5"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="cb-badge cb-badge-neutral cb-hud">#{{ item.orderIndex + 1 }}</span>
+                <span class="cb-badge" :class="reviewStatusClass(item)">{{ reviewStatusLabel(item) }}</span>
+                <span v-if="item.topicTitle" class="cb-badge cb-badge-cyan">{{ item.topicTitle }}</span>
+              </div>
+
+              <button
+                v-if="isRegisteredUser && item.sourceQuestionId"
+                type="button"
+                class="cb-btn min-h-9 px-3 text-xs"
+                :class="gameStore.flaggedQuestions[item.sourceQuestionId] ? 'cb-btn-amber' : 'cb-btn-ghost'"
+                @click="handleToggleFlag(item.sourceQuestionId)"
+              >
+                <Bookmark class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
+                <span>{{ gameStore.flaggedQuestions[item.sourceQuestionId] ? t('game.hud.flaggedQuestion') : t('game.hud.flagQuestion') }}</span>
+              </button>
             </div>
 
-            <button
-              v-if="isRegisteredUser && item.sourceQuestionId"
-              type="button"
-              class="cb-btn min-h-9 px-3 text-xs"
-              :class="gameStore.flaggedQuestions[item.sourceQuestionId] ? 'cb-btn-amber' : 'cb-btn-ghost'"
-              @click="handleToggleFlag(item.sourceQuestionId)"
+            <p class="text-sm font-bold text-[var(--cb-px-text)]">{{ extractQuestionPrompt(item.content) }}</p>
+
+            <ScoreDeltaBanner
+              v-if="item.answered"
+              :points-awarded="item.pointsAwarded"
+              :breakdown="item.scoreBreakdown"
+            />
+
+            <AnswerRevealBox
+              :type="item.type"
+              :content="item.content"
+              :answer-schema="item.answerSchema"
+              :submission="item.submission"
+              :show-user-answer="item.answered"
+            />
+
+            <p
+              v-if="item.explanation"
+              class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-muted)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
             >
-              <Bookmark class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
-              <span>{{ gameStore.flaggedQuestions[item.sourceQuestionId] ? t('game.hud.flaggedQuestion') : t('game.hud.flagQuestion') }}</span>
-            </button>
-          </div>
-
-          <p class="text-sm font-bold text-[var(--cb-px-text)]">{{ extractQuestionPrompt(item.content) }}</p>
-
-          <ScoreDeltaBanner
-            v-if="item.answered"
-            :points-awarded="item.pointsAwarded"
-            :breakdown="item.scoreBreakdown"
-          />
-
-          <AnswerRevealBox
-            :type="item.type"
-            :content="item.content"
-            :answer-schema="item.answerSchema"
-            :submission="item.submission"
-            :show-user-answer="item.answered"
-          />
-
-          <p
-            v-if="item.explanation"
-            class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-muted)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
-          >
-            {{ item.explanation }}
-          </p>
-        </article>
+              {{ item.explanation }}
+            </p>
+          </article>
+        </div>
       </section>
     </template>
   </div>

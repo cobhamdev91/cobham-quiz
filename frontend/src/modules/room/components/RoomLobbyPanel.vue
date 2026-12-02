@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="grid max-h-[420px] gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
         <div
           v-for="tm in snap.teams"
           :key="tm.id"
@@ -440,7 +440,10 @@ onBeforeUnmount(() => {
         <span>{{ t('room.lobby.membersTitle', { count: activeMembers.length }) }}</span>
       </h2>
 
-      <div class="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+      <div
+        data-testid="lobby-members-scroll"
+        class="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 md:grid-cols-3"
+      >
         <div
           v-for="m in activeMembers"
           :key="m.id"

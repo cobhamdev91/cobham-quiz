@@ -240,9 +240,9 @@ async function handleResetPassword(userId: string): Promise<void> {
       </div>
 
       <!-- Desktop Governance Table (>=md) -->
-      <div class="hidden overflow-x-auto border-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] md:block">
+      <div class="hidden max-h-[540px] overflow-auto border-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] md:block">
         <table class="w-full border-collapse text-left text-sm">
-          <thead class="border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-header)] text-xs uppercase text-[var(--cb-px-muted)]">
+          <thead class="sticky top-0 z-10 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-header)] text-xs uppercase text-[var(--cb-px-muted)]">
             <tr>
               <th class="px-4 py-3">{{ t('admin.users.colUser') }}</th>
               <th class="px-4 py-3">{{ t('admin.users.colRole') }}</th>

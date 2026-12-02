@@ -262,6 +262,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     expect(wrapper.text()).toContain('Đội Đỏ')
     expect(wrapper.text()).toContain('Siêu Sao')
     expect(wrapper.html()).not.toContain('gba-')
+    expect(wrapper.get('[data-testid="lobby-members-scroll"]').classes()).toContain('overflow-y-auto')
 
     const qrBtn = wrapper.findAll('button').find((b) => b.text().includes('Hiện mã QR'))!
     expect(qrBtn.classes()).toContain('min-h-11')
@@ -372,6 +373,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
 
     const wrapper = mount(MultiplayerArenaPanel)
     expect(wrapper.html()).not.toContain('gba-')
+    expect(wrapper.get('[data-testid="arena-leaderboard-list"]').classes()).toContain('overflow-y-auto')
     expect(wrapper.text()).toContain('PlayerRed2: hn')
     expect(wrapper.text()).toContain('Thời gian câu này')
     expect(wrapper.text()).toContain('Kết thúc sớm')

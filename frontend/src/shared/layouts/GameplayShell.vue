@@ -14,7 +14,10 @@ const identityLabel = computed(() => authStore.user?.username || authStore.user?
 </script>
 
 <template>
-  <div data-testid="gameplay-shell" class="cb-bg-grid flex min-h-screen flex-col text-[var(--cb-px-text)]">
+  <div
+    data-testid="gameplay-shell"
+    class="cb-bg-grid flex min-h-screen flex-col text-[var(--cb-px-text)] md:h-screen md:overflow-hidden"
+  >
     <a
       href="#main-content"
       class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 cb-btn cb-btn-cyan"
@@ -57,8 +60,10 @@ const identityLabel = computed(() => authStore.user?.username || authStore.user?
       </div>
     </header>
 
-    <main id="main-content" class="mx-auto w-full max-w-5xl flex-1 px-4 py-5 sm:px-6">
-      <slot />
+    <main id="main-content" class="min-h-0 w-full flex-1 md:overflow-y-auto">
+      <div class="mx-auto w-full max-w-5xl px-4 py-5 sm:px-6">
+        <slot />
+      </div>
     </main>
   </div>
 </template>
