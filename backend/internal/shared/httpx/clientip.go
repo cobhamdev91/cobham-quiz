@@ -13,8 +13,11 @@ type netInfoContextKey struct{}
 
 // Cookie security modes supported by runtime configuration and handlers.
 const (
-	CookieSecureAuto  = "auto"
-	CookieSecureTrue  = "true"
+	// CookieSecureAuto infers the Secure attribute dynamically from request scheme or forwarded headers.
+	CookieSecureAuto = "auto"
+	// CookieSecureTrue always sets Secure=true on authentication cookies.
+	CookieSecureTrue = "true"
+	// CookieSecureFalse disables the Secure cookie flag (for plain HTTP LAN deployments).
 	CookieSecureFalse = "false"
 )
 

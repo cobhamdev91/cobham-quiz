@@ -3,11 +3,9 @@ package question
 import (
 	"encoding/json"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
-	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 )
 
 var blankPlaceholderRE = regexp.MustCompile(`\{\{([a-zA-Z0-9_-]+)\}\}`)
@@ -158,25 +156,11 @@ func (h *FillBlankHandler) BuildPublicPayload(contentRaw json.RawMessage, _ int6
 		Segments: segments,
 		Blanks:   blanks,
 	}
-	out, err := json.Marshal(payload)
-	if err != nil {
-		return nil, apperr.Internal(err)
-	}
-	return out, nil
+	return marshalPublicPayload(payload)
 }
 
 func buildFillBlankCanonicalKey(blanks map[string]string) string {
-	keys := make([]string, 0, len(blanks))
-	for id := range blanks {
-		keys = append(keys, id)
-	}
-	sort.Strings(keys)
-
-	parts := make([]string, 0, len(keys))
-	for _, id := range keys {
-		parts = append(parts, id+"="+normalizeText(blanks[id], true, false))
-	}
-	return strings.Join(parts, "|")
+	return buildKeyValueCanonicalKey(blanks, true)
 }
 
 // Evaluate checks all blanks using NFC normalization and optional partial credit.

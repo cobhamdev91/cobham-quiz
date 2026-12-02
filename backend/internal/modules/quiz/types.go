@@ -12,16 +12,22 @@ import (
 
 // Visibility policies controlling catalog discovery and link access.
 const (
-	VisibilityPublic   = "public"
+	// VisibilityPublic makes published quizzes browsable across the public catalog.
+	VisibilityPublic = "public"
+	// VisibilityUnlisted hides quizzes from public listings while allowing access via direct ID or room link.
 	VisibilityUnlisted = "unlisted"
-	VisibilityPrivate  = "private"
+	// VisibilityPrivate restricts quiz viewing, cloning, and launching strictly to the owner and admins.
+	VisibilityPrivate = "private"
 )
 
 // Lifecycle statuses for a quiz.
 const (
-	StatusDraft     = "draft"
+	// StatusDraft indicates an editable work-in-progress quiz hidden from non-owner gameplay.
+	StatusDraft = "draft"
+	// StatusPublished indicates a validated quiz eligible for solo play and multiplayer hosting.
 	StatusPublished = "published"
-	StatusArchived  = "archived"
+	// StatusArchived indicates a soft-archived quiz excluded from active launches.
+	StatusArchived = "archived"
 )
 
 // QuizSummary represents quiz metadata surfaced in catalog listings and headers.

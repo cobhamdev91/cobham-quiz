@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
-	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 )
 
 // ShortAnswerContent defines the public stem payload for short_answer questions.
@@ -65,18 +64,7 @@ func (h *ShortAnswerHandler) ValidateDefinition(contentRaw, answerRaw json.RawMe
 
 // BuildPublicPayload returns sanitized stem content without answer fields.
 func (h *ShortAnswerHandler) BuildPublicPayload(contentRaw json.RawMessage, _ int64, _ bool) (json.RawMessage, error) {
-	var content ShortAnswerContent
-	if err := decodeJSONStrict(contentRaw, &content, "content"); err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(content.Text) == "" {
-		return nil, invalidQuestion("content.text", "required")
-	}
-	out, err := json.Marshal(content)
-	if err != nil {
-		return nil, apperr.Internal(err)
-	}
-	return out, nil
+	return buildTextPublicPayload(contentRaw, func(c *ShortAnswerContent) string { return c.Text })
 }
 
 // Evaluate checks NFC-normalized text equality or containment against acceptedAnswers.

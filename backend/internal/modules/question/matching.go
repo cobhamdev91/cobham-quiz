@@ -2,11 +2,9 @@ package question
 
 import (
 	"encoding/json"
-	"sort"
 	"strings"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
-	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 )
 
 // MatchingItem represents one item on either the left or right column of a matching question.
@@ -129,11 +127,7 @@ func (h *MatchingHandler) BuildPublicPayload(contentRaw json.RawMessage, shuffle
 	}
 
 	content.RightItems = shuffleCopy(content.RightItems, shuffleSeed, shuffleOptions)
-	out, err := json.Marshal(content)
-	if err != nil {
-		return nil, apperr.Internal(err)
-	}
-	return out, nil
+	return marshalPublicPayload(content)
 }
 
 func normalizeMatchingPairs(pairs map[string]string) map[string]string {
@@ -150,17 +144,7 @@ func normalizeMatchingPairs(pairs map[string]string) map[string]string {
 }
 
 func buildMatchingCanonicalKey(normPairs map[string]string) string {
-	keys := make([]string, 0, len(normPairs))
-	for leftID := range normPairs {
-		keys = append(keys, leftID)
-	}
-	sort.Strings(keys)
-
-	parts := make([]string, 0, len(keys))
-	for _, leftID := range keys {
-		parts = append(parts, leftID+"="+normPairs[leftID])
-	}
-	return strings.Join(parts, "|")
+	return buildKeyValueCanonicalKey(normPairs, false)
 }
 
 // Evaluate checks each pair mapping and supports proportional partial credit.

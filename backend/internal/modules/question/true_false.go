@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
-	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 )
 
 // TrueFalseContent defines the content payload for true_false questions.
@@ -58,18 +57,7 @@ func (h *TrueFalseHandler) ValidateDefinition(contentRaw, answerRaw json.RawMess
 
 // BuildPublicPayload validates and serializes the stem without answerSchema fields.
 func (h *TrueFalseHandler) BuildPublicPayload(contentRaw json.RawMessage, _ int64, _ bool) (json.RawMessage, error) {
-	var content TrueFalseContent
-	if err := decodeJSONStrict(contentRaw, &content, "content"); err != nil {
-		return nil, err
-	}
-	if strings.TrimSpace(content.Text) == "" {
-		return nil, invalidQuestion("content.text", "required")
-	}
-	out, err := json.Marshal(content)
-	if err != nil {
-		return nil, apperr.Internal(err)
-	}
-	return out, nil
+	return buildTextPublicPayload(contentRaw, func(c *TrueFalseContent) string { return c.Text })
 }
 
 // Evaluate checks boolean equality between submission value and correctValue.

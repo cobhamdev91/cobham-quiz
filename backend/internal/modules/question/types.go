@@ -6,11 +6,21 @@ import (
 	"encoding/json"
 	"math/rand/v2"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 )
+
+// DefaultSettings returns the canonical baseline QuestionSettings used across authoring, importing, and fallback decoding.
+func DefaultSettings() contracts.QuestionSettings {
+	return contracts.QuestionSettings{
+		Difficulty: contracts.DifficultyMedium,
+		BasePoints: 100,
+		TimeLimit:  30,
+	}
+}
 
 // QuestionTypeHandler defines type-specific schema validation, public payload projection, and deterministic grading.
 type QuestionTypeHandler interface {
@@ -114,10 +124,42 @@ func buildChoicePublicPayload(raw json.RawMessage, shuffleSeed int64, shuffleOpt
 	}
 
 	content.Options = shuffleCopy(content.Options, shuffleSeed, shuffleOptions)
+	return marshalPublicPayload(content)
+}
 
-	out, err := json.Marshal(content)
+func marshalPublicPayload(v any) (json.RawMessage, error) {
+	out, err := json.Marshal(v)
 	if err != nil {
 		return nil, apperr.Internal(err)
 	}
 	return out, nil
+}
+
+func buildTextPublicPayload[T any](raw json.RawMessage, textOf func(*T) string) (json.RawMessage, error) {
+	var content T
+	if err := decodeJSONStrict(raw, &content, "content"); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(textOf(&content)) == "" {
+		return nil, invalidQuestion("content.text", "required")
+	}
+	return marshalPublicPayload(content)
+}
+
+func buildKeyValueCanonicalKey(pairs map[string]string, normalizeVal bool) string {
+	keys := make([]string, 0, len(pairs))
+	for k := range pairs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		val := pairs[k]
+		if normalizeVal {
+			val = normalizeText(val, true, false)
+		}
+		parts = append(parts, k+"="+val)
+	}
+	return strings.Join(parts, "|")
 }
