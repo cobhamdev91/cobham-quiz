@@ -2,7 +2,6 @@ package game
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,35 +9,14 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 )
 
-// QuizQuestionSource carries an active question loaded from PostgreSQL when constructing a game session snapshot.
-type QuizQuestionSource struct {
-	ID           uuid.UUID
-	TopicID      *uuid.UUID
-	TopicTitle   string
-	Type         string
-	Content      json.RawMessage
-	AnswerSchema json.RawMessage
-	Settings     contracts.QuestionSettings
-	Explanation  string
-	OrderIndex   int
-}
+// QuizQuestionSource aliases contracts.QuizQuestionSource.
+type QuizQuestionSource = contracts.QuizQuestionSource
 
-// QuestionProgressEntry records persisted user mastery and bookmark flags for one source question.
-type QuestionProgressEntry struct {
-	Status    string
-	IsFlagged bool
-}
+// QuestionProgressEntry aliases contracts.QuestionProgressEntry.
+type QuestionProgressEntry = contracts.QuestionProgressEntry
 
-// QuizSource aggregates immutable quiz header metadata and active questions for session initialization.
-type QuizSource struct {
-	ID         uuid.UUID
-	OwnerID    *uuid.UUID
-	Title      string
-	Visibility string
-	Status     string
-	Questions  []QuizQuestionSource
-	Progress   map[uuid.UUID]QuestionProgressEntry
-}
+// QuizSource aliases contracts.QuizSource.
+type QuizSource = contracts.QuizSource
 
 // ProgressMutation records a user question mastery update emitted within MutateSession.
 type ProgressMutation struct {
@@ -70,8 +48,6 @@ type PersistedResult struct {
 
 // Repository defines the storage boundary for game session persistence, progress flags, and history queries.
 type Repository interface {
-	// LoadQuizSource retrieves playable quiz metadata, active questions, and optional user progress entries.
-	LoadQuizSource(ctx context.Context, quizID uuid.UUID, userID *uuid.UUID) (QuizSource, error)
 	// CreateSession persists game_sessions, initial session_players, and immutable session_questions in one TX.
 	CreateSession(ctx context.Context, state HotSessionState) error
 	// GetSession loads complete durable session state from PostgreSQL (used on cache miss or cold start).

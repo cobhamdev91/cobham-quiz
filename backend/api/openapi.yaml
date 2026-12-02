@@ -1937,6 +1937,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicRoomSnapshot"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          description: Question expired (`ERR_QUESTION_EXPIRED`), player eliminated (`ERR_PLAYER_ELIMINATED`), or inactive match conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /rooms/{id}/team-draft:
     post:
@@ -1970,6 +1980,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicRoomSnapshot"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          description: Question expired (`ERR_QUESTION_EXPIRED`), player/team eliminated (`ERR_PLAYER_ELIMINATED`), or team already locked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /rooms/{id}/team-lock:
     post:
@@ -2004,6 +2024,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicRoomSnapshot"
+        "400":
+          $ref: "#/components/responses/ErrorResponse"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          description: Question expired (`ERR_QUESTION_EXPIRED`), player/team eliminated (`ERR_PLAYER_ELIMINATED`), or inactive match conflict
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 
   /rooms/{id}/result:
     get:
@@ -2047,6 +2077,8 @@ paths:
         Emits signed `WSEnvelope` events (`room:state`, `game:start`, `question:show`, `answer:accepted`,
         `opponent:status`, `team:draft_update`, `team:signal`, `answer:result`, `leaderboard:update`,
         `player:eliminated`, `team:eliminated`, `room:kicked`, `game:finish`, `pong`).
+        Inbound `team:signal` accepts canonical keys (`signal_sure`, `signal_unsure`, `signal_wait`, `signal_agree`)
+        or legacy Vietnamese aliases and broadcasts canonical `signal_*` codes.
       servers:
         - url: /
           description: Root WebSocket upgrade endpoint
@@ -3626,6 +3658,7 @@ components:
 
     RoomTeamRecord:
       type: object
+      description: Persistent team record; auto-provisioned squads use canonical preset names (`team_red`, `team_blue`, `team_yellow`, `team_green`).
       required: [id, roomId, name, color, orderIndex, score, streak, remainingLives, status, createdAt]
       properties:
         id: { type: string, format: uuid }

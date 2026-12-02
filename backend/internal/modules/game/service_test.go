@@ -1175,3 +1175,42 @@ func containsAny(haystack string, needles ...string) bool {
 	}
 	return false
 }
+
+func TestGuestWithRoomCode_BlockedFromSoloGame(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, _, _ := newTestGameService(true)
+	pubQuizID, _, _ := seedTestQuiz(repo, uuid.New(), "public", "published")
+
+	unscopedGuest := &contracts.Principal{
+		UserID:       uuid.New(),
+		Role:         contracts.RoleGuest,
+		IsGuest:      true,
+		GuestName:    "SoloGuest",
+		RoomCode:     "",
+		Capabilities: map[string]bool{contracts.CapPlayPublicSolo: true},
+	}
+	created, err := svc.CreateSession(ctx, unscopedGuest, CreateSessionInput{QuizID: pubQuizID, Mode: ModeClassic})
+	if err != nil {
+		t.Fatalf("expected unscoped solo guest to start session, got %v", err)
+	}
+
+	roomScopedGuest := &contracts.Principal{
+		UserID:       uuid.New(),
+		Role:         contracts.RoleGuest,
+		IsGuest:      true,
+		GuestName:    "RoomGuest",
+		RoomCode:     "ROOM42",
+		Capabilities: map[string]bool{contracts.CapPlayPublicSolo: true},
+	}
+	if _, err := svc.CreateSession(ctx, roomScopedGuest, CreateSessionInput{QuizID: pubQuizID, Mode: ModeClassic}); err == nil {
+		t.Fatalf("expected room-scoped guest to be blocked from starting solo game")
+	} else if appErr := apperr.FromError(err); appErr.Code != apperr.ErrForbidden {
+		t.Fatalf("expected 403 ERR_FORBIDDEN, got %+v", appErr)
+	}
+
+	if _, err := svc.GetSession(ctx, roomScopedGuest, created.Session.ID, created.PlayerToken); err == nil {
+		t.Fatalf("expected room-scoped guest to be blocked from GetSession")
+	} else if appErr := apperr.FromError(err); appErr.Code != apperr.ErrForbidden {
+		t.Fatalf("expected 403 ERR_FORBIDDEN on GetSession, got %+v", appErr)
+	}
+}

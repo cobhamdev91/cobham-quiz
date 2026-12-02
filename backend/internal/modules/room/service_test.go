@@ -4,17 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 
-	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/game"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
-	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/system"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
@@ -23,30 +24,30 @@ import (
 )
 
 type memQuizLoader struct {
-	quizzes map[uuid.UUID]game.QuizSource
+	quizzes map[uuid.UUID]contracts.QuizSource
 }
 
-func (m *memQuizLoader) LoadQuizSource(_ context.Context, quizID uuid.UUID, _ *uuid.UUID) (game.QuizSource, error) {
+func (m *memQuizLoader) LoadQuizSource(_ context.Context, quizID uuid.UUID, _ *uuid.UUID) (contracts.QuizSource, error) {
 	q, ok := m.quizzes[quizID]
 	if !ok {
-		return game.QuizSource{}, apperr.NotFound(map[string]any{"resource": "quiz"})
+		return contracts.QuizSource{}, apperr.NotFound(map[string]any{"resource": "quiz"})
 	}
 	return q, nil
 }
 
 type stubSystemProvider struct {
 	mu     sync.RWMutex
-	policy system.AccessPolicy
-	net    system.NetworkInfo
+	policy contracts.AccessPolicy
+	net    contracts.NetworkInfo
 }
 
-func (s *stubSystemProvider) Capabilities(context.Context) (system.AccessPolicy, error) {
+func (s *stubSystemProvider) Capabilities(context.Context) (contracts.AccessPolicy, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.policy, nil
 }
 
-func (s *stubSystemProvider) NetworkInfo() system.NetworkInfo {
+func (s *stubSystemProvider) NetworkInfo() contracts.NetworkInfo {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.net
@@ -201,7 +202,7 @@ func (r *memRoomRepo) MutateRoom(_ context.Context, roomID uuid.UUID, fn func(st
 		return room.HotRoomState{}, err
 	}
 	if plan != nil && working.Session != nil && (plan.SaveResult != nil || plan.CreateSession != nil || plan.UpdateSession) {
-		var tb []game.TopicBreakdownItem
+		var tb []contracts.TopicBreakdownItem
 		if plan.SaveResult != nil {
 			tb = plan.SaveResult.TopicBreakdown
 		}
@@ -279,14 +280,14 @@ func newTestRoomEnvWithHub(t *testing.T) (*room.Service, *memRoomRepo, *stubSyst
 	q2ID := uuid.New()
 
 	loader := &memQuizLoader{
-		quizzes: map[uuid.UUID]game.QuizSource{
+		quizzes: map[uuid.UUID]contracts.QuizSource{
 			quizID: {
 				ID:         quizID,
 				OwnerID:    &hostUserID,
 				Title:      "Arena Battle Quiz",
 				Visibility: "public",
 				Status:     "published",
-				Questions: []game.QuizQuestionSource{
+				Questions: []contracts.QuizQuestionSource{
 					{
 						ID:           q1ID,
 						TopicTitle:   "History",
@@ -314,7 +315,7 @@ func newTestRoomEnvWithHub(t *testing.T) (*room.Service, *memRoomRepo, *stubSyst
 
 	sys := &stubSystemProvider{
 		policy: contracts.DefaultAccessPolicy(),
-		net:    system.NetworkInfo{NetworkMode: "lan", JoinBaseURL: "http://192.168.1.50", NeedsHostIPConfirmation: false},
+		net:    contracts.NetworkInfo{NetworkMode: "lan", JoinBaseURL: "http://192.168.1.50", NeedsHostIPConfirmation: false},
 	}
 	clk := clock.NewFixed(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
 	hub := room.NewWSHub(nil)
@@ -858,7 +859,7 @@ func TestRoomService_AuditRegressions_ResultGuard_LiveQuiz30sPacing_1v1Referee_C
 
 func TestHybridLANWANGates_AndDowngradeGuard(t *testing.T) {
 	svc, _, sys, _, _, hub, quizID, host := newTestRoomEnvWithHub(t)
-	sys.net = system.NetworkInfo{
+	sys.net = contracts.NetworkInfo{
 		NetworkMode:   config.NetworkModeHybrid,
 		JoinBaseURL:   "https://quiz.cobham.dev",
 		WANEnabled:    true,
@@ -939,7 +940,7 @@ func TestHybridLANWANGates_AndDowngradeGuard(t *testing.T) {
 	}
 
 	// 3. Strict public mode rejects networkMode="lan".
-	sys.net = system.NetworkInfo{
+	sys.net = contracts.NetworkInfo{
 		NetworkMode:   config.NetworkModePublic,
 		JoinBaseURL:   "https://quiz.cobham.dev",
 		WANEnabled:    true,
@@ -958,7 +959,7 @@ func TestHybridLANWANGates_AndDowngradeGuard(t *testing.T) {
 
 func TestAdminAllowWanToggle_CreateGateOnly(t *testing.T) {
 	svc, _, sys, _, _, _, quizID, host := newTestRoomEnvWithHub(t)
-	sys.net = system.NetworkInfo{
+	sys.net = contracts.NetworkInfo{
 		NetworkMode:   config.NetworkModeHybrid,
 		JoinBaseURL:   "https://quiz.cobham.dev",
 		WANEnabled:    true,
@@ -1038,14 +1039,14 @@ func (r *postCommitCheckRepo) MutateRoom(ctx context.Context, roomID uuid.UUID, 
 func TestJoinRoom_SetsNetworkClassBeforeMutateRoomReturns(t *testing.T) {
 	hostUserID := uuid.New()
 	quizID := uuid.New()
-	loader := &memQuizLoader{quizzes: map[uuid.UUID]game.QuizSource{
+	loader := &memQuizLoader{quizzes: map[uuid.UUID]contracts.QuizSource{
 		quizID: {
 			ID:         quizID,
 			OwnerID:    &hostUserID,
 			Title:      "Race Quiz",
 			Visibility: "public",
 			Status:     "published",
-			Questions: []game.QuizQuestionSource{{
+			Questions: []contracts.QuizQuestionSource{{
 				ID:           uuid.New(),
 				TopicTitle:   "H",
 				Type:         contracts.QuestionTypeSingleChoice,
@@ -1061,7 +1062,7 @@ func TestJoinRoom_SetsNetworkClassBeforeMutateRoomReturns(t *testing.T) {
 	broker := room.NewRealtimeBroker(nil, hub, nil)
 	sys := &stubSystemProvider{
 		policy: contracts.DefaultAccessPolicy(),
-		net: system.NetworkInfo{
+		net: contracts.NetworkInfo{
 			NetworkMode:   config.NetworkModeHybrid,
 			JoinBaseURL:   "https://quiz.cobham.dev",
 			WANEnabled:    true,
@@ -1102,5 +1103,267 @@ func TestJoinRoom_SetsNetworkClassBeforeMutateRoomReturns(t *testing.T) {
 	}
 	if !wanCheckedOnJoinCommit {
 		t.Fatal("expected MutateRoom hook to inspect committed RaceWAN member")
+	}
+}
+
+func TestRoomSessionSnapshot_NeverLeaksShuffleSeed(t *testing.T) {
+	svc, _, _, _, _, quizID, host := newTestRoomEnv(t)
+	ctx := context.Background()
+
+	created, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID: quizID,
+		Mode:   room.ModeSpeedRace,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	if _, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: created.Room.Room.Code, Nickname: "P2"}); err != nil {
+		t.Fatalf("JoinRoom: %v", err)
+	}
+	started, err := svc.StartMatch(ctx, host, created.Room.Room.ID, created.MemberToken)
+	if err != nil {
+		t.Fatalf("StartMatch: %v", err)
+	}
+	raw, err := json.Marshal(started)
+	if err != nil {
+		t.Fatalf("Marshal snapshot: %v", err)
+	}
+	if strings.Contains(string(raw), "shuffleSeed") {
+		t.Fatalf("SECURITY VIOLATION: RoomSessionRecord leaked shuffleSeed in snapshot JSON: %s", string(raw))
+	}
+}
+
+func TestAnswerEndpoints_Return409OnExpiredAndEliminated(t *testing.T) {
+	svc, _, _, clk, _, quizID, host := newTestRoomEnv(t)
+	ctx := context.Background()
+
+	// 1. Expired deadline on speed_race SubmitAnswer -> 409 ERR_QUESTION_EXPIRED.
+	cfgRaw, _ := json.Marshal(map[string]any{"rules": map[string]any{"questionTimeLimitSec": 10}})
+	race, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID: quizID,
+		Mode:   room.ModeSpeedRace,
+		Config: cfgRaw,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom race: %v", err)
+	}
+	p2, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: race.Room.Room.Code, Nickname: "Slow"})
+	if err != nil {
+		t.Fatalf("JoinRoom slow: %v", err)
+	}
+	started, err := svc.StartMatch(ctx, host, race.Room.Room.ID, race.MemberToken)
+	if err != nil {
+		t.Fatalf("StartMatch race: %v", err)
+	}
+	clk.Advance(11 * time.Second)
+	_, ansErr := svc.SubmitAnswer(ctx, nil, race.Room.Room.ID, p2.MemberToken, room.SubmitRoomAnswerInput{
+		QuestionID:     started.CurrentQuestion.ID,
+		IdempotencyKey: "late-1",
+		Submission:     json.RawMessage(`{"selectedOptionId":"hn"}`),
+	})
+	if appErr := apperr.FromError(ansErr); appErr == nil || appErr.Code != apperr.ErrQuestionExpired || appErr.HTTPStatus != http.StatusConflict {
+		t.Fatalf("expected 409 ERR_QUESTION_EXPIRED on expired SubmitAnswer, got %+v", appErr)
+	}
+
+	// 2. team_coop expired deadline + eliminated team both return 409 on team-draft and team-lock.
+	teamCfg, _ := json.Marshal(map[string]any{
+		"rules": map[string]any{
+			"maxLives":             1,
+			"questionTimeLimitSec": 10,
+		},
+		"teamConfig": map[string]any{
+			"teamAnswerPolicy": room.TeamPolicyConsensusCoop,
+			"consensusRule":    room.ConsensusCaptainLock,
+		},
+	})
+	coop, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID: quizID,
+		Mode:   room.ModeTeamCoop,
+		Config: teamCfg,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom team_coop: %v", err)
+	}
+	cID := coop.Room.Room.ID
+	rID := coop.Room.Teams[0].ID
+	bID := coop.Room.Teams[1].ID
+	if _, err := svc.ManageTeams(ctx, host, cID, coop.MemberToken, room.ManageTeamsInput{Action: "join", TeamID: &rID}); err != nil {
+		t.Fatalf("host select Red: %v", err)
+	}
+	bluePlayer, err := svc.JoinRoom(ctx, nil, room.JoinRoomInput{Code: coop.Room.Room.Code, Nickname: "Blue1"})
+	if err != nil {
+		t.Fatalf("join Blue1: %v", err)
+	}
+	if _, err := svc.ManageTeams(ctx, nil, cID, bluePlayer.MemberToken, room.ManageTeamsInput{Action: "join", TeamID: &bID}); err != nil {
+		t.Fatalf("Blue1 select Blue: %v", err)
+	}
+	coopStarted, err := svc.StartMatch(ctx, host, cID, coop.MemberToken)
+	if err != nil {
+		t.Fatalf("StartMatch coop: %v", err)
+	}
+
+	// Blue eliminates on Q1, advances to Q2 via 3s TickDeadlines, then eliminated Blue gets 409 ERR_PLAYER_ELIMINATED on draft & lock!
+	if _, err := svc.LockTeamAnswer(ctx, nil, cID, bluePlayer.MemberToken, room.LockTeamAnswerInput{
+		QuestionID: coopStarted.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"hcm"}`),
+	}); err != nil {
+		t.Fatalf("Blue lock wrong: %v", err)
+	}
+	if _, err := svc.LockTeamAnswer(ctx, host, cID, coop.MemberToken, room.LockTeamAnswerInput{
+		QuestionID: coopStarted.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"hn"}`),
+	}); err != nil {
+		t.Fatalf("Red lock right: %v", err)
+	}
+	clk.Advance(3100 * time.Millisecond)
+	if err := svc.TickDeadlines(ctx); err != nil {
+		t.Fatalf("TickDeadlines advance Q2: %v", err)
+	}
+	q2Snap, err := svc.GetRoom(ctx, host, cID.String(), coop.MemberToken)
+	if err != nil || q2Snap.CurrentQuestion == nil {
+		t.Fatalf("GetRoom Q2: err=%v snap=%+v", err, q2Snap)
+	}
+	_, draftElimErr := svc.SubmitTeamDraft(ctx, nil, cID, bluePlayer.MemberToken, room.SubmitTeamDraftInput{
+		QuestionID: q2Snap.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"b"}`),
+	})
+	if appErr := apperr.FromError(draftElimErr); appErr == nil || appErr.Code != apperr.ErrPlayerEliminated || appErr.HTTPStatus != http.StatusConflict {
+		t.Fatalf("expected 409 ERR_PLAYER_ELIMINATED on SubmitTeamDraft, got %+v", appErr)
+	}
+	_, lockElimErr := svc.LockTeamAnswer(ctx, nil, cID, bluePlayer.MemberToken, room.LockTeamAnswerInput{
+		QuestionID: q2Snap.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"b"}`),
+	})
+	if appErr := apperr.FromError(lockElimErr); appErr == nil || appErr.Code != apperr.ErrPlayerEliminated || appErr.HTTPStatus != http.StatusConflict {
+		t.Fatalf("expected 409 ERR_PLAYER_ELIMINATED on LockTeamAnswer, got %+v", appErr)
+	}
+
+	// Active Red after Q2 expiration gets 409 ERR_QUESTION_EXPIRED on draft and lock.
+	clk.Advance(11 * time.Second)
+	_, draftExpErr := svc.SubmitTeamDraft(ctx, host, cID, coop.MemberToken, room.SubmitTeamDraftInput{
+		QuestionID: q2Snap.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"b"}`),
+	})
+	if appErr := apperr.FromError(draftExpErr); appErr == nil || appErr.Code != apperr.ErrQuestionExpired || appErr.HTTPStatus != http.StatusConflict {
+		t.Fatalf("expected 409 ERR_QUESTION_EXPIRED on SubmitTeamDraft, got %+v", appErr)
+	}
+	_, lockExpErr := svc.LockTeamAnswer(ctx, host, cID, coop.MemberToken, room.LockTeamAnswerInput{
+		QuestionID: q2Snap.CurrentQuestion.ID,
+		Submission: json.RawMessage(`{"selectedOptionId":"b"}`),
+	})
+	if appErr := apperr.FromError(lockExpErr); appErr == nil || appErr.Code != apperr.ErrQuestionExpired || appErr.HTTPStatus != http.StatusConflict {
+		t.Fatalf("expected 409 ERR_QUESTION_EXPIRED on LockTeamAnswer, got %+v", appErr)
+	}
+}
+
+func TestSendTeamSignal_NormalizesLegacyAndCanonical(t *testing.T) {
+	svc, _, _, _, _, hub, quizID, host := newTestRoomEnvWithHub(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	coop, err := svc.CreateRoom(ctx, host, room.CreateRoomInput{
+		QuizID: quizID,
+		Mode:   room.ModeTeamCoop,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom coop: %v", err)
+	}
+	cID := coop.Room.Room.ID
+	rID := coop.Room.Teams[0].ID
+	if _, err := svc.ManageTeams(ctx, host, cID, coop.MemberToken, room.ManageTeamsInput{Action: "join", TeamID: &rID}); err != nil {
+		t.Fatalf("SelectTeam: %v", err)
+	}
+
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, upErr := upgrader.Upgrade(w, r, nil)
+		if upErr != nil {
+			return
+		}
+		client := hub.Register(conn, cID, coop.Member.ID, &rID, room.MemberRoleHost)
+		client.RunPumps(ctx, nil, nil, nil)
+	}))
+	defer srv.Close()
+
+	wsConn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	if err != nil {
+		t.Fatalf("dial ws: %v", err)
+	}
+	defer func() { _ = wsConn.Close() }()
+
+	if err := svc.SendTeamSignal(ctx, host, cID, coop.MemberToken, contracts.TeamSignalSure); err != nil {
+		t.Fatalf("expected canonical TeamSignalSure to succeed, got %v", err)
+	}
+	if err := svc.SendTeamSignal(ctx, host, cID, coop.MemberToken, "Chắc chắn"); err != nil {
+		t.Fatalf("expected legacy Vietnamese signal alias to normalize and succeed, got %v", err)
+	}
+
+	readSignal := func() string {
+		_ = wsConn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		for {
+			_, msg, rErr := wsConn.ReadMessage()
+			if rErr != nil {
+				t.Fatalf("read ws signal failed: %v", rErr)
+			}
+			var env struct {
+				Event   string            `json:"event"`
+				Payload map[string]string `json:"payload"`
+			}
+			if json.Unmarshal(msg, &env) == nil && env.Event == room.EventTeamSignal {
+				return env.Payload["signal"]
+			}
+		}
+	}
+	if sig1 := readSignal(); sig1 != contracts.TeamSignalSure {
+		t.Fatalf("expected canonical %q, got %q", contracts.TeamSignalSure, sig1)
+	}
+	if sig2 := readSignal(); sig2 != contracts.TeamSignalSure {
+		t.Fatalf("expected legacy alias broadcast as canonical %q, got %q", contracts.TeamSignalSure, sig2)
+	}
+
+	if err := svc.SendTeamSignal(ctx, host, cID, coop.MemberToken, "invalid_signal"); err == nil {
+		t.Fatalf("expected invalid signal to fail validation")
+	} else if appErr := apperr.FromError(err); appErr.Code != apperr.ErrValidation {
+		t.Fatalf("expected ERR_VALIDATION, got %+v", appErr)
+	}
+}
+
+func TestRealtimeBroker_EvictExpiredCleansMemoryAfterTTL(t *testing.T) {
+	hub := room.NewWSHub(nil)
+	broker := room.NewRealtimeBroker(nil, hub, nil)
+	ctx := context.Background()
+	roomID := uuid.New()
+	sessID := uuid.New()
+	qID := uuid.New()
+	mID := uuid.New()
+
+	broker.SetState(ctx, room.HotRoomState{
+		Room: room.RoomRecord{ID: roomID, Code: "EVICT1", Mode: room.ModeSpeedRace, Status: room.RoomStatusWaiting},
+	})
+	broker.SetTeamDraft(ctx, roomID, sessID, qID, room.TeamDraftEntry{
+		MemberID: mID, TeamID: uuid.New(), DisplayName: "P1", CanonicalKey: "a",
+	})
+	broker.SaveReveal(roomID, sessID, 0, room.QuestionRevealPayload{QuestionID: qID})
+	_ = broker.NextSequence(ctx, roomID)
+
+	oldTime := time.Now().UTC().Add(-3 * time.Hour)
+	broker.SetPresence(roomID, mID, false, &oldTime, oldTime)
+
+	// Evict past the 2-hour TTL -> in-memory caches and disconnected presence vanish cleanly.
+	broker.EvictExpired(time.Now().UTC().Add(3 * time.Hour))
+
+	if _, ok := broker.GetState(ctx, roomID); ok {
+		t.Fatal("expected expired hot room state to be evicted")
+	}
+	if drafts := broker.ListTeamDrafts(ctx, roomID, sessID, qID, uuid.Nil); len(drafts) != 0 {
+		t.Fatalf("expected expired team drafts evicted, got %d", len(drafts))
+	}
+	if _, ok := broker.GetReveal(roomID, sessID, 0); ok {
+		t.Fatal("expected expired reveal payload to be evicted")
+	}
+	members := []room.RoomMemberRecord{{ID: mID, Status: room.MemberStatusLeft}}
+	broker.EnrichMembers(roomID, members)
+	if members[0].DisconnectedAt != nil {
+		t.Fatalf("expected stale disconnected presence evicted, got %+v", members[0].DisconnectedAt)
 	}
 }

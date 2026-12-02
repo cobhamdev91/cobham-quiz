@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/game"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
 )
 
@@ -298,10 +298,16 @@ func (r *PostgresRepository) LoadSessionResult(ctx context.Context, roomID uuid.
 		return LoadedRoomResult{}, apperr.NotFound(map[string]any{"resource": "room_result"})
 	}
 
-	var breakdown []game.TopicBreakdownItem
+	var breakdown []contracts.TopicBreakdownItem
 	var rawBreakdown []byte
-	if err := r.pool.QueryRow(ctx, `SELECT topic_breakdown FROM game_results WHERE session_id = $1`, targetID).Scan(&rawBreakdown); err == nil && len(rawBreakdown) > 0 {
-		_ = json.Unmarshal(rawBreakdown, &breakdown)
+	err = r.pool.QueryRow(ctx, `SELECT topic_breakdown FROM game_results WHERE session_id = $1`, targetID).Scan(&rawBreakdown)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return LoadedRoomResult{}, apperr.Internal(err)
+	}
+	if err == nil && len(rawBreakdown) > 0 && string(rawBreakdown) != "null" {
+		if err := json.Unmarshal(rawBreakdown, &breakdown); err != nil {
+			return LoadedRoomResult{}, apperr.Internal(err)
+		}
 	}
 
 	return LoadedRoomResult{
@@ -412,19 +418,6 @@ func (r *PostgresRepository) ListRoomHistory(ctx context.Context, userID uuid.UU
 	}, nil
 }
 
-// GetUserRole looks up the persisted user role for host-transfer capability checks.
-func (r *PostgresRepository) GetUserRole(ctx context.Context, userID uuid.UUID) (string, error) {
-	var role string
-	err := r.pool.QueryRow(ctx, `SELECT role FROM users WHERE id = $1`, userID).Scan(&role)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", apperr.NotFound(map[string]any{"resource": "user"})
-	}
-	if err != nil {
-		return "", apperr.Internal(err)
-	}
-	return role, nil
-}
-
 func loadHotRoomState(ctx context.Context, q pgQueryer, roomID uuid.UUID, forUpdate bool) (HotRoomState, error) {
 	lockClause := ""
 	if forUpdate {
@@ -453,8 +446,10 @@ func loadHotRoomState(ctx context.Context, q pgQueryer, roomID uuid.UUID, forUpd
 		return HotRoomState{}, apperr.Internal(err)
 	}
 	room.HasPasscode = room.PasscodeHash != ""
-	if len(cfgRaw) > 0 {
-		_ = json.Unmarshal(cfgRaw, &room.Config)
+	if len(cfgRaw) > 0 && string(cfgRaw) != "null" {
+		if err := json.Unmarshal(cfgRaw, &room.Config); err != nil {
+			return HotRoomState{}, apperr.Internal(err)
+		}
 	}
 
 	mRows, err := q.Query(ctx, `
@@ -529,7 +524,7 @@ func loadHotRoomState(ctx context.Context, q pgQueryer, roomID uuid.UUID, forUpd
 }
 
 func loadSessionBundle(ctx context.Context, q pgQueryer, sessionID uuid.UUID) (
-	RoomSessionRecord, []RoomSessionPlayerRecord, []game.SessionQuestionSnapshot, []RoomAnswerRecord, error,
+	RoomSessionRecord, []RoomSessionPlayerRecord, []contracts.SessionQuestionSnapshot, []RoomAnswerRecord, error,
 ) {
 	var (
 		sess     RoomSessionRecord
@@ -559,8 +554,10 @@ func loadSessionBundle(ctx context.Context, q pgQueryer, sessionID uuid.UUID) (
 	if roomID != nil {
 		sess.RoomID = *roomID
 	}
-	if len(rulesRaw) > 0 {
-		_ = json.Unmarshal(rulesRaw, &sess.Rules)
+	if len(rulesRaw) > 0 && string(rulesRaw) != "null" {
+		if err := json.Unmarshal(rulesRaw, &sess.Rules); err != nil {
+			return RoomSessionRecord{}, nil, nil, nil, apperr.Internal(err)
+		}
 	}
 
 	pRows, err := q.Query(ctx, `
@@ -600,9 +597,9 @@ func loadSessionBundle(ctx context.Context, q pgQueryer, sessionID uuid.UUID) (
 		return RoomSessionRecord{}, nil, nil, nil, apperr.Internal(err)
 	}
 	defer qRows.Close()
-	var questions []game.SessionQuestionSnapshot
+	var questions []contracts.SessionQuestionSnapshot
 	for qRows.Next() {
-		var sq game.SessionQuestionSnapshot
+		var sq contracts.SessionQuestionSnapshot
 		var settingsRaw []byte
 		if err := qRows.Scan(
 			&sq.ID, &sq.SessionID, &sq.SourceQuestionID, &sq.TopicID, &sq.TopicTitle, &sq.OrderIndex,
@@ -610,8 +607,10 @@ func loadSessionBundle(ctx context.Context, q pgQueryer, sessionID uuid.UUID) (
 		); err != nil {
 			return RoomSessionRecord{}, nil, nil, nil, apperr.Internal(err)
 		}
-		if len(settingsRaw) > 0 {
-			_ = json.Unmarshal(settingsRaw, &sq.Settings)
+		if len(settingsRaw) > 0 && string(settingsRaw) != "null" {
+			if err := json.Unmarshal(settingsRaw, &sq.Settings); err != nil {
+				return RoomSessionRecord{}, nil, nil, nil, apperr.Internal(err)
+			}
 		}
 		questions = append(questions, sq)
 	}
@@ -645,8 +644,10 @@ func loadSessionBundle(ctx context.Context, q pgQueryer, sessionID uuid.UUID) (
 		); err != nil {
 			return RoomSessionRecord{}, nil, nil, nil, apperr.Internal(err)
 		}
-		if len(bdRaw) > 0 {
-			_ = json.Unmarshal(bdRaw, &ans.ScoreBreakdown)
+		if len(bdRaw) > 0 && string(bdRaw) != "null" {
+			if err := json.Unmarshal(bdRaw, &ans.ScoreBreakdown); err != nil {
+				return RoomSessionRecord{}, nil, nil, nil, apperr.Internal(err)
+			}
 		}
 		answers = append(answers, ans)
 	}

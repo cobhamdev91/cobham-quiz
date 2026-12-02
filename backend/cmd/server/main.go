@@ -115,24 +115,29 @@ func NewRuntimeWithStorage(
 	mediaSvc := media.NewServiceWithLogger(q, store, cfg.MinIOBucket, log)
 	mediaHandler := media.NewHandler(mediaSvc)
 
+	quizReader := quiz.NewQuizSourceReader(pool, q)
 	gameRepo := game.NewPostgresRepository(pool)
-	gameCache := game.NewRedisHotStateCache(rdb)
-	gameSvc := game.NewService(
+	gameCache := game.NewRedisHotStateCacheWithOptions(rdb, cfg.GameRuntime.HotStateTTL, log)
+	gameSvc := game.NewServiceWithQuizReader(
 		gameRepo,
+		quizReader,
 		gameCache,
 		game.NewDefaultModeRegistry(),
 		game.NewDefaultScoringPipeline(),
 		qEngine,
 		sysSvc,
 		clk,
+		log,
 	)
 	gameHandler := game.NewHandlerWithCookieMode(gameSvc, resolveCookieSecureMode(cfg))
 
 	roomRepo := room.NewPostgresRepository(pool)
+	roleReader := auth.NewUserRoleReader(q)
 	wsHub := room.NewWSHub(log)
 	roomBroker := room.NewRealtimeBroker(rdb, wsHub, log)
-	roomSvc := room.NewService(roomRepo, gameRepo, qEngine, sysSvc, roomBroker, wsHub, clk)
-	roomHandler := room.NewHandlerWithCookieMode(
+	roomSvc := room.NewServiceWithDeps(roomRepo, quizReader, roleReader, qEngine, sysSvc, roomBroker, wsHub, clk, log)
+	roomHandler := room.NewHandlerWithContext(
+		ctx,
 		roomSvc,
 		roomBroker,
 		wsHub,
@@ -143,6 +148,7 @@ func NewRuntimeWithStorage(
 
 	if startRoomLoops {
 		roomBroker.StartPubSubLoop(ctx)
+		roomBroker.StartEvictionLoop(ctx)
 		tickInterval := cfg.RoomRuntime.DeadlineTickInterval
 		if tickInterval <= 0 {
 			tickInterval = config.DefaultRoomRuntimeConfig().DeadlineTickInterval

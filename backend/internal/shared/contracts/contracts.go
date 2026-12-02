@@ -532,6 +532,25 @@ type PolicyProvider interface {
 	Capabilities(ctx context.Context) (AccessPolicy, error)
 }
 
+// NetworkInfo describes how players and QR codes should construct LAN, public WAN, or hybrid join URLs.
+type NetworkInfo struct {
+	NetworkMode             string `json:"networkMode"`
+	JoinBaseURL             string `json:"joinBaseUrl"`
+	NeedsHostIPConfirmation bool   `json:"needsHostIpConfirmation"`
+	HostIP                  string `json:"hostIp,omitempty"`
+	Port                    int    `json:"port,omitempty"`
+	WANEnabled              bool   `json:"wanEnabled"`
+	ClientIsPrivateLAN      bool   `json:"clientIsPrivateLan"`
+	LANBaseURL              string `json:"lanBaseUrl,omitempty"`
+	PublicBaseURL           string `json:"publicBaseUrl,omitempty"`
+}
+
+// NetworkInfoProvider supplies active runtime network exposure metadata across module boundaries.
+type NetworkInfoProvider interface {
+	// NetworkInfo returns the server's current network discovery metadata.
+	NetworkInfo() NetworkInfo
+}
+
 // PolicyInvalidator clears cached AccessPolicy entries after admin updates.
 type PolicyInvalidator interface {
 	// InvalidatePolicyCache invalidates any cached AccessPolicy representation.
