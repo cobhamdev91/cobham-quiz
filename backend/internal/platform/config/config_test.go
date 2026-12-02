@@ -79,4 +79,58 @@ func TestLoadFromEnv_NetworkModeDefaults(t *testing.T) {
 			t.Fatalf("expected error when JWT_SECRET is shorter than 32 bytes in public mode")
 		}
 	})
+
+	t.Run("hybrid mode derives origins, enforces JWT secret when PUBLIC_BASE_URL set, and defaults trusted proxies", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "hybrid")
+		t.Setenv("COOKIE_SECURE", "")
+		t.Setenv("PUBLIC_BASE_URL", "https://quiz.cobham.dev/")
+		t.Setenv("ALLOWED_ORIGINS", "")
+		t.Setenv("LAN_HOST_IP", "192.168.1.252")
+		t.Setenv("TRUSTED_PROXIES", "")
+		t.Setenv("JWT_SECRET", "hybrid-prod-secret-at-least-32-characters")
+
+		cfg, err := config.LoadFromEnv()
+		if err != nil {
+			t.Fatalf("unexpected error in valid hybrid mode: %v", err)
+		}
+		if cfg.NetworkMode != config.NetworkModeHybrid {
+			t.Fatalf("expected NetworkMode %q, got %q", config.NetworkModeHybrid, cfg.NetworkMode)
+		}
+		if cfg.CookieSecureMode != "auto" {
+			t.Fatalf("expected CookieSecureMode %q, got %q", "auto", cfg.CookieSecureMode)
+		}
+		if !cfg.AllowPrivateLANOrigins {
+			t.Fatalf("expected AllowPrivateLANOrigins=true in hybrid mode")
+		}
+		if len(cfg.AllowedOrigins) != 1 || cfg.AllowedOrigins[0] != "https://quiz.cobham.dev" {
+			t.Fatalf("expected auto-derived AllowedOrigins [https://quiz.cobham.dev], got %v", cfg.AllowedOrigins)
+		}
+		if len(cfg.TrustedProxies) != 3 {
+			t.Fatalf("expected 3 default TrustedProxies, got %d", len(cfg.TrustedProxies))
+		}
+	})
+
+	t.Run("hybrid mode rejects weak JWT secret when PUBLIC_BASE_URL set", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "hybrid")
+		t.Setenv("PUBLIC_BASE_URL", "https://quiz.cobham.dev")
+		t.Setenv("JWT_SECRET", "")
+
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Fatalf("expected error when hybrid has PUBLIC_BASE_URL without strong JWT_SECRET")
+		}
+	})
+
+	t.Run("rejects invalid TRUSTED_PROXIES or invalid COOKIE_SECURE", func(t *testing.T) {
+		t.Setenv("APP_NETWORK_MODE", "lan")
+		t.Setenv("TRUSTED_PROXIES", "bad-cidr")
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Fatalf("expected error on invalid TRUSTED_PROXIES")
+		}
+
+		t.Setenv("TRUSTED_PROXIES", "")
+		t.Setenv("COOKIE_SECURE", "invalid-bool")
+		if _, err := config.LoadFromEnv(); err == nil {
+			t.Fatalf("expected error on invalid COOKIE_SECURE")
+		}
+	})
 }
