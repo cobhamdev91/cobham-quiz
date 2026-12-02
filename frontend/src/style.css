@@ -7,7 +7,6 @@
 
 @import "tailwindcss";
 @import "./shared/styles/cyber-theme.css";
-@import "./shared/styles/gba-theme.css";
 
 @theme {
   --font-sans: "Be Vietnam Pro", "Noto Sans", system-ui, sans-serif;

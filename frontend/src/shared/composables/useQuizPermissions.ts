@@ -25,9 +25,12 @@ export function useQuizPermissions() {
     }
     return systemStore.capabilities.allowAnonymousSolo
   })
-  const soloDisabledNotice = computed(() =>
-    isRegisteredUser.value ? t('game.setup.soloDisabledNotice') : t('home.anonymousSoloDisabled'),
-  )
+  const soloDisabledNotice = computed(() => {
+    if (authStore.isGuest && authStore.user?.roomCode) {
+      return t('quizDetail.guestSoloBlocked')
+    }
+    return isRegisteredUser.value ? t('game.setup.soloDisabledNotice') : t('home.anonymousSoloDisabled')
+  })
 
   function isOwnerOrAdmin(quiz: Pick<QuizSummary, 'ownerId'>): boolean {
     if (authStore.isAdmin) {

@@ -136,7 +136,7 @@ function makeModes(): GameModeDescriptor[] {
   ]
 }
 
-describe('Phase 3 GBA Game UI Components & Views', () => {
+describe('Game UI Components & Views (Cyber Arcade Grid)', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.useRealTimers()
@@ -327,6 +327,75 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
       }),
     )
     expect(router.currentRoute.value.path).toBe('/sessions/sess-new')
+    expect(wrapper.html()).not.toContain('gba-')
+    wrapper.unmount()
+  })
+
+  it('PlaySetupView blocks solo launch with guestSoloBlocked notice for room-scoped guest', async () => {
+    const authStore = useAuthStore()
+    authStore.initialized = true
+    authStore.accessToken = 'guest-jwt'
+    authStore.user = {
+      id: 'g1',
+      role: 'guest',
+      isGuest: true,
+      roomCode: 'AB12CD',
+      guestName: 'RoomGuest',
+      capabilities: {},
+    }
+    const systemStore = useSystemStore()
+    systemStore.loaded = true
+    systemStore.capabilities.allowAnonymousSolo = true
+
+    const quizStore = useQuizStore()
+    vi.spyOn(quizStore, 'fetchQuizPublic').mockImplementation(async () => {
+      const q = {
+        id: 'quiz-1',
+        slug: 'quiz-1',
+        categoryId: 'c1',
+        categorySlug: 'study',
+        categoryName: 'Học tập',
+        title: 'Quiz Solo Blocked',
+        description: '',
+        tags: [],
+        visibility: 'public',
+        allowClone: true,
+        defaultRules: {},
+        status: 'published',
+        topicCount: 0,
+        questionCount: 3,
+        createdAt: '2026-12-01T00:00:00Z',
+        updatedAt: '2026-12-01T00:00:00Z',
+        topics: [],
+        questions: [],
+      } as PublicQuizDetail
+      quizStore.currentPublicQuiz = q
+      return q
+    })
+    const gameStore = useGameStore()
+    const modes = makeModes()
+    vi.spyOn(gameStore, 'fetchModes').mockImplementation(async () => {
+      gameStore.modes = modes
+      return modes
+    })
+
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/', name: 'home', component: { template: '<div>Home</div>' } },
+        { path: '/play/:quizId', name: 'play-setup', component: PlaySetupView },
+      ],
+    })
+    await router.push('/play/quiz-1')
+    await router.isReady()
+
+    const wrapper = mount(PlaySetupView, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain(t('quizDetail.guestSoloBlocked'))
+    expect((wrapper.get('[data-test="start-session-btn"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(wrapper.html()).not.toContain('gba-')
+    wrapper.unmount()
   })
 
   it('GameSessionView submits answer, shows feedback + breakdown, flags question, and handles 409 expired gracefully', async () => {
@@ -413,7 +482,13 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     await router.push('/sessions/sess-1')
     await router.isReady()
 
-    const wrapper = mount(GameSessionView, { global: { plugins: [router] } })
+    const wrapper = mount(GameSessionView, {
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        stubs: { Teleport: { template: '<div><slot /></div>' } },
+      },
+    })
     await flushPromises()
 
     expect(wrapper.text()).toContain('Classic RPG')
@@ -462,6 +537,8 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     expect(wrapper.get('[data-test="game-flag-btn"]').text()).toContain(t('game.hud.flaggedQuestion'))
     await wrapper.get('input[type="text"]').setValue('   ')
     expect((wrapper.get('[data-test="game-submit-btn"]').element as HTMLButtonElement).disabled).toBe(true)
+    expect(wrapper.html()).not.toContain('gba-')
+    wrapper.unmount()
   })
 
   it('GameResultView renders rank crest, topic breakdown bars, question reviews, and wrong-question practice launch', async () => {
@@ -568,6 +645,9 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
       }),
     )
     expect(router.currentRoute.value.path).toBe('/sessions/sess-practice')
+    expect(wrapper.html()).not.toContain('gba-')
+    expect(wrapper.find('.cb-progress-track').exists()).toBe(true)
+    wrapper.unmount()
   })
 
   it('GameSessionView renders Survival hearts HUD and Free-Sheet grid navigation with draft persistence', async () => {
@@ -648,7 +728,13 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     await router.push('/sessions/sess-fs')
     await router.isReady()
 
-    const wrapper = mount(GameSessionView, { global: { plugins: [router] } })
+    const wrapper = mount(GameSessionView, {
+      attachTo: document.body,
+      global: {
+        plugins: [router],
+        stubs: { Teleport: { template: '<div><slot /></div>' } },
+      },
+    })
     await flushPromises()
 
     expect(wrapper.get('[data-test="survival-lives-hud"]').text()).toContain('2/3')
@@ -662,12 +748,14 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     expect(putSpy).toHaveBeenCalledWith('/sessions/sess-fs/drafts', { sessionQuestionId: 'sq1', submission: { value: true } }, undefined)
     expect(wrapper.text()).toContain('Question 2?')
 
-    // Open Finish modal & confirm
+    // Open Finish CyberConfirmModal & confirm
     await wrapper.get('[data-test="game-finish-btn"]').trigger('click')
-    await wrapper.get('[role="dialog"]').findAll('button')[1].trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-testid="confirm-modal-submit"]').trigger('click')
     await flushPromises()
     expect(postSpy).toHaveBeenCalledWith('/sessions/sess-fs/finish', {}, undefined)
     expect(router.currentRoute.value.path).toBe('/sessions/sess-fs/result')
+    wrapper.unmount()
   })
 
   it('GameHistoryView supports pagination controls when total exceeds page size', async () => {

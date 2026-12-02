@@ -4,9 +4,11 @@ import { RouterLink } from 'vue-router'
 import { RotateCcw, ShieldAlert, Trophy } from 'lucide-vue-next'
 import AnswerRevealBox from '@/shared/components/game/AnswerRevealBox.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
+import { ROUTE_PATHS } from '@/shared/constants/routes'
 import { useRoomStore } from '@/shared/stores/roomStore'
-import { t } from '@/shared/i18n/vi'
-import type { AnswerSchema, QuestionContent, RoomResultDetail } from '@/shared/types/api'
+import { extractQuestionPrompt } from '@/shared/utils/questionSubmission'
+import { t, translateTeamName } from '@/shared/i18n/vi'
+import type { AnswerSchema, QuestionContent, RoomResultDetail } from '@/shared/types/index'
 
 const props = defineProps<{
   result: RoomResultDetail
@@ -25,11 +27,6 @@ const forfeitName = computed(() => {
 
 const topTeam = computed(() => props.result.teamRankings?.[0] ?? null)
 
-function questionPrompt(content: Record<string, unknown>): string {
-  const c = content as { text?: string; template?: string }
-  return c.text ?? c.template ?? ''
-}
-
 async function handlePlayAgain(): Promise<void> {
   if (resetting.value) return
   resetting.value = true
@@ -46,18 +43,19 @@ async function handlePlayAgain(): Promise<void> {
 
 <template>
   <div class="space-y-6">
-    <!-- Hero Result Header -->
-    <div class="gba-dialog space-y-4 p-6">
+    <div class="cb-dialog space-y-4 p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3.5">
           <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-[#1E293B] bg-[#F59E0B] text-[#1E293B] shadow-[2px_2px_0_#1E293B]"
+            class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-amber)] bg-[var(--cb-px-bg-header)] text-[var(--cb-px-amber)] shadow-[2px_2px_0_var(--cb-px-border-lo)]"
           >
-            <Trophy class="h-6 w-6" :stroke-width="2.25" />
+            <Trophy class="h-6 w-6" :stroke-width="2.25" aria-hidden="true" />
           </span>
           <div>
-            <h1 class="font-pixel text-3xl font-extrabold text-[#1E293B]">{{ t('room.result.title') }}</h1>
-            <p class="text-sm text-[#475569]">
+            <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-3xl">
+              {{ t('room.result.title') }}
+            </h1>
+            <p class="mt-0.5 text-sm text-[var(--cb-px-muted)]">
               {{ result.quizTitle }} · {{ t(`room.mode.${result.mode}`) }}
             </p>
           </div>
@@ -68,84 +66,108 @@ async function handlePlayAgain(): Promise<void> {
             v-if="isHost"
             type="button"
             :disabled="resetting"
-            class="gba-btn gba-btn-gold"
+            class="cb-btn cb-btn-amber min-h-11"
             @click="handlePlayAgain"
           >
-            <RotateCcw class="h-4 w-4" />
+            <RotateCcw class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.result.playAgainInRoom') }}</span>
           </button>
-          <RouterLink to="/rooms" class="gba-btn gba-btn-secondary" @click="playNav">
+          <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-secondary min-h-11" @click="playNav">
             {{ t('room.result.backToDirectory') }}
           </RouterLink>
-          <RouterLink to="/" class="gba-btn gba-btn-ghost" @click="playNav">
+          <RouterLink :to="ROUTE_PATHS.HOME" class="cb-btn cb-btn-ghost min-h-11" @click="playNav">
             {{ t('game.result.homeBtn') }}
           </RouterLink>
         </div>
       </div>
 
-      <div v-if="forfeitName" class="gba-alert-warn flex items-center gap-2 p-3 text-sm font-bold">
-        <ShieldAlert class="h-4 w-4 shrink-0 text-[#78350F]" />
+      <div v-if="forfeitName" class="cb-alert-warn flex items-center gap-2 p-3 text-sm font-bold">
+        <ShieldAlert class="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{{ t('room.result.forfeitBanner', { name: forfeitName }) }}</span>
       </div>
 
-      <div v-if="topTeam" class="border-[3px] border-[#1E293B] bg-[#FEF9E7] p-4" :style="{ borderLeftWidth: '10px', borderLeftColor: topTeam.color }">
-        <p class="font-pixel text-2xl font-extrabold text-[#1E293B]">
-          {{ t('room.result.teamWinnerTitle', { name: topTeam.name, score: topTeam.score }) }}
+      <div
+        v-if="topTeam"
+        class="cb-panel-muted p-4"
+        :style="{ borderLeftWidth: '8px', borderLeftColor: topTeam.color || 'var(--cb-px-cyan)' }"
+      >
+        <p class="text-xl font-extrabold text-[var(--cb-px-text)]">
+          {{ t('room.result.teamWinnerTitle', { name: translateTeamName(topTeam.name), score: topTeam.score }) }}
         </p>
-        <p
+        <span
           v-if="result.coopTargetMet !== undefined"
-          class="mt-1 inline-block border-2 border-[#1E293B] px-2.5 py-0.5 text-xs font-bold"
-          :class="result.coopTargetMet ? 'bg-[#DCFCE7] text-[#14532D]' : 'bg-[#FEE2E2] text-[#991B1B]'"
+          class="cb-badge mt-2"
+          :class="result.coopTargetMet ? 'cb-badge-emerald' : 'cb-badge-crimson'"
         >
           {{ result.coopTargetMet ? t('room.result.coopMet') : t('room.result.coopMissed') }}
-        </p>
+        </span>
       </div>
     </div>
 
-    <!-- Top 3 Podium & Full Rankings -->
-    <div class="gba-panel p-5">
-      <h2 class="mb-4 font-pixel text-2xl font-bold text-[#1E293B]">{{ t('room.arena.leaderboardTitle') }}</h2>
+    <div class="cb-panel p-5">
+      <h2 class="mb-4 cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+        {{ t('room.arena.leaderboardTitle') }}
+      </h2>
       <div class="space-y-2">
         <div
           v-for="row in result.rankings"
           :key="row.memberId"
-          class="flex items-center justify-between gap-3 border-2 border-[#1E293B] p-3"
-          :class="row.rank === 1 ? 'bg-[#FEF9E7] shadow-[3px_3px_0_#1E293B]' : 'bg-[#FFFDF5]'"
+          class="flex items-center justify-between gap-3 border-2 p-3"
+          :class="
+            row.rank === 1
+              ? 'border-[var(--cb-px-amber)] bg-[var(--cb-px-bg-active)] shadow-[3px_3px_0_var(--cb-px-border-lo)]'
+              : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-muted)]'
+          "
         >
           <div class="flex min-w-0 items-center gap-3">
-            <span class="flex h-8 w-8 shrink-0 items-center justify-center border-2 border-[#1E293B] bg-[#2563EB] font-pixel text-lg font-extrabold text-white">
+            <span
+              class="cb-hud flex h-8 w-8 shrink-0 items-center justify-center border-2 text-sm font-extrabold"
+              :class="
+                row.rank === 1
+                  ? 'border-[var(--cb-px-amber)] bg-[var(--cb-px-amber)] text-[var(--cb-px-bg-deep)]'
+                  : 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-header)] text-[var(--cb-px-cyan)]'
+              "
+            >
               #{{ row.rank }}
             </span>
             <div class="min-w-0">
-              <p class="truncate font-bold text-[#1E293B]">{{ row.displayName }}</p>
-              <p class="text-xs text-[#475569]">
+              <p class="truncate font-bold text-[var(--cb-px-text)]">{{ row.displayName }}</p>
+              <p class="text-xs text-[var(--cb-px-muted)]">
                 {{ t('room.result.answersSummary', { correct: row.correctCount, answered: row.answeredCount, ms: row.totalLatencyMs }) }}
               </p>
             </div>
           </div>
-          <span class="shrink-0 font-pixel text-2xl font-extrabold text-[#1E293B]">
+          <span class="cb-hud shrink-0 text-xl font-extrabold text-[var(--cb-px-amber)]">
             {{ row.score }}
           </span>
         </div>
       </div>
     </div>
 
-    <!-- Review Questions -->
-    <div class="gba-panel space-y-4 p-5">
-      <h2 class="font-pixel text-2xl font-bold text-[#1E293B]">
+    <div class="cb-panel space-y-4 p-5">
+      <h2 class="cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-text)]">
         {{ t('game.result.reviewsTitle', { count: result.questionReviews.length }) }}
       </h2>
 
-      <div v-for="(item, idx) in result.questionReviews" :key="item.questionId" class="border-2 border-[#1E293B] bg-[#FFFDF5] p-4">
-        <p class="mb-2 text-sm font-bold text-[#1E293B]">
-          #{{ idx + 1 }} · {{ questionPrompt(item.content) }}
+      <div
+        v-for="(item, idx) in result.questionReviews"
+        :key="item.questionId"
+        class="cb-panel-muted space-y-2.5 p-4"
+      >
+        <p class="text-sm font-bold text-[var(--cb-px-text)]">
+          #{{ idx + 1 }} · {{ extractQuestionPrompt(item.content) }}
         </p>
         <AnswerRevealBox
           :type="item.type"
           :content="item.content as unknown as QuestionContent"
           :answer-schema="item.answerSchema as unknown as AnswerSchema"
-          :explanation="item.explanation"
         />
+        <p
+          v-if="item.explanation"
+          class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-panel)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
+        >
+          {{ item.explanation }}
+        </p>
       </div>
     </div>
   </div>
