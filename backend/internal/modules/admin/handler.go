@@ -2,10 +2,8 @@ package admin
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
@@ -78,13 +76,18 @@ func (h *Handler) UpdateAccessPolicy(w http.ResponseWriter, r *http.Request) {
 
 // ListUsers handles GET /admin/users.
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request) {
+	limit, offset, err := httpx.ParsePaginationQuery(r, 50, 100)
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
 	q := r.URL.Query()
 	res, err := h.svc.ListUsers(r.Context(), ListUsersFilter{
 		Search: q.Get("search"),
 		Role:   q.Get("role"),
 		Status: q.Get("status"),
-		Limit:  parseInt32Query(q.Get("limit"), 50),
-		Offset: parseInt32Query(q.Get("offset"), 0),
+		Limit:  int32(limit),
+		Offset: int32(offset),
 	})
 	if err != nil {
 		httpx.WriteError(w, err)
@@ -120,7 +123,7 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	targetID, err := parseUUIDParam(r, "id")
+	targetID, err := httpx.ParseUUIDParam(r, "id")
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -145,7 +148,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	targetID, err := parseUUIDParam(r, "id")
+	targetID, err := httpx.ParseUUIDParam(r, "id")
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -159,7 +162,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusNoContent, nil)
+	httpx.WriteNoContent(w)
 }
 
 // RevokeSessions handles DELETE /admin/users/:id/sessions.
@@ -169,7 +172,7 @@ func (h *Handler) RevokeSessions(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	targetID, err := parseUUIDParam(r, "id")
+	targetID, err := httpx.ParseUUIDParam(r, "id")
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -178,7 +181,7 @@ func (h *Handler) RevokeSessions(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusNoContent, nil)
+	httpx.WriteNoContent(w)
 }
 
 // ListCategories handles GET /admin/categories.
@@ -218,7 +221,7 @@ func (h *Handler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	catID, err := parseUUIDParam(r, "id")
+	catID, err := httpx.ParseUUIDParam(r, "id")
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -243,7 +246,7 @@ func (h *Handler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	catID, err := parseUUIDParam(r, "id")
+	catID, err := httpx.ParseUUIDParam(r, "id")
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -252,40 +255,20 @@ func (h *Handler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusNoContent, nil)
+	httpx.WriteNoContent(w)
 }
 
 // ListAuditLogs handles GET /admin/audit-logs.
 func (h *Handler) ListAuditLogs(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	items, err := h.svc.ListAuditLogs(
-		r.Context(),
-		parseInt32Query(q.Get("limit"), 50),
-		parseInt32Query(q.Get("offset"), 0),
-	)
+	limit, offset, err := httpx.ParsePaginationQuery(r, 50, 100)
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	items, err := h.svc.ListAuditLogs(r.Context(), int32(limit), int32(offset))
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"logs": items})
-}
-
-func parseUUIDParam(r *http.Request, name string) (uuid.UUID, error) {
-	raw := chi.URLParam(r, name)
-	id, err := uuid.Parse(raw)
-	if err != nil {
-		return uuid.Nil, apperr.Validation(map[string]any{"param": name, "reason": "invalid_uuid"})
-	}
-	return id, nil
-}
-
-func parseInt32Query(raw string, fallback int32) int32 {
-	if raw == "" {
-		return fallback
-	}
-	v, err := strconv.ParseInt(raw, 10, 32)
-	if err != nil {
-		return fallback
-	}
-	return int32(v)
 }

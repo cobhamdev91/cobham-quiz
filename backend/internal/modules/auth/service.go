@@ -2,8 +2,6 @@ package auth
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -31,17 +29,28 @@ var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9_.-]{3,32}$`)
 type Service struct {
 	cfg    config.Config
 	clk    clock.Clock
-	q      *sqlcgen.Queries
+	q      Repository
 	rdb    *goredis.Client
 	policy contracts.PolicyProvider
 	jwt    *tokenManager
 }
 
-// NewService constructs an auth Service.
+// NewService constructs an auth Service backed by *sqlcgen.Queries or any Repository implementation.
 func NewService(
 	cfg config.Config,
 	clk clock.Clock,
-	q *sqlcgen.Queries,
+	q Repository,
+	rdb *goredis.Client,
+	policy contracts.PolicyProvider,
+) *Service {
+	return NewServiceWithRepository(cfg, clk, q, rdb, policy)
+}
+
+// NewServiceWithRepository constructs an auth Service using an injected Repository port.
+func NewServiceWithRepository(
+	cfg config.Config,
+	clk clock.Clock,
+	repo Repository,
 	rdb *goredis.Client,
 	policy contracts.PolicyProvider,
 ) *Service {
@@ -54,7 +63,7 @@ func NewService(
 	return &Service{
 		cfg:    cfg,
 		clk:    clk,
-		q:      q,
+		q:      repo,
 		rdb:    rdb,
 		policy: policy,
 		jwt:    newTokenManager(cfg.JWTSecret, cfg.JWTAccessTTL, clk),
@@ -164,6 +173,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (AuthResult, error) 
 	user, err := s.q.GetUserByEmailOrUsername(ctx, identifier)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
+			security.DummyVerifyPassword()
 			return AuthResult{}, apperr.Unauthorized(apperr.ErrInvalidCredentials)
 		}
 		return AuthResult{}, apperr.Internal(err)
@@ -400,7 +410,7 @@ func (s *Service) issueTokenPair(ctx context.Context, user sqlcgen.User, policy 
 		return "", "", apperr.Internal(err)
 	}
 
-	rawRefresh, err := generateOpaqueToken(32)
+	rawRefresh, refreshHash, err := security.GenerateSecretToken()
 	if err != nil {
 		return "", "", apperr.Internal(err)
 	}
@@ -409,7 +419,7 @@ func (s *Service) issueTokenPair(ctx context.Context, user sqlcgen.User, policy 
 	_, err = s.q.CreateRefreshToken(ctx, sqlcgen.CreateRefreshTokenParams{
 		ID:        uuid.New(),
 		UserID:    user.ID,
-		TokenHash: security.HashToken(rawRefresh),
+		TokenHash: refreshHash,
 		ExpiresAt: now.Add(s.cfg.JWTRefreshTTL),
 		CreatedAt: now,
 	})
@@ -501,12 +511,4 @@ func mapUserConflictError(err error) error {
 		return apperr.Conflict(apperr.ErrConflict, map[string]any{"field": field})
 	}
 	return apperr.Internal(err)
-}
-
-func generateOpaqueToken(nBytes int) (string, error) {
-	buf := make([]byte, nBytes)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(buf), nil
 }

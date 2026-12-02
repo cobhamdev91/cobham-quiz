@@ -69,11 +69,11 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 // Refresh handles POST /auth/refresh.
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 	rawToken := readRefreshCookie(r)
-	if rawToken == "" && r.ContentLength > 0 {
+	if rawToken == "" {
 		var body struct {
 			RefreshToken string `json:"refreshToken"`
 		}
-		if err := httpx.DecodeJSON(r, &body); err != nil {
+		if err := httpx.DecodeJSONOptional(r, &body); err != nil {
 			httpx.WriteError(w, err)
 			return
 		}
@@ -97,7 +97,7 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.clearRefreshCookie(w, r)
-	httpx.WriteJSON(w, http.StatusNoContent, nil)
+	httpx.WriteNoContent(w)
 }
 
 // Guest handles POST /auth/guest.

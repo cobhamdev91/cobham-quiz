@@ -5,16 +5,24 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database/sqlcgen"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 )
 
-// EnsureBootstrapAdmin creates an initial active admin account when zero active admins exist.
+// EnsureBootstrapAdmin creates an initial active admin account when zero active admins exist using RealClock.
 func EnsureBootstrapAdmin(ctx context.Context, q *sqlcgen.Queries, email, username, password string) error {
+	return EnsureBootstrapAdminWithClock(ctx, q, email, username, password, clock.RealClock{})
+}
+
+// EnsureBootstrapAdminWithClock creates an initial active admin account when zero active admins exist using clk.
+func EnsureBootstrapAdminWithClock(ctx context.Context, q *sqlcgen.Queries, email, username, password string, clk clock.Clock) error {
+	if clk == nil {
+		clk = clock.RealClock{}
+	}
 	count, err := q.CountActiveAdmins(ctx)
 	if err != nil {
 		return fmt.Errorf("count active admins: %w", err)
@@ -34,7 +42,7 @@ func EnsureBootstrapAdmin(ctx context.Context, q *sqlcgen.Queries, email, userna
 		return fmt.Errorf("hash bootstrap admin password: %w", err)
 	}
 
-	now := time.Now().UTC()
+	now := clk.Now().UTC()
 	_, err = q.CreateUser(ctx, sqlcgen.CreateUserParams{
 		ID:           uuid.New(),
 		Email:        cleanEmail,

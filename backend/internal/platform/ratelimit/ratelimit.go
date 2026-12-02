@@ -41,23 +41,23 @@ type MemoryLimiter struct {
 	opCount     int
 }
 
-func buildBucketPolicies(isLAN bool) map[string]BucketPolicy {
-	authIPMax := 60
-	apiIPMax := 180
+func buildBucketPolicies(rlCfg config.RateLimitConfig, isLAN bool) map[string]BucketPolicy {
+	authIPMax := rlCfg.AuthIPLimitPublic
+	apiIPMax := rlCfg.APIIPLimitPublic
 	if isLAN {
 		// Classroom/office Wi-Fi NAT shares one source IP across many simultaneous devices.
-		authIPMax = 300
-		apiIPMax = 1000
+		authIPMax = rlCfg.AuthIPLimitLAN
+		apiIPMax = rlCfg.APIIPLimitLAN
 	}
 	return map[string]BucketPolicy{
 		"auth": {
-			Window:        time.Minute,
-			MaxPerSubject: 10,
+			Window:        rlCfg.Window,
+			MaxPerSubject: rlCfg.AuthSubjectLimit,
 			MaxPerIP:      authIPMax,
 		},
 		"default": {
-			Window:        time.Minute,
-			MaxPerSubject: 60,
+			Window:        rlCfg.Window,
+			MaxPerSubject: rlCfg.APISubjectLimit,
 			MaxPerIP:      apiIPMax,
 		},
 	}
@@ -65,9 +65,15 @@ func buildBucketPolicies(isLAN bool) map[string]BucketPolicy {
 
 // NewMemoryLimiter constructs a MemoryLimiter tuned for the active network mode ("lan", "public", or "hybrid").
 func NewMemoryLimiter(clk clock.Clock, networkMode string) *MemoryLimiter {
+	return NewMemoryLimiterWithConfig(clk, networkMode, config.DefaultRateLimitConfig())
+}
+
+// NewMemoryLimiterWithConfig constructs a MemoryLimiter tuned for networkMode using explicit RateLimitConfig thresholds.
+func NewMemoryLimiterWithConfig(clk clock.Clock, networkMode string, rlCfg config.RateLimitConfig) *MemoryLimiter {
 	if clk == nil {
 		clk = clock.RealClock{}
 	}
+	resolved := (config.Config{RateLimit: rlCfg}).ResolvedRateLimit()
 
 	hybrid := networkMode == config.NetworkModeHybrid
 	primaryIsLAN := networkMode != config.NetworkModePublic
@@ -75,8 +81,8 @@ func NewMemoryLimiter(clk clock.Clock, networkMode string) *MemoryLimiter {
 	return &MemoryLimiter{
 		clk:         clk,
 		hybridMode:  hybrid,
-		policies:    buildBucketPolicies(primaryIsLAN),
-		wanPolicies: buildBucketPolicies(false),
+		policies:    buildBucketPolicies(resolved, primaryIsLAN),
+		wanPolicies: buildBucketPolicies(resolved, false),
 		entries:     make(map[string]rateEntry),
 		lastSweep:   clk.Now(),
 	}

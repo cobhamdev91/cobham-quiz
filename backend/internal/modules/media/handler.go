@@ -7,7 +7,6 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
@@ -80,9 +79,9 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 
 // StreamMedia handles GET /media/{id} and GET /api/v1/media/{id} with hardened MIME headers.
 func (h *Handler) StreamMedia(w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	id, err := httpx.ParseUUIDParam(r, "id", "media_asset")
 	if err != nil {
-		httpx.WriteError(w, apperr.NotFound(map[string]any{"resource": "media_asset"}))
+		httpx.WriteError(w, err)
 		return
 	}
 
