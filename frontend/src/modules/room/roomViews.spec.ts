@@ -3,7 +3,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RoomDirectoryView from './RoomDirectoryView.vue'
-import HostRoomModal from './components/HostRoomModal.vue'
+import HostRoomModal from '@/shared/components/room/HostRoomModal.vue'
 import RoomLobbyPanel from './components/RoomLobbyPanel.vue'
 import MultiplayerArenaPanel from './components/MultiplayerArenaPanel.vue'
 import RoomResultPanel from './components/RoomResultPanel.vue'
@@ -485,31 +485,35 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
       updatedAt: '',
     }
 
-    const modalWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    const modalWrapper = mount(HostRoomModal, { attachTo: document.body, props: { open: true, quiz }, global: { stubs: { Teleport: { template: '<div><slot /></div>' } } } })
     const wanCheckbox = modalWrapper.get('input[name="allowWanRoom"]')
     expect((wanCheckbox.element as HTMLInputElement).checked).toBe(false)
     await wanCheckbox.setValue(true)
     await modalWrapper.get('form').trigger('submit.prevent')
     await flushPromises()
     expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ networkMode: 'public' }))
+    modalWrapper.unmount()
 
     // When admin disables allowWanRooms, checkbox becomes disabled with reason
     systemStore.capabilities.allowWanRooms = false
-    const disabledWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    const disabledWrapper = mount(HostRoomModal, { attachTo: document.body, props: { open: true, quiz }, global: { stubs: { Teleport: { template: '<div><slot /></div>' } } } })
     expect((disabledWrapper.get('input[name="allowWanRoom"]').element as HTMLInputElement).disabled).toBe(true)
+    disabledWrapper.unmount()
 
     // When host is on WAN IP while WAN enabled, checkbox is checked & locked to public
     systemStore.capabilities.allowWanRooms = true
     systemStore.networkInfo = { ...systemStore.networkInfo, clientIsPrivateLan: false }
-    const wanHostWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    const wanHostWrapper = mount(HostRoomModal, { attachTo: document.body, props: { open: true, quiz }, global: { stubs: { Teleport: { template: '<div><slot /></div>' } } } })
     const wanHostChk = wanHostWrapper.get('input[name="allowWanRoom"]').element as HTMLInputElement
     expect(wanHostChk.checked).toBe(true)
     expect(wanHostChk.disabled).toBe(true)
+    wanHostWrapper.unmount()
 
     // When host is on WAN IP AND admin disabled WAN, create button is disabled cleanly
     systemStore.capabilities.allowWanRooms = false
-    const wanBlockedWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    const wanBlockedWrapper = mount(HostRoomModal, { attachTo: document.body, props: { open: true, quiz }, global: { stubs: { Teleport: { template: '<div><slot /></div>' } } } })
     expect((wanBlockedWrapper.get('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(true)
+    wanBlockedWrapper.unmount()
   })
 
   it('toggles WAN mode in RoomLobbyPanel (surfacing 409 ERR_ROOM_HAS_WAN_MEMBERS) and switches WAN/LAN QR URLs', async () => {

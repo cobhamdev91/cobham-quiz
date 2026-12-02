@@ -3,16 +3,17 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Eye, FileJson, Rocket, Save, Trash2 } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
-import { useRetroSfx } from '@/shared/audio/useRetroSfx'
+import CyberConfirmModal from '@/shared/components/CyberConfirmModal.vue'
 import QuestionListSidebar from './QuestionListSidebar.vue'
 import QuestionEditorForm from './QuestionEditorForm.vue'
 import TopicManagerPanel from './TopicManagerPanel.vue'
 import QuizImportExportModal from './QuizImportExportModal.vue'
 import QuizPreviewModal from './QuizPreviewModal.vue'
+import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useQuizStore } from '@/shared/stores/quizStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
-import type { EditorQuestionItem, EditorQuizDetail, QuestionInput, QuizVisibility, TopicInput } from '@/shared/types/api'
+import type { EditorQuestionItem, EditorQuizDetail, QuestionInput, QuizVisibility, TopicInput } from '@/shared/types/index'
 
 const route = useRoute()
 const router = useRouter()
@@ -27,6 +28,7 @@ const selectedQuestionId = ref<string | null>(null)
 const noticeMessage = ref<string | null>(null)
 const showPreviewModal = ref(false)
 const showImportExportModal = ref(false)
+const showDeleteQuizConfirm = ref(false)
 
 const metaForm = reactive({
   title: '',
@@ -42,9 +44,7 @@ const editorQuiz = computed(() =>
 )
 
 const selectedQuestion = computed<EditorQuestionItem | null>(() => {
-  if (!editorQuiz.value || !selectedQuestionId.value) {
-    return null
-  }
+  if (!editorQuiz.value || !selectedQuestionId.value) return null
   return editorQuiz.value.questions.find((q) => q.id === selectedQuestionId.value) ?? null
 })
 
@@ -75,7 +75,7 @@ async function loadExistingQuiz(id: string): Promise<void> {
     await quizStore.fetchQuizForEditor(id)
     syncMetaFromEditor()
   } catch {
-    // Error handled in quizStore.errorMessage
+    // Displayed by quizStore.errorMessage
   }
 }
 
@@ -110,40 +110,31 @@ async function handleSaveMetadata(): Promise<void> {
     }
   } catch {
     playError()
-    // Displayed by quizStore.errorMessage
   }
 }
 
 async function handleCreateTopic(input: TopicInput): Promise<void> {
-  if (!activeQuizId.value) {
-    return
-  }
+  if (!activeQuizId.value) return
   try {
     await quizStore.createTopic(activeQuizId.value, input)
     playSuccess()
   } catch {
     playError()
-    // Displayed by quizStore.errorMessage
   }
 }
 
 async function handleDeleteTopic(topicId: string): Promise<void> {
-  if (!activeQuizId.value) {
-    return
-  }
+  if (!activeQuizId.value) return
   try {
     await quizStore.deleteTopic(activeQuizId.value, topicId)
     playNav()
   } catch {
     playError()
-    // Displayed by quizStore.errorMessage
   }
 }
 
 async function handleSaveQuestion(payload: { questionId: string | null; input: QuestionInput }): Promise<void> {
-  if (!activeQuizId.value) {
-    return
-  }
+  if (!activeQuizId.value) return
   noticeMessage.value = null
   try {
     if (payload.questionId) {
@@ -157,7 +148,6 @@ async function handleSaveQuestion(payload: { questionId: string | null; input: Q
     playSuccess()
   } catch {
     playError()
-    // Displayed by quizStore.errorMessage
   }
 }
 
@@ -170,26 +160,20 @@ async function handleDeleteQuestion(questionId: string): Promise<void> {
     }
   } catch {
     playError()
-    // Displayed by quizStore.errorMessage
   }
 }
 
 async function handleReorderQuestions(questionIds: string[]): Promise<void> {
-  if (!activeQuizId.value) {
-    return
-  }
+  if (!activeQuizId.value) return
   try {
     await quizStore.reorderQuestions(activeQuizId.value, questionIds)
   } catch {
     playError()
-    // Displayed by quizStore.errorMessage
   }
 }
 
 async function handlePublish(): Promise<void> {
-  if (!activeQuizId.value) {
-    return
-  }
+  if (!activeQuizId.value) return
   noticeMessage.value = null
   try {
     await quizStore.publishQuiz(activeQuizId.value)
@@ -197,24 +181,18 @@ async function handlePublish(): Promise<void> {
     playSuccess()
   } catch {
     playError()
-    // Displayed cleanly via quizStore.errorMessage
   }
 }
 
-async function handleDeleteQuiz(): Promise<void> {
-  if (!activeQuizId.value || !editorQuiz.value) {
-    return
-  }
-  if (!window.confirm(t('builder.deleteQuizConfirm', { title: editorQuiz.value.title }))) {
-    return
-  }
+async function confirmDeleteQuiz(): Promise<void> {
+  if (!activeQuizId.value || !editorQuiz.value) return
   try {
     await quizStore.deleteQuiz(activeQuizId.value)
+    showDeleteQuizConfirm.value = false
     playNav()
     await router.push('/')
   } catch {
     playError()
-    // Displayed cleanly via quizStore.errorMessage
   }
 }
 
@@ -253,22 +231,24 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-    <div class="gba-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-      <div class="space-y-2">
-        <RouterLink to="/" class="gba-btn gba-btn-ghost gba-btn-compact px-3 py-1.5" @click="playNav">
-          <ArrowLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
-          <span>{{ t('builder.backHome') }}</span>
+  <div class="flex min-h-screen flex-col">
+    <!-- Sticky Top Studio Toolbar (56px / compact controls) -->
+    <header class="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-4 py-2 sm:px-6">
+      <div class="flex min-w-0 items-center gap-3">
+        <RouterLink to="/" class="cb-btn cb-btn-ghost min-h-10 px-3 text-xs" @click="playNav">
+          <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden sm:inline">{{ t('builder.exitLabel') }}</span>
         </RouterLink>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <PixelIcon name="scroll" size="md" />
-          <h1 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B] sm:text-3xl">
+
+        <div class="flex min-w-0 items-center gap-2">
+          <PixelIcon name="scroll" size="sm" />
+          <h1 class="truncate text-base font-extrabold text-[var(--cb-px-text)] sm:text-lg">
             {{ activeQuizId ? t('builder.editTitle') : t('builder.newTitle') }}
           </h1>
           <span
             v-if="editorQuiz"
-            class="gba-badge"
-            :class="editorQuiz.status === 'published' ? 'gba-badge-emerald' : 'gba-badge-gold'"
+            class="cb-badge"
+            :class="editorQuiz.status === 'published' ? 'cb-badge-emerald' : 'cb-badge-amber'"
           >
             {{ t(`home.status.${editorQuiz.status}`) }}
           </span>
@@ -279,10 +259,10 @@ onMounted(() => {
         <button
           type="button"
           data-test="import-export-btn"
-          class="gba-btn gba-btn-secondary gba-btn-compact px-3.5 py-2"
+          class="cb-btn cb-btn-secondary min-h-10 text-xs"
           @click="showImportExportModal = true; playNav()"
         >
-          <FileJson class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+          <FileJson class="h-4 w-4 text-[var(--cb-px-cyan)]" aria-hidden="true" />
           <span>{{ t('builder.importExportBtn') }}</span>
         </button>
 
@@ -290,10 +270,10 @@ onMounted(() => {
           v-if="activeQuizId"
           type="button"
           data-test="preview-quiz-btn"
-          class="gba-btn gba-btn-secondary gba-btn-compact px-3.5 py-2"
+          class="cb-btn cb-btn-secondary min-h-10 text-xs"
           @click="showPreviewModal = true; playNav()"
         >
-          <Eye class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+          <Eye class="h-4 w-4 text-[var(--cb-px-cyan)]" aria-hidden="true" />
           <span>{{ t('builder.previewBtn') }}</span>
         </button>
 
@@ -302,10 +282,10 @@ onMounted(() => {
           type="button"
           data-test="publish-quiz-btn"
           :disabled="quizStore.saving"
-          class="gba-btn gba-btn-emerald px-4 py-2"
+          class="cb-btn cb-btn-primary min-h-10 text-xs"
           @click="handlePublish"
         >
-          <Rocket class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <Rocket class="h-4 w-4" aria-hidden="true" />
           <span>{{ quizStore.saving ? t('builder.publishingBtn') : t('builder.publishBtn') }}</span>
         </button>
 
@@ -314,120 +294,34 @@ onMounted(() => {
           type="button"
           data-test="delete-quiz-btn"
           :disabled="quizStore.saving"
-          class="gba-btn gba-btn-danger gba-btn-compact px-3.5 py-2"
-          @click="handleDeleteQuiz"
+          class="cb-btn cb-btn-danger min-h-10 text-xs"
+          @click="showDeleteQuizConfirm = true"
         >
-          <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <Trash2 class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('builder.deleteQuizBtn') }}</span>
         </button>
       </div>
-    </div>
+    </header>
 
-    <div
-      v-if="noticeMessage"
-      role="status"
-      class="gba-alert-success px-4 py-3 text-sm font-medium"
-    >
-      {{ noticeMessage }}
-    </div>
-    <div
-      v-if="quizStore.errorMessage"
-      role="alert"
-      class="gba-alert-error px-4 py-3 text-sm font-medium"
-    >
-      {{ quizStore.errorMessage }}
-    </div>
+    <div class="mx-auto w-full max-w-[1440px] flex-1 space-y-5 p-4 sm:p-6">
+      <div v-if="noticeMessage" role="status" class="cb-alert-success px-4 py-3 text-sm font-medium">
+        {{ noticeMessage }}
+      </div>
+      <div v-if="quizStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+        {{ quizStore.errorMessage }}
+      </div>
 
-    <form
-      data-test="metadata-form"
-      class="gba-panel space-y-4 p-5"
-      @submit.prevent="handleSaveMetadata"
-    >
-      <h2 class="font-pixel text-xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('builder.metaSectionTitle') }}</h2>
-
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="sm:col-span-2">
-          <label for="meta-title" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.titleLabel') }}</label>
-          <input
-            id="meta-title"
-            v-model="metaForm.title"
-            data-test="quiz-title-input"
-            type="text"
-            required
-            :placeholder="t('builder.titlePlaceholder')"
-            class="gba-input"
+      <!-- 3-Pane Responsive Studio Layout -->
+      <div class="grid gap-5 lg:grid-cols-12">
+        <!-- Left Rail: Topics & Ordered Question Navigator -->
+        <div v-if="activeQuizId" class="space-y-4 lg:col-span-4 xl:col-span-3">
+          <TopicManagerPanel
+            :topics="editorQuiz?.topics ?? []"
+            :disabled="quizStore.saving"
+            @create="handleCreateTopic"
+            @delete="handleDeleteTopic"
           />
-        </div>
 
-        <div>
-          <label for="meta-cat" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.categoryLabel') }}</label>
-          <select
-            id="meta-cat"
-            v-model="metaForm.categorySlug"
-            data-test="quiz-category-select"
-            class="gba-select"
-          >
-            <option v-for="cat in systemStore.categories" :key="cat.slug" :value="cat.slug">
-              {{ cat.name }}
-            </option>
-          </select>
-        </div>
-
-        <div>
-          <label for="meta-vis" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.visibilityLabel') }}</label>
-          <select id="meta-vis" v-model="metaForm.visibility" class="gba-select">
-            <option value="public">{{ t('home.visibility.public') }}</option>
-            <option value="unlisted">{{ t('home.visibility.unlisted') }}</option>
-            <option value="private">{{ t('home.visibility.private') }}</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label for="meta-desc" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.descLabel') }}</label>
-          <input id="meta-desc" v-model="metaForm.description" type="text" class="gba-input" />
-        </div>
-        <div>
-          <label for="meta-tags" class="mb-1 block text-xs font-semibold text-[#1E293B]">{{ t('builder.tagsLabel') }}</label>
-          <input
-            id="meta-tags"
-            v-model="metaForm.tagsText"
-            type="text"
-            :placeholder="t('builder.tagsPlaceholder')"
-            class="gba-input"
-          />
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#E7DEC0] pt-3">
-        <label class="flex min-h-11 items-center gap-2 text-xs font-semibold text-[#1E293B]">
-          <input v-model="metaForm.allowClone" type="checkbox" class="h-5 w-5 accent-[#2563EB]" />
-          <span>{{ t('builder.allowCloneLabel') }}</span>
-        </label>
-
-        <button
-          type="submit"
-          data-test="save-metadata-btn"
-          :disabled="quizStore.saving"
-          class="gba-btn gba-btn-primary px-5 py-2"
-        >
-          <Save class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
-          <span>{{ quizStore.saving ? t('builder.savingMetadata') : t('builder.saveMetadataBtn') }}</span>
-        </button>
-      </div>
-    </form>
-
-    <template v-if="activeQuizId">
-      <TopicManagerPanel
-        :topics="editorQuiz?.topics ?? []"
-        :disabled="quizStore.saving"
-        @create="handleCreateTopic"
-        @delete="handleDeleteTopic"
-      />
-
-      <div class="grid gap-6 lg:grid-cols-12">
-        <div class="lg:col-span-4">
           <QuestionListSidebar
             :questions="editorQuiz?.questions ?? []"
             :selected-id="selectedQuestionId"
@@ -438,8 +332,102 @@ onMounted(() => {
           />
         </div>
 
-        <div class="lg:col-span-8">
+        <!-- Center/Right Canvas: Question Form & Quiz Metadata -->
+        <div :class="activeQuizId ? 'space-y-5 lg:col-span-8 xl:col-span-9' : 'space-y-5 lg:col-span-12'">
+          <form
+            data-test="metadata-form"
+            class="cb-panel space-y-4 p-5"
+            @submit.prevent="handleSaveMetadata"
+          >
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+              {{ t('builder.metaSectionTitle') }}
+            </h2>
+
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div class="sm:col-span-2">
+                <label for="meta-title" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                  {{ t('builder.titleLabel') }}
+                </label>
+                <input
+                  id="meta-title"
+                  v-model="metaForm.title"
+                  data-test="quiz-title-input"
+                  type="text"
+                  required
+                  :placeholder="t('builder.titlePlaceholder')"
+                  class="cb-input"
+                />
+              </div>
+
+              <div>
+                <label for="meta-cat" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                  {{ t('builder.categoryLabel') }}
+                </label>
+                <select
+                  id="meta-cat"
+                  v-model="metaForm.categorySlug"
+                  data-test="quiz-category-select"
+                  class="cb-select"
+                >
+                  <option v-for="cat in systemStore.categories" :key="cat.slug" :value="cat.slug">
+                    {{ cat.name }}
+                  </option>
+                </select>
+              </div>
+
+              <div>
+                <label for="meta-vis" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                  {{ t('builder.visibilityLabel') }}
+                </label>
+                <select id="meta-vis" v-model="metaForm.visibility" class="cb-select">
+                  <option value="public">{{ t('home.visibility.public') }}</option>
+                  <option value="unlisted">{{ t('home.visibility.unlisted') }}</option>
+                  <option value="private">{{ t('home.visibility.private') }}</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label for="meta-desc" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                  {{ t('builder.descLabel') }}
+                </label>
+                <input id="meta-desc" v-model="metaForm.description" type="text" class="cb-input" />
+              </div>
+              <div>
+                <label for="meta-tags" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                  {{ t('builder.tagsLabel') }}
+                </label>
+                <input
+                  id="meta-tags"
+                  v-model="metaForm.tagsText"
+                  type="text"
+                  :placeholder="t('builder.tagsPlaceholder')"
+                  class="cb-input"
+                />
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-px-border-steel)] pt-3">
+              <label class="flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
+                <input v-model="metaForm.allowClone" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+                <span>{{ t('builder.allowCloneLabel') }}</span>
+              </label>
+
+              <button
+                type="submit"
+                data-test="save-metadata-btn"
+                :disabled="quizStore.saving"
+                class="cb-btn cb-btn-primary min-h-10 px-5 text-xs"
+              >
+                <Save class="h-4 w-4" aria-hidden="true" />
+                <span>{{ quizStore.saving ? t('builder.savingMetadata') : t('builder.saveMetadataBtn') }}</span>
+              </button>
+            </div>
+          </form>
+
           <QuestionEditorForm
+            v-if="activeQuizId"
             :question="selectedQuestion"
             :topics="editorQuiz?.topics ?? []"
             :saving="quizStore.saving"
@@ -448,7 +436,18 @@ onMounted(() => {
           />
         </div>
       </div>
-    </template>
+    </div>
+
+    <CyberConfirmModal
+      :open="showDeleteQuizConfirm"
+      :title="t('library.deleteTitle')"
+      :message="t('builder.deleteQuizConfirm', { title: editorQuiz?.title || '' })"
+      :confirm-label="t('builder.deleteQuizBtn')"
+      danger
+      :busy="quizStore.saving"
+      @update:open="showDeleteQuizConfirm = $event"
+      @confirm="confirmDeleteQuiz"
+    />
 
     <QuizImportExportModal
       :open="showImportExportModal"

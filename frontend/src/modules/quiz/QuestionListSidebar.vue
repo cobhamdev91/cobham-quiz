@@ -3,7 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import Sortable from 'sortablejs'
 import { ArrowDown, ArrowUp, GripVertical, Plus } from 'lucide-vue-next'
 import { t } from '@/shared/i18n/vi'
-import type { EditorQuestionItem } from '@/shared/types/api'
+import type { EditorQuestionItem } from '@/shared/types/index'
 
 const props = defineProps<{
   questions: EditorQuestionItem[]
@@ -39,9 +39,7 @@ function moveItem(index: number, delta: -1 | 1): void {
 }
 
 onMounted(() => {
-  if (!listEl.value) {
-    return
-  }
+  if (!listEl.value) return
   sortableInstance = Sortable.create(listEl.value, {
     handle: '.drag-handle',
     animation: 150,
@@ -49,7 +47,6 @@ onMounted(() => {
       if (evt.oldIndex === undefined || evt.newIndex === undefined || evt.oldIndex === evt.newIndex) {
         return
       }
-      // Restore DOM back to Vue's v-for order before emitting reorder so failed API calls never desync DOM and state.
       const parent = evt.from
       const item = evt.item
       const referenceNode = parent.children[evt.oldIndex] ?? null
@@ -75,24 +72,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside class="gba-panel space-y-3 p-4">
+  <aside class="cb-panel space-y-3 p-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="font-pixel text-xl font-bold tracking-[0.02em] text-[#1E293B]">
+      <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
         {{ t('builder.questionsListTitle', { count: questions.length }) }}
       </h2>
       <button
         type="button"
         data-test="add-question-btn"
         :disabled="disabled"
-        class="gba-btn gba-btn-primary px-3.5 py-1.5"
+        class="cb-btn cb-btn-primary min-h-9 px-3 text-xs"
         @click="emit('add')"
       >
-        <Plus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+        <Plus class="h-3.5 w-3.5" aria-hidden="true" />
         <span>{{ t('builder.addQuestionBtn') }}</span>
       </button>
     </div>
 
-    <p v-if="questions.length === 0" class="gba-panel-muted p-4 text-xs font-medium text-[#475569]">
+    <p v-if="questions.length === 0" class="cb-panel-muted p-4 text-xs font-medium text-[var(--cb-px-muted)]">
       {{ t('builder.emptyQuestionsNotice') }}
     </p>
 
@@ -101,26 +98,26 @@ onBeforeUnmount(() => {
         v-for="(q, idx) in questions"
         :key="q.id"
         :data-question-id="q.id"
-        class="flex items-center gap-2 border-2 p-2 transition-colors"
+        class="flex items-center gap-1.5 border-2 p-2 transition-colors"
         :class="
           selectedId === q.id
-            ? 'border-[#2563EB] border-l-[6px] bg-[#DBEAFE]'
-            : 'border-[#1E293B] bg-[#FFFDF5] hover:bg-[#FEF9E7]'
+            ? 'border-[var(--cb-px-cyan)] border-l-4 bg-[var(--cb-px-cyan-bg)]'
+            : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] hover:bg-[var(--cb-px-bg-hover)]'
         "
       >
-        <span class="drag-handle cursor-grab p-1 text-[#475569] hover:text-[#1E293B]" aria-hidden="true">
-          <GripVertical class="h-4 w-4" :stroke-width="2.25" />
+        <span class="drag-handle cursor-grab p-1 text-[var(--cb-px-muted)] hover:text-[var(--cb-px-text)]" aria-hidden="true">
+          <GripVertical class="h-4 w-4" />
         </span>
 
         <button
           type="button"
-          class="min-h-11 min-w-0 flex-1 text-left"
+          class="min-h-10 min-w-0 flex-1 text-left"
           @click="emit('select', q.id)"
         >
-          <span class="block font-pixel text-sm font-bold uppercase tracking-[0.02em] text-[#1D4ED8]">
+          <span class="cb-hud block text-[11px] font-bold uppercase text-[var(--cb-px-cyan)]">
             #{{ idx + 1 }} · {{ t(`question.type.${q.type}`) }}
           </span>
-          <span class="mt-0.5 block truncate text-xs font-semibold text-[#1E293B]">
+          <span class="mt-0.5 block truncate text-xs font-semibold text-[var(--cb-px-text)]">
             {{ questionPreviewLabel(q) }}
           </span>
         </button>
@@ -131,24 +128,23 @@ onBeforeUnmount(() => {
             :data-test="`move-up-btn-${idx}`"
             :disabled="disabled || idx === 0"
             :aria-label="t('builder.moveUp')"
-            class="gba-btn gba-btn-ghost min-w-11 px-0"
+            class="cb-btn cb-btn-ghost min-h-9 min-w-9 px-0"
             @click="moveItem(idx, -1)"
           >
-            <ArrowUp class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            <ArrowUp class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
           <button
             type="button"
             :data-test="`move-down-btn-${idx}`"
             :disabled="disabled || idx === questions.length - 1"
             :aria-label="t('builder.moveDown')"
-            class="gba-btn gba-btn-ghost min-w-11 px-0"
+            class="cb-btn cb-btn-ghost min-h-9 min-w-9 px-0"
             @click="moveItem(idx, 1)"
           >
-            <ArrowDown class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            <ArrowDown class="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </li>
     </ul>
   </aside>
 </template>
-

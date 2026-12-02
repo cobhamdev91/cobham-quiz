@@ -190,7 +190,10 @@ describe('AdminDashboardView', () => {
       }),
     )
 
-    const wrapper = mount(AdminDashboardView)
+    const wrapper = mount(AdminDashboardView, {
+      attachTo: document.body,
+      global: { stubs: { Teleport: { template: '<div><slot /></div>' } } },
+    })
     await flushPromises()
 
     await wrapper.get('[data-testid="tab-users"]').trigger('click')
@@ -219,6 +222,7 @@ describe('AdminDashboardView', () => {
     await wrapper.get('[data-testid="toggle-status-admin-1"]').trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain(t('ERR_CANNOT_DEMOTE_LAST_ADMIN'))
+    wrapper.unmount()
   })
 
   it('supports creating with orderIndex and renaming/reordering categories', async () => {
@@ -286,7 +290,7 @@ describe('AdminDashboardView', () => {
     })
   })
 
-  it('applies .gba-tab-active on selected tabs with SFX and keeps reset-password inline (.gba-panel-muted) while create-user modal uses .gba-dialog', async () => {
+  it('applies .cb-tab-active on selected tabs with SFX and keeps reset-password inline (.cb-panel-muted) while create-user uses CyberModal (.cb-dialog)', async () => {
     const oscStarts = vi.fn()
     class MockAudioContext {
       state: AudioContextState = 'running'
@@ -343,26 +347,30 @@ describe('AdminDashboardView', () => {
     )
     vi.stubGlobal('AudioContext', MockAudioContext)
 
-    const wrapper = mount(AdminDashboardView)
+    const wrapper = mount(AdminDashboardView, {
+      attachTo: document.body,
+      global: { stubs: { Teleport: { template: '<div><slot /></div>' } } },
+    })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="tab-policy"]').classes()).toContain('gba-tab-active')
+    expect(wrapper.get('[data-testid="tab-policy"]').classes()).toContain('cb-tab-active')
 
     await wrapper.get('[data-testid="tab-users"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="tab-users"]').classes()).toContain('gba-tab-active')
+    expect(wrapper.get('[data-testid="tab-users"]').classes()).toContain('cb-tab-active')
     expect(oscStarts).toHaveBeenCalled()
 
     await wrapper.get('[data-testid="open-create-user"]').trigger('click')
-    expect(wrapper.find('[data-testid="create-user-modal"] .gba-dialog').exists()).toBe(true)
-    await wrapper.find('[data-testid="create-user-modal"] button[type="button"]').trigger('click')
+    expect(wrapper.find('[role="dialog"].cb-dialog').exists()).toBe(true)
+    await wrapper.find('[data-testid="modal-close"]').trigger('click')
 
     const resetBtn = wrapper.findAll('button').find((b) => b.text().includes(t('admin.users.resetPassword')))
     expect(resetBtn).toBeDefined()
     await resetBtn!.trigger('click')
 
     expect(wrapper.findAll('[role="dialog"]')).toHaveLength(0)
-    expect(wrapper.find('td form.gba-panel-muted').exists()).toBe(true)
+    expect(wrapper.find('td form.cb-panel-muted').exists()).toBe(true)
+    wrapper.unmount()
   })
 })
 

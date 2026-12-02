@@ -32,36 +32,34 @@ onMounted(async () => {
 </script>
 
 <template>
-  <section class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-    <div class="gba-panel p-6">
+  <section class="space-y-6">
+    <div class="cb-dialog p-5 sm:p-6">
       <div class="flex items-center gap-3.5">
-        <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-[#1E293B] bg-[#E7DEC0] shadow-[2px_2px_0_#1E293B]"
-        >
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-amber-border)] bg-[var(--cb-px-amber-bg)]">
           <PixelIcon name="shield" size="lg" />
         </div>
         <div>
-          <h1 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B] sm:text-3xl">
+          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-2xl">
             {{ t('admin.title') }}
           </h1>
-          <p class="text-sm text-[#475569]">{{ t('admin.subtitle') }}</p>
+          <p class="mt-0.5 text-xs leading-relaxed text-[var(--cb-px-muted)]">{{ t('admin.subtitle') }}</p>
         </div>
       </div>
 
       <div
         role="tablist"
-        class="mt-6 flex flex-wrap gap-2.5 border-t-2 border-[#E7DEC0] pt-4"
+        class="mt-5 flex flex-wrap gap-2 border-t-2 border-[var(--cb-px-border-steel)] pt-4"
       >
         <button
           data-testid="tab-policy"
           role="tab"
           :aria-selected="activeTab === 'policy'"
           type="button"
-          class="gba-tab"
-          :class="activeTab === 'policy' ? 'gba-tab-active' : 'gba-tab-inactive'"
+          class="cb-tab flex items-center gap-2 text-xs"
+          :class="activeTab === 'policy' ? 'cb-tab-active' : ''"
           @click="switchAdminTab('policy')"
         >
-          <Sliders class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <Sliders class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('admin.tabs.policy') }}</span>
         </button>
 
@@ -70,11 +68,11 @@ onMounted(async () => {
           role="tab"
           :aria-selected="activeTab === 'users'"
           type="button"
-          class="gba-tab"
-          :class="activeTab === 'users' ? 'gba-tab-active' : 'gba-tab-inactive'"
+          class="cb-tab flex items-center gap-2 text-xs"
+          :class="activeTab === 'users' ? 'cb-tab-active' : ''"
           @click="switchAdminTab('users')"
         >
-          <Users class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <Users class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('admin.tabs.users') }}</span>
         </button>
 
@@ -83,11 +81,11 @@ onMounted(async () => {
           role="tab"
           :aria-selected="activeTab === 'categories'"
           type="button"
-          class="gba-tab"
-          :class="activeTab === 'categories' ? 'gba-tab-active' : 'gba-tab-inactive'"
+          class="cb-tab flex items-center gap-2 text-xs"
+          :class="activeTab === 'categories' ? 'cb-tab-active' : ''"
           @click="switchAdminTab('categories')"
         >
-          <FolderKanban class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <FolderKanban class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('admin.tabs.categories') }}</span>
         </button>
 
@@ -96,11 +94,11 @@ onMounted(async () => {
           role="tab"
           :aria-selected="activeTab === 'audit'"
           type="button"
-          class="gba-tab"
-          :class="activeTab === 'audit' ? 'gba-tab-active' : 'gba-tab-inactive'"
+          class="cb-tab flex items-center gap-2 text-xs"
+          :class="activeTab === 'audit' ? 'cb-tab-active' : ''"
           @click="switchAdminTab('audit')"
         >
-          <FileText class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <FileText class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('admin.tabs.audit') }}</span>
         </button>
       </div>
@@ -109,9 +107,9 @@ onMounted(async () => {
     <div
       v-if="adminStore.errorMessage"
       role="alert"
-      class="gba-alert-error flex items-start gap-2.5 p-4 text-sm font-medium"
+      class="cb-alert-error flex items-start gap-2.5 p-4 text-sm font-medium"
     >
-      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" :stroke-width="2.25" aria-hidden="true" />
+      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-crimson)]" aria-hidden="true" />
       <span>{{ adminStore.errorMessage }}</span>
     </div>
 
