@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { RotateCcw, ShieldAlert, Trophy } from 'lucide-vue-next'
-import AnswerRevealBox from '@/modules/game/components/AnswerRevealBox.vue'
+import AnswerRevealBox from '@/shared/components/game/AnswerRevealBox.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useRoomStore } from '@/shared/stores/roomStore'
 import { t } from '@/shared/i18n/vi'

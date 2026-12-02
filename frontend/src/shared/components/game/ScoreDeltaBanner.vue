@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { t } from '@/shared/i18n/vi'
-import type { ScoreDelta } from '@/shared/types/api'
+import type { ScoreDelta } from '@/shared/types/index'
 
 const props = withDefaults(
   defineProps<{
@@ -28,16 +28,16 @@ const headline = computed(() => {
 <template>
   <div
     data-test="score-delta-banner"
-    class="flex flex-wrap items-center justify-between gap-3 border-[2.5px] border-[#1E293B] px-4 py-2.5"
+    class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
     :class="
       pointsAwarded > 0
-        ? 'bg-[#DCFCE7] text-[#14532D]'
+        ? 'cb-alert-success'
         : pointsAwarded < 0
-          ? 'bg-[#FEE2E2] text-[#991B1B]'
-          : 'bg-[#E7DEC0] text-[#1E293B]'
+          ? 'cb-alert-error'
+          : 'cb-panel-muted text-[var(--cb-px-muted)]'
     "
   >
-    <div class="flex items-center gap-2 font-pixel text-xl font-extrabold tracking-[0.02em]">
+    <div class="cb-hud flex items-center gap-2 text-lg font-extrabold tracking-wide">
       <PixelIcon :name="pointsAwarded > 0 ? 'coin' : 'star'" size="sm" />
       <span>{{ headline }}</span>
     </div>
@@ -46,7 +46,7 @@ const headline = computed(() => {
       <span
         v-for="(item, idx) in breakdown"
         :key="`${item.component}-${idx}`"
-        class="border border-[#1E293B] bg-[#FFFDF5] px-2 py-0.5 font-mono text-[11px] font-bold text-[#1E293B]"
+        class="cb-badge cb-badge-neutral text-[11px]"
       >
         {{ t(`game.score.component.${item.component}`) }} {{ item.delta >= 0 ? `+${item.delta}` : item.delta }}
       </span>

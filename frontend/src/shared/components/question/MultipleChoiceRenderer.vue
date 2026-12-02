@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import { Check } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
+import { getMediaKind } from '@/shared/utils/media'
 import { t } from '@/shared/i18n/vi'
-import type { ChoiceQuestionContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/api'
+import type { ChoiceQuestionContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/index'
 
 const props = defineProps<{
   question: PublicQuestionItem
@@ -45,10 +46,12 @@ function toggleOption(optionId: string): void {
 
 <template>
   <fieldset class="space-y-4">
-    <legend class="font-sans text-base font-semibold leading-relaxed text-[#1E293B] sm:text-lg">
+    <legend class="text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">
       {{ content.text }}
     </legend>
-    <p class="text-xs font-semibold text-[#1D4ED8]">{{ t('question.renderer.multipleHint') }}</p>
+    <p class="text-xs font-bold uppercase tracking-wide text-[var(--cb-px-cyan)]">
+      {{ t('question.renderer.multipleHint') }}
+    </p>
 
     <div class="grid gap-3 sm:grid-cols-2">
       <button
@@ -58,11 +61,11 @@ function toggleOption(optionId: string): void {
         role="checkbox"
         :aria-checked="isSelected(opt.id)"
         :disabled="disabled"
-        class="flex min-h-11 w-full items-start gap-3 border-[3px] px-4 py-3 text-left text-sm transition-transform duration-75 disabled:cursor-not-allowed disabled:opacity-75"
+        class="flex min-h-12 w-full items-start gap-3 border-2 px-4 py-3 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
         :class="
           isSelected(opt.id)
-            ? 'border-[#2563EB] bg-[#DBEAFE] font-semibold text-[#1E293B] shadow-[3px_3px_0_#1E293B]'
-            : 'border-[#1E293B] bg-[#FFFDF5] text-[#1E293B] shadow-[2px_2px_0_#1E293B] hover:bg-[#FEF9E7]'
+            ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)] font-semibold text-[var(--cb-px-text)] shadow-[inset_0_1px_0_var(--cb-px-cyan),3px_3px_0_var(--cb-px-border-lo)]'
+            : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:border-[var(--cb-px-border-hi)] hover:bg-[var(--cb-px-bg-hover)]'
         "
         @click="toggleOption(opt.id)"
       >
@@ -71,24 +74,29 @@ function toggleOption(optionId: string): void {
           name="cursor"
           size="sm"
           data-pixel-cursor="true"
-          class="gba-cursor-blink mt-1 text-[#2563EB]"
+          class="cb-cursor-blink mt-1 text-[var(--cb-px-cyan)]"
         />
         <span
-          class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border-2 border-[#1E293B]"
-          :class="isSelected(opt.id) ? 'bg-[#2563EB] text-white' : 'bg-[#FFFDF5]'"
+          class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[var(--cb-px-border-steel)]"
+          :class="
+            isSelected(opt.id)
+              ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan)] text-[var(--cb-px-bg-deep)]'
+              : 'bg-[var(--cb-px-bg-deep)]'
+          "
         >
           <Check v-if="isSelected(opt.id)" class="h-3.5 w-3.5" :stroke-width="2.5" aria-hidden="true" />
         </span>
         <div class="flex-1 space-y-2">
           <span class="block leading-snug">{{ opt.text }}</span>
           <img
-            v-if="opt.media?.url && opt.media.type.startsWith('image/')"
+            v-if="opt.media?.url && getMediaKind(opt.media.type) === 'image'"
             :src="opt.media.url"
             :alt="opt.media.alt || opt.text"
-            class="max-h-36 border-2 border-[#1E293B] bg-[#FFFDF5] object-contain"
+            class="max-h-36 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-contain"
           />
         </div>
       </button>
     </div>
   </fieldset>
 </template>
+

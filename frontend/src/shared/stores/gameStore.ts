@@ -1,6 +1,8 @@
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { apiClient, formatErrorMessage } from '@/shared/api/client'
+import { apiClient } from '@/shared/api/client'
+import { runAsync } from '@/shared/stores/storeHelpers'
+import { readJsonStorage, writeJsonStorage } from '@/shared/utils/storage'
 import type {
   CreateSessionPayload,
   CreateSessionResponse,
@@ -12,44 +14,22 @@ import type {
   QuestionSubmission,
   QuizProgressSummary,
   SubmitAnswerOutcome,
-} from '@/shared/types/api'
+} from '@/shared/types/index'
 
 const SOLO_TOKENS_STORAGE_KEY = 'cobham_solo_tokens'
 
-function readTokenMap(): Record<string, string> {
-  if (typeof sessionStorage === 'undefined') {
-    return {}
-  }
-  try {
-    const raw = sessionStorage.getItem(SOLO_TOKENS_STORAGE_KEY)
-    if (!raw) {
-      return {}
-    }
-    const parsed = JSON.parse(raw) as unknown
-    if (parsed && typeof parsed === 'object') {
-      return parsed as Record<string, string>
-    }
-  } catch {
-    // Ignore storage corruption
-  }
-  return {}
-}
-
 function saveSessionToken(sessionId: string, token: string): void {
-  if (!token || typeof sessionStorage === 'undefined') {
+  if (!token) {
     return
   }
-  try {
-    const map = readTokenMap()
-    map[sessionId] = token
-    sessionStorage.setItem(SOLO_TOKENS_STORAGE_KEY, JSON.stringify(map))
-  } catch {
-    // Fallback gracefully to cookie-only auth if storage unavailable
-  }
+  const map = readJsonStorage<Record<string, string>>(SOLO_TOKENS_STORAGE_KEY, {})
+  map[sessionId] = token
+  writeJsonStorage(SOLO_TOKENS_STORAGE_KEY, map)
 }
 
 function getSessionTokenHeaders(sessionId: string): { headers: Record<string, string> } | undefined {
-  const tok = readTokenMap()[sessionId]
+  const map = readJsonStorage<Record<string, string>>(SOLO_TOKENS_STORAGE_KEY, {})
+  const tok = map[sessionId]
   if (!tok) {
     return undefined
   }
@@ -86,19 +66,6 @@ export const useGameStore = defineStore('game', () => {
   const mutating = ref(false)
   const savingDraft = ref(false)
   const errorMessage = ref<string | null>(null)
-
-  async function runWithBusy<T>(flag: { value: boolean }, fn: () => Promise<T>): Promise<T> {
-    flag.value = true
-    errorMessage.value = null
-    try {
-      return await fn()
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    } finally {
-      flag.value = false
-    }
-  }
 
   function syncFlagFromSession(snap: GameSessionSnapshot | null): void {
     const nextFlags: Record<string, boolean> = { ...flaggedQuestions.value }
@@ -166,7 +133,7 @@ export const useGameStore = defineStore('game', () => {
    * Starts a new Solo game session and caches anonymous/guest ownership token when returned.
    */
   async function startSession(payload: CreateSessionPayload): Promise<CreateSessionResponse> {
-    return runWithBusy(mutating, async () => {
+    return runAsync({ loading: mutating, errorMessage }, async () => {
       const res = await apiClient.post<CreateSessionResponse>('/sessions', payload)
       if (res.playerToken && res.session?.id) {
         saveSessionToken(res.session.id, res.playerToken)
@@ -183,7 +150,7 @@ export const useGameStore = defineStore('game', () => {
    * Fetches latest authoritative state for sessionId (attaching stored solo token if present).
    */
   async function fetchSession(sessionId: string): Promise<GameSessionSnapshot> {
-    return runWithBusy(loading, async () => {
+    return runAsync({ loading, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.get<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}`, opts)
       activeSession.value = res.session
@@ -200,7 +167,7 @@ export const useGameStore = defineStore('game', () => {
     sessionQuestionId: string,
     submission: QuestionSubmission | null,
   ): Promise<GameSessionSnapshot> {
-    return runWithBusy(savingDraft, async () => {
+    return runAsync({ loading: savingDraft, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.put<{ session: GameSessionSnapshot }>(
         `/sessions/${sessionId}/drafts`,
@@ -222,7 +189,7 @@ export const useGameStore = defineStore('game', () => {
     submission: QuestionSubmission,
     idempotencyKey: string = createIdempotencyKey(),
   ): Promise<SubmitAnswerOutcome> {
-    return runWithBusy(mutating, async () => {
+    return runAsync({ loading: mutating, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<SubmitAnswerOutcome>(
         `/sessions/${sessionId}/answers`,
@@ -244,9 +211,13 @@ export const useGameStore = defineStore('game', () => {
    * Advances past immediate feedback or permanently skips the current unanswered question.
    */
   async function nextOrSkip(sessionId: string, skip = false): Promise<GameSessionSnapshot> {
-    return runWithBusy(mutating, async () => {
+    return runAsync({ loading: mutating, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
-      const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/next`, { skip }, opts)
+      const res = await apiClient.post<{ session: GameSessionSnapshot }>(
+        `/sessions/${sessionId}/next`,
+        { skip },
+        opts,
+      )
       activeSession.value = res.session
       syncFlagFromSession(res.session)
       lastOutcome.value = null
@@ -258,7 +229,7 @@ export const useGameStore = defineStore('game', () => {
    * Pauses an active session when the mode rules allow pausing.
    */
   async function pauseSession(sessionId: string): Promise<GameSessionSnapshot> {
-    return runWithBusy(mutating, async () => {
+    return runAsync({ loading: mutating, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/pause`, {}, opts)
       activeSession.value = res.session
@@ -271,7 +242,7 @@ export const useGameStore = defineStore('game', () => {
    * Resumes a paused session and syncs restored deadlines from serverNow.
    */
   async function resumeSession(sessionId: string): Promise<GameSessionSnapshot> {
-    return runWithBusy(mutating, async () => {
+    return runAsync({ loading: mutating, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/resume`, {}, opts)
       activeSession.value = res.session
@@ -284,7 +255,7 @@ export const useGameStore = defineStore('game', () => {
    * Completes an active or paused session early and persists finalized analytics.
    */
   async function finishSession(sessionId: string): Promise<GameSessionSnapshot> {
-    return runWithBusy(mutating, async () => {
+    return runAsync({ loading: mutating, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.post<{ session: GameSessionSnapshot }>(`/sessions/${sessionId}/finish`, {}, opts)
       activeSession.value = res.session
@@ -297,7 +268,7 @@ export const useGameStore = defineStore('game', () => {
    * Fetches completed session analytics, topic breakdown, and ordered question reviews.
    */
   async function fetchResult(sessionId: string): Promise<GameResultDetail> {
-    return runWithBusy(loading, async () => {
+    return runAsync({ loading, errorMessage }, async () => {
       const opts = getSessionTokenHeaders(sessionId)
       const res = await apiClient.get<{ result: GameResultDetail }>(`/sessions/${sessionId}/result`, opts)
       result.value = res.result
@@ -309,8 +280,10 @@ export const useGameStore = defineStore('game', () => {
   /**
    * Loads paginated solo session history for the authenticated registered user.
    */
-  async function fetchHistory(filter: { mode?: string; status?: string; limit?: number; offset?: number } = {}): Promise<GameHistoryResult> {
-    return runWithBusy(loading, async () => {
+  async function fetchHistory(
+    filter: { mode?: string; status?: string; limit?: number; offset?: number } = {},
+  ): Promise<GameHistoryResult> {
+    return runAsync({ loading, errorMessage }, async () => {
       const params = new URLSearchParams()
       if (filter.mode) params.set('mode', filter.mode)
       if (filter.status) params.set('status', filter.status)
@@ -378,4 +351,3 @@ export const useGameStore = defineStore('game', () => {
     setQuestionFlag,
   }
 })
-

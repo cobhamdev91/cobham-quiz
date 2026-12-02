@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '@/shared/i18n/vi'
-import type { PublicQuestionItem, QuestionSubmission, ShortAnswerContent } from '@/shared/types/api'
+import type { PublicQuestionItem, QuestionSubmission, ShortAnswerContent } from '@/shared/types/index'
 
 const props = defineProps<{
   question: PublicQuestionItem
@@ -33,7 +33,7 @@ function onInput(event: Event): void {
 
 <template>
   <div class="space-y-3">
-    <label :for="`sa-${question.id}`" class="block font-sans text-base font-semibold leading-relaxed text-[#1E293B] sm:text-lg">
+    <label :for="`sa-${question.id}`" class="block text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">
       {{ content.text }}
     </label>
     <input
@@ -42,8 +42,9 @@ function onInput(event: Event): void {
       :value="textValue"
       :disabled="disabled"
       :placeholder="content.placeholder || t('question.renderer.shortAnswerPlaceholder')"
-      class="gba-input"
+      class="cb-input"
       @input="onInput"
     />
   </div>
 </template>
+

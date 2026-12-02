@@ -31,19 +31,19 @@ export interface PixelRect {
   opacity?: number
 }
 
-const INK = '#1E293B'
-const CREAM = '#FFFDF5'
-const SAND = '#E7DEC0'
-const GOLD = '#F59E0B'
-const GOLD_SHADE = '#D97706'
-const GOLD_SHINE = '#FEF3C7'
-const COBALT = '#2563EB'
-const SKY_SCREEN = '#93C5FD'
-const CRIMSON = '#DC2626'
-const EMERALD = '#16A34A'
+const INK = 'var(--cb-px-border-lo)'
+const CREAM = 'var(--cb-px-text)'
+const SAND = 'var(--cb-px-border-steel)'
+const GOLD = 'var(--cb-px-amber)'
+const GOLD_SHADE = 'var(--cb-px-orange)'
+const GOLD_SHINE = 'var(--cb-px-text)'
+const COBALT = 'var(--cb-px-cyan)'
+const SKY_SCREEN = 'var(--cb-px-cyan-bg)'
+const CRIMSON = 'var(--cb-px-crimson-border)'
+const EMERALD = 'var(--cb-px-emerald)'
 
 /**
- * 16x16 coordinate sprite table mapped cleanly to GBA Crisp RPG motifs.
+ * 16x16 coordinate sprite table styled for the 16-Bit Cyber Arcade Grid palette.
  */
 export const PIXEL_ICON_SPRITES: Record<PixelIconName, PixelRect[]> = {
   controller: [

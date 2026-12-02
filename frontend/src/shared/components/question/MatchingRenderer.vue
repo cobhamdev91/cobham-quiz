@@ -4,7 +4,7 @@ import { Link2, X } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { t } from '@/shared/i18n/vi'
-import type { MatchingContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/api'
+import type { MatchingContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/index'
 
 const props = defineProps<{
   question: PublicQuestionItem
@@ -59,7 +59,6 @@ function pairWithRight(rightId: string): void {
 
   playSelect()
   const nextPairs: Record<string, string> = { ...currentPairs.value }
-  // Maintain unambiguous 1-to-1 assignments by clearing any prior left item pointing to rightId.
   for (const [k, v] of Object.entries(nextPairs)) {
     if (v === rightId) {
       delete nextPairs[k]
@@ -86,7 +85,7 @@ function clearPair(leftId: string): void {
 
 <template>
   <div class="space-y-4">
-    <p class="font-sans text-base font-semibold leading-relaxed text-[#1E293B] sm:text-lg">{{ content.text }}</p>
+    <p class="text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">{{ content.text }}</p>
 
     <div class="grid gap-4 md:grid-cols-2">
       <div class="space-y-2.5">
@@ -100,25 +99,27 @@ function clearPair(leftId: string): void {
             :data-left-id="left.id"
             :aria-pressed="activeLeftId === left.id"
             :disabled="disabled"
-            class="flex min-h-11 flex-1 items-center justify-between gap-2 border-[3px] px-3.5 py-2.5 text-left text-sm transition-transform duration-75 disabled:cursor-not-allowed disabled:opacity-75"
+            class="flex min-h-11 flex-1 items-center justify-between gap-2 border-2 px-3.5 py-2.5 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
             :class="
               activeLeftId === left.id
-                ? 'border-[#2563EB] bg-[#DBEAFE] font-semibold text-[#1E293B] shadow-[3px_3px_0_#1E293B]'
+                ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)] font-semibold text-[var(--cb-px-text)] shadow-[3px_3px_0_var(--cb-px-border-lo)]'
                 : currentPairs[left.id]
-                  ? 'border-[#1E293B] bg-[#FEF3C7] text-[#1E293B] shadow-[2px_2px_0_#1E293B]'
-                  : 'border-[#1E293B] bg-[#FFFDF5] text-[#1E293B] shadow-[2px_2px_0_#1E293B] hover:bg-[#FEF9E7]'
+                  ? 'border-[var(--cb-px-amber-border)] bg-[var(--cb-px-amber-bg)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)]'
+                  : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:bg-[var(--cb-px-bg-hover)]'
             "
             @click="selectLeft(left.id)"
           >
             <span class="flex items-center gap-2">
-              <PixelIcon v-if="activeLeftId === left.id" name="cursor" size="sm" class="gba-cursor-blink text-[#2563EB]" />
-              <span class="gba-badge gba-badge-neutral px-1.5">{{ leftIdx + 1 }}</span>
+              <PixelIcon
+                v-if="activeLeftId === left.id"
+                name="cursor"
+                size="sm"
+                class="cb-cursor-blink text-[var(--cb-px-cyan)]"
+              />
+              <span class="cb-badge cb-badge-neutral px-1.5">{{ leftIdx + 1 }}</span>
               <span>{{ left.text }}</span>
             </span>
-            <span
-              v-if="currentPairs[left.id]"
-              class="gba-badge gba-badge-cobalt text-xs"
-            >
+            <span v-if="currentPairs[left.id]" class="cb-badge cb-badge-cyan text-xs">
               <Link2 class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
               {{ rightTitleById[currentPairs[left.id]!] || currentPairs[left.id] }}
             </span>
@@ -128,10 +129,10 @@ function clearPair(leftId: string): void {
             v-if="currentPairs[left.id] && !disabled"
             type="button"
             :aria-label="t('question.renderer.clearPair')"
-            class="gba-btn gba-btn-ghost min-w-11 px-0"
+            class="cb-btn cb-btn-ghost min-w-11 px-0"
             @click="clearPair(left.id)"
           >
-            <X class="h-4 w-4 text-[#DC2626]" :stroke-width="2.25" aria-hidden="true" />
+            <X class="h-4 w-4 text-[var(--cb-px-crimson)]" :stroke-width="2.25" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -143,11 +144,11 @@ function clearPair(leftId: string): void {
           type="button"
           :data-right-id="right.id"
           :disabled="disabled"
-          class="flex min-h-11 w-full items-center justify-between border-[3px] px-3.5 py-2.5 text-left text-sm transition-transform duration-75 disabled:cursor-not-allowed disabled:opacity-75"
+          class="flex min-h-11 w-full items-center justify-between border-2 px-3.5 py-2.5 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
           :class="
             Object.values(currentPairs).includes(right.id)
-              ? 'border-[#D97706] bg-[#FEF3C7] font-semibold text-[#1E293B] shadow-[2px_2px_0_#1E293B]'
-              : 'border-[#1E293B] bg-[#FFFDF5] text-[#1E293B] shadow-[2px_2px_0_#1E293B] hover:bg-[#FEF9E7]'
+              ? 'border-[var(--cb-px-amber-border)] bg-[var(--cb-px-amber-bg)] font-semibold text-[var(--cb-px-amber)] shadow-[2px_2px_0_var(--cb-px-border-lo)]'
+              : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:bg-[var(--cb-px-bg-hover)]'
           "
           @click="pairWithRight(right.id)"
         >
@@ -157,3 +158,4 @@ function clearPair(leftId: string): void {
     </div>
   </div>
 </template>
+

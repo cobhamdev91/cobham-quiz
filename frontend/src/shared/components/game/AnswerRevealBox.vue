@@ -9,7 +9,7 @@ import type {
   QuestionContent,
   QuestionSubmission,
   QuestionType,
-} from '@/shared/types/api'
+} from '@/shared/types/index'
 
 const props = withDefaults(
   defineProps<{
@@ -70,7 +70,7 @@ const matchingLines = computed<MatchingPairLine[]>(() => {
     return []
   }
   const mc = props.content as MatchingContent
-  const pairs = ((props.answerSchema as { pairs?: Record<string, string> }).pairs) ?? {}
+  const pairs = (props.answerSchema as { pairs?: Record<string, string> }).pairs ?? {}
   const leftMap = new Map((mc.leftItems ?? []).map((item) => [item.id, item.text]))
   const rightMap = new Map((mc.rightItems ?? []).map((item) => [item.id, item.text]))
   return Object.entries(pairs).map(([lId, rId]) => ({
@@ -127,27 +127,24 @@ const userSubmissionText = computed<string>(() => {
 </script>
 
 <template>
-  <div
-    data-test="answer-reveal-box"
-    class="space-y-2 border-[2.5px] border-[#1E293B] bg-[#FFFDF5] px-4 py-3 text-xs text-[#1E293B]"
-  >
-    <div v-if="showUserAnswer" class="border-b border-[#E7DEC0] pb-2 text-[#475569]">
-      <span class="font-bold text-[#1E293B]">{{ t('game.reveal.yourAnswerLabel') }} </span>
+  <div data-test="answer-reveal-box" class="cb-panel space-y-2.5 px-4 py-3 text-xs">
+    <div v-if="showUserAnswer" class="border-b border-[var(--cb-px-border-steel)] pb-2 text-[var(--cb-px-muted)]">
+      <span class="font-bold text-[var(--cb-px-text)]">{{ t('game.reveal.yourAnswerLabel') }} </span>
       <span>{{ userSubmissionText || t('game.reveal.emptyAnswer') }}</span>
     </div>
 
     <div class="flex flex-wrap items-start gap-2">
-      <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" :stroke-width="2.25" aria-hidden="true" />
+      <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-emerald)]" :stroke-width="2.25" aria-hidden="true" />
       <div class="space-y-1">
-        <p class="font-bold text-[#14532D]">{{ t('game.reveal.title') }}</p>
-        <p v-if="matchingLines.length === 0" class="text-sm font-semibold text-[#1E293B]">
+        <p class="font-bold text-[var(--cb-px-emerald)]">{{ t('game.reveal.title') }}</p>
+        <p v-if="matchingLines.length === 0" class="text-sm font-semibold text-[var(--cb-px-text)]">
           {{ correctTextSummary }}
         </p>
-        <ul v-else class="space-y-1 text-xs font-semibold text-[#1E293B]">
+        <ul v-else class="space-y-1 text-xs font-semibold text-[var(--cb-px-text)]">
           <li v-for="(pair, idx) in matchingLines" :key="idx" class="flex flex-wrap items-center gap-1.5">
-            <span class="border border-[#1E293B] bg-[#E7DEC0] px-2 py-0.5">{{ pair.left }}</span>
-            <span>{{ t('game.reveal.pairArrow') }}</span>
-            <span class="border border-[#1E293B] bg-[#DCFCE7] px-2 py-0.5 text-[#14532D]">{{ pair.right }}</span>
+            <span class="cb-badge cb-badge-neutral">{{ pair.left }}</span>
+            <span class="text-[var(--cb-px-muted)]">{{ t('game.reveal.pairArrow') }}</span>
+            <span class="cb-badge cb-badge-emerald">{{ pair.right }}</span>
           </li>
         </ul>
       </div>

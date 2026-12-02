@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { apiClient, formatErrorMessage } from '@/shared/api/client'
-import type { AuthUser, SessionRole } from '@/shared/types/api'
+import { runSafe } from '@/shared/stores/storeHelpers'
+import type { AuthUser, SessionRole } from '@/shared/types/index'
 
 interface AuthPayloadWire {
   pendingApproval?: boolean
@@ -103,6 +104,9 @@ export const useAuthStore = defineStore('auth', () => {
     refreshAccessToken: refreshSession,
   })
 
+  /**
+   * Clears in-memory access token and principal metadata.
+   */
   function clearSession(): void {
     accessToken.value = null
     user.value = null
@@ -123,10 +127,8 @@ export const useAuthStore = defineStore('auth', () => {
    * Authenticates with email/username and password. Returns true on success.
    */
   async function login(identifier: string, password: string): Promise<boolean> {
-    loading.value = true
-    errorMessage.value = null
     pendingApproval.value = false
-    try {
+    return runSafe({ loading, errorMessage }, async () => {
       const res = await apiClient.post<AuthPayloadWire>(
         '/auth/login',
         { identifier, password },
@@ -135,13 +137,7 @@ export const useAuthStore = defineStore('auth', () => {
       accessToken.value = res.accessToken ?? null
       user.value = mapUserFromWire(res.user)
       initialized.value = true
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    } finally {
-      loading.value = false
-    }
+    })
   }
 
   /**
@@ -182,9 +178,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Issues an ephemeral guest session token when allow_guest_join is enabled.
    */
   async function guestJoin(nickname: string, roomCode?: string): Promise<boolean> {
-    loading.value = true
-    errorMessage.value = null
-    try {
+    return runSafe({ loading, errorMessage }, async () => {
       const res = await apiClient.post<AuthPayloadWire>(
         '/auth/guest',
         { nickname, roomCode: roomCode || undefined },
@@ -193,13 +187,7 @@ export const useAuthStore = defineStore('auth', () => {
       accessToken.value = res.accessToken ?? null
       user.value = mapUserFromWire(res.user)
       initialized.value = true
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    } finally {
-      loading.value = false
-    }
+    })
   }
 
   /**
@@ -246,4 +234,3 @@ export const useAuthStore = defineStore('auth', () => {
     clearSession,
   }
 })
-

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import AnswerRevealBox from './components/AnswerRevealBox.vue'
-import GameTimerBar from './components/GameTimerBar.vue'
+import AnswerRevealBox from '@/shared/components/game/AnswerRevealBox.vue'
+import GameTimerBar from '@/shared/components/game/GameTimerBar.vue'
 import PlaySetupView from './PlaySetupView.vue'
 import GameSessionView from './GameSessionView.vue'
 import GameResultView from './GameResultView.vue'
@@ -218,7 +218,7 @@ describe('Phase 3 GBA Game UI Components & Views', () => {
     const bar = wrapper.get('[role="progressbar"]')
     expect(bar.attributes('aria-valuenow')).toBe('15')
     expect(wrapper.text()).toContain('00:03')
-    expect(wrapper.html()).toContain('bg-[#DC2626]')
+    expect(wrapper.html()).toContain('cb-progress-fill-danger')
 
     // At +3100ms (past deadline, inside server 1000ms submissionGrace), timer shows 00:00 and has NOT prematurely emitted expired
     vi.advanceTimersByTime(3_100)

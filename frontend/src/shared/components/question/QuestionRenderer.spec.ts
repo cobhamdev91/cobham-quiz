@@ -2,6 +2,7 @@ import { defineComponent, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import QuestionRenderer from './QuestionRenderer.vue'
+import { extractBlankTokens, parseBlankSegments } from './blankTokens'
 import type { PublicQuestionItem, QuestionSubmission } from '@/shared/types/api'
 
 function makeQuestion(overrides: Partial<PublicQuestionItem>): PublicQuestionItem {
@@ -16,7 +17,18 @@ function makeQuestion(overrides: Partial<PublicQuestionItem>): PublicQuestionIte
   }
 }
 
-describe('QuestionRenderer', () => {
+describe('blankTokens utility and QuestionRenderer', () => {
+  it('extracts deduplicated blank tokens and parses ordered text/blank segments cleanly', () => {
+    expect(extractBlankTokens('{{blank_1}} và {{blank_2}} rồi lại {{blank_1}}')).toEqual(['blank_1', 'blank_2'])
+    expect(parseBlankSegments('A {{b1}} B {{b2}}.')).toEqual([
+      { type: 'text', value: 'A ' },
+      { type: 'blank', blankId: 'b1' },
+      { type: 'text', value: ' B ' },
+      { type: 'blank', blankId: 'b2' },
+      { type: 'text', value: '.' },
+    ])
+  })
+
   it('renders single_choice and emits { selectedOptionId }', async () => {
     const q = makeQuestion({
       type: 'single_choice',
@@ -170,7 +182,7 @@ describe('QuestionRenderer', () => {
     expect(wrapper.find('svg').exists()).toBe(true)
   })
 
-  it('renders active pixel cursor marker on checked single_choice option and partial-credit warning banner', () => {
+  it('renders active pixel cursor marker on checked multiple_choice option and partial-credit cb-alert-warn banner', () => {
     const q = makeQuestion({
       type: 'multiple_choice',
       content: {
@@ -196,6 +208,7 @@ describe('QuestionRenderer', () => {
     const checkedBtn = partialWrapper.findAll('button[role="checkbox"]')[0]!
     expect(checkedBtn.attributes('aria-checked')).toBe('true')
     expect(checkedBtn.find('[data-pixel-cursor="true"]').exists()).toBe(true)
-    expect(partialWrapper.get('[data-test="question-feedback"]').classes()).toContain('gba-alert-warn')
+    expect(partialWrapper.get('[data-test="question-feedback"]').classes()).toContain('cb-alert-warn')
   })
 })
+

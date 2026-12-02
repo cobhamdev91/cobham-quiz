@@ -3,7 +3,8 @@ import { computed } from 'vue'
 import { CheckCircle2 } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
-import type { ChoiceQuestionContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/api'
+import { getMediaKind } from '@/shared/utils/media'
+import type { ChoiceQuestionContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/index'
 
 const props = defineProps<{
   question: PublicQuestionItem
@@ -37,7 +38,7 @@ function selectOption(optionId: string): void {
 
 <template>
   <fieldset class="space-y-4">
-    <legend class="font-sans text-base font-semibold leading-relaxed text-[#1E293B] sm:text-lg">
+    <legend class="text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">
       {{ content.text }}
     </legend>
 
@@ -49,11 +50,11 @@ function selectOption(optionId: string): void {
         role="radio"
         :aria-checked="selectedId === opt.id"
         :disabled="disabled"
-        class="flex min-h-11 w-full items-start gap-3 border-[3px] px-4 py-3 text-left text-sm transition-transform duration-75 disabled:cursor-not-allowed disabled:opacity-75"
+        class="flex min-h-12 w-full items-start gap-3 border-2 px-4 py-3 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
         :class="
           selectedId === opt.id
-            ? 'border-[#2563EB] bg-[#DBEAFE] font-semibold text-[#1E293B] shadow-[3px_3px_0_#1E293B]'
-            : 'border-[#1E293B] bg-[#FFFDF5] text-[#1E293B] shadow-[2px_2px_0_#1E293B] hover:bg-[#FEF9E7]'
+            ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)] font-semibold text-[var(--cb-px-text)] shadow-[inset_0_1px_0_var(--cb-px-cyan),3px_3px_0_var(--cb-px-border-lo)]'
+            : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:border-[var(--cb-px-border-hi)] hover:bg-[var(--cb-px-bg-hover)]'
         "
         @click="selectOption(opt.id)"
       >
@@ -62,25 +63,35 @@ function selectOption(optionId: string): void {
           name="cursor"
           size="sm"
           data-pixel-cursor="true"
-          class="gba-cursor-blink mt-1 text-[#2563EB]"
+          class="cb-cursor-blink mt-1 text-[var(--cb-px-cyan)]"
         />
         <span
-          class="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center border-2 border-[#1E293B] font-pixel text-sm font-bold uppercase"
-          :class="selectedId === opt.id ? 'bg-[#2563EB] text-white' : 'bg-[#E7DEC0] text-[#1E293B]'"
+          class="cb-hud mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center border border-[var(--cb-px-border-steel)] text-xs font-extrabold uppercase"
+          :class="
+            selectedId === opt.id
+              ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan)] text-[var(--cb-px-bg-deep)]'
+              : 'bg-[var(--cb-px-bg-header)] text-[var(--cb-px-muted)]'
+          "
         >
           {{ opt.id }}
         </span>
         <div class="flex-1 space-y-2">
           <span class="block leading-snug">{{ opt.text }}</span>
           <img
-            v-if="opt.media?.url && opt.media.type.startsWith('image/')"
+            v-if="opt.media?.url && getMediaKind(opt.media.type) === 'image'"
             :src="opt.media.url"
             :alt="opt.media.alt || opt.text"
-            class="max-h-36 border-2 border-[#1E293B] bg-[#FFFDF5] object-contain"
+            class="max-h-36 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-contain"
           />
         </div>
-        <CheckCircle2 v-if="selectedId === opt.id" class="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+        <CheckCircle2
+          v-if="selectedId === opt.id"
+          class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-cyan)]"
+          :stroke-width="2.25"
+          aria-hidden="true"
+        />
       </button>
     </div>
   </fieldset>
 </template>
+
