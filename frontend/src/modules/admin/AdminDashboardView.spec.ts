@@ -83,6 +83,7 @@ describe('AdminDashboardView', () => {
     await wrapper.get('input[name="registrationMode"][value="closed"]').setValue(true)
     await wrapper.get('input[name="allowGuestJoin"]').setValue(false)
     await wrapper.get('input[name="allowAnonymousSolo"]').setValue(false)
+    await wrapper.get('input[name="allowWanRooms"]').setValue(false)
     await wrapper.get('input[name="playerCanCreateQuiz"]').setValue(true)
     await wrapper.get('form[data-testid="access-policy-form"]').trigger('submit.prevent')
     await flushPromises()
@@ -93,6 +94,7 @@ describe('AdminDashboardView', () => {
       registration_mode: 'closed',
       allow_guest_join: false,
       allow_anonymous_solo: false,
+      allow_wan_rooms: false,
       role_capabilities: {
         player: { can_create_quiz: true },
       },
@@ -100,6 +102,7 @@ describe('AdminDashboardView', () => {
     expect(systemStore.capabilities.registrationMode).toBe('closed')
     expect(systemStore.capabilities.allowGuestJoin).toBe(false)
     expect(systemStore.capabilities.allowAnonymousSolo).toBe(false)
+    expect(systemStore.capabilities.allowWanRooms).toBe(false)
   })
 
   it('filters users, creates a user via modal, disables user, and displays ERR_CANNOT_DEMOTE_LAST_ADMIN', async () => {

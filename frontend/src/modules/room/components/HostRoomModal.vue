@@ -4,6 +4,7 @@ import { X } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useRoomStore } from '@/shared/stores/roomStore'
+import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
 import type {
   ConsensusRule,
@@ -24,6 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const roomStore = useRoomStore()
+const systemStore = useSystemStore()
 const { playSelect, playSuccess, playError } = useRetroSfx()
 
 const mode = ref<RoomModeId>('speed_race')
@@ -40,6 +42,37 @@ const coopTargetScore = ref(0)
 const coopTargetAccuracy = ref(0)
 const creating = ref(false)
 const localError = ref<string | null>(null)
+
+const isStrictPublicMode = computed(() => systemStore.networkInfo?.networkMode === 'public')
+const adminBlocksWan = computed(() => !systemStore.capabilities.allowWanRooms)
+const serverMissingWan = computed(() => systemStore.networkInfo !== null && !systemStore.networkInfo.wanEnabled)
+const hostOnWan = computed(() => systemStore.networkInfo?.clientIsPrivateLan === false)
+const wanToggleDisabled = computed(
+  () => adminBlocksWan.value || serverMissingWan.value || isStrictPublicMode.value || hostOnWan.value,
+)
+const wanDisabledReason = computed(() => {
+  if (adminBlocksWan.value) return t('room.hostModal.allowWanAdminDisabled')
+  if (serverMissingWan.value) return t('room.hostModal.allowWanServerUnconfigured')
+  if (hostOnWan.value) return t('room.hostModal.allowWanLockedFromWan')
+  return null
+})
+
+function computeDefaultAllowWan(): boolean {
+  if (adminBlocksWan.value || serverMissingWan.value) {
+    return false
+  }
+  return isStrictPublicMode.value || hostOnWan.value
+}
+
+const allowWan = ref<boolean>(computeDefaultAllowWan())
+
+watch(
+  () => [props.open, systemStore.networkInfo, systemStore.capabilities.allowWanRooms] as const,
+  () => {
+    allowWan.value = computeDefaultAllowWan()
+  },
+  { immediate: true },
+)
 
 const MODE_OPTIONS: RoomModeId[] = ['speed_race', 'one_vs_one', 'live_quiz', 'team_coop']
 
@@ -82,6 +115,7 @@ async function handleCreate(): Promise<void> {
       quizId: props.quiz.id,
       mode: mode.value,
       passcode: passcode.value.trim() || undefined,
+      networkMode: allowWan.value ? 'public' : 'lan',
       hostParticipates: hostParticipates.value,
       allowLateJoin: isOneVsOne.value ? false : allowLateJoin.value,
       maxPlayers: isOneVsOne.value ? 2 : maxPlayers.value,
@@ -253,6 +287,27 @@ async function handleCreate(): Promise<void> {
             />
             <span>{{ t('room.hostModal.allowLateJoinLabel') }}</span>
           </label>
+          <div class="border-t border-[#E7DEC0] pt-2">
+            <label
+              class="flex items-center gap-2 text-sm font-semibold text-[#1E293B]"
+              :class="wanToggleDisabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'"
+            >
+              <input
+                v-model="allowWan"
+                name="allowWanRoom"
+                type="checkbox"
+                :disabled="wanToggleDisabled"
+                class="h-4 w-4 accent-[#2563EB]"
+              />
+              <span>{{ t('room.hostModal.allowWanLabel') }}</span>
+            </label>
+            <p class="mt-1 pl-6 text-xs text-[#475569]">
+              {{
+                wanDisabledReason ??
+                (allowWan ? t('room.hostModal.allowWanHintOn') : t('room.hostModal.allowWanHintOff'))
+              }}
+            </p>
+          </div>
         </div>
 
         <div v-if="isTeamCoop" class="space-y-3 border-[2.5px] border-[#1E293B] bg-[#DBEAFE]/40 p-3.5">

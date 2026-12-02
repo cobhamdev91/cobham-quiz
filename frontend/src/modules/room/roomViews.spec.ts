@@ -3,12 +3,15 @@ import { mount, flushPromises } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import RoomDirectoryView from './RoomDirectoryView.vue'
+import HostRoomModal from './components/HostRoomModal.vue'
 import RoomLobbyPanel from './components/RoomLobbyPanel.vue'
 import MultiplayerArenaPanel from './components/MultiplayerArenaPanel.vue'
 import RoomResultPanel from './components/RoomResultPanel.vue'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useRoomStore } from '@/shared/stores/roomStore'
-import type { PublicRoomSnapshot, RoomResultDetail } from '@/shared/types/api'
+import { useSystemStore } from '@/shared/stores/systemStore'
+import { ApiError } from '@/shared/api/client'
+import type { PublicRoomSnapshot, QuizSummary, RoomResultDetail } from '@/shared/types/api'
 
 function makeRouter() {
   return createRouter({
@@ -164,6 +167,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
           code: 'LIVE88',
           quizTitle: 'Lịch sử 12',
           mode: 'speed_race',
+          networkMode: 'public',
           hostName: 'Thầy Nam',
           status: 'waiting',
           memberCount: 3,
@@ -184,6 +188,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
           code: 'LIVE88',
           quizTitle: 'Lịch sử 12',
           mode: 'speed_race',
+          networkMode: 'public',
           hostName: 'Thầy Nam',
           status: 'waiting',
           memberCount: 3,
@@ -392,5 +397,160 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     const replayBtn = wrapper.findAll('button').find((b) => b.text().includes('Chơi lại trong phòng'))!
     await replayBtn.trigger('click')
     expect(resetSpy).toHaveBeenCalledWith('room-1')
+  })
+
+  it('shows WAN/LAN room badges in directory and lets Host configure WAN checkbox in HostRoomModal', async () => {
+    const systemStore = useSystemStore()
+    systemStore.networkInfo = {
+      networkMode: 'hybrid',
+      joinBaseUrl: 'https://quiz.example.com',
+      needsHostIpConfirmation: false,
+      wanEnabled: true,
+      clientIsPrivateLan: true,
+      lanBaseUrl: 'http://192.168.1.50',
+      publicBaseUrl: 'https://quiz.example.com',
+    }
+    systemStore.capabilities.allowWanRooms = true
+
+    const roomStore = useRoomStore()
+    roomStore.directory = {
+      items: [
+        {
+          id: 'r-lan',
+          code: 'LAN111',
+          quizTitle: 'Quiz LAN',
+          mode: 'speed_race',
+          networkMode: 'lan',
+          hostName: 'Host',
+          status: 'waiting',
+          memberCount: 1,
+          maxPlayers: 20,
+          hasPasscode: false,
+          allowLateJoin: true,
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: 'r-wan',
+          code: 'WAN222',
+          quizTitle: 'Quiz WAN',
+          mode: 'speed_race',
+          networkMode: 'public',
+          hostName: 'Host',
+          status: 'waiting',
+          memberCount: 2,
+          maxPlayers: 20,
+          hasPasscode: false,
+          allowLateJoin: true,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      total: 2,
+      limit: 20,
+      offset: 0,
+    }
+    vi.spyOn(roomStore, 'fetchDirectory').mockResolvedValue(roomStore.directory)
+    vi.spyOn(roomStore, 'fetchModes').mockResolvedValue([])
+    const createSpy = vi.spyOn(roomStore, 'createRoom').mockResolvedValue({
+      room: makeRoomSnapshot(),
+      member: makeRoomSnapshot().members[0],
+      memberToken: 'tok',
+    })
+
+    const dirWrapper = mount(RoomDirectoryView, { global: { plugins: [makeRouter()] } })
+    await flushPromises()
+    expect(dirWrapper.text()).toContain('Chỉ LAN nội bộ')
+    expect(dirWrapper.text()).toContain('LAN + WAN (Public)')
+
+    const quiz: QuizSummary = {
+      id: 'q1',
+      categoryId: 'c1',
+      categorySlug: 'study',
+      categoryName: 'Study',
+      slug: 's',
+      title: 'Quiz 1',
+      description: 'Quiz 1 desc',
+      tags: [],
+      visibility: 'public',
+      allowClone: true,
+      defaultRules: {
+        timerScope: 'none',
+        revealTiming: 'immediate',
+        navigationMode: 'sequential_locked',
+        allowAnswerChange: true,
+      },
+      status: 'published',
+      topicCount: 1,
+      questionCount: 5,
+      createdAt: '',
+      updatedAt: '',
+    }
+
+    const modalWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    const wanCheckbox = modalWrapper.get('input[name="allowWanRoom"]')
+    expect((wanCheckbox.element as HTMLInputElement).checked).toBe(false)
+    await wanCheckbox.setValue(true)
+    await modalWrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ networkMode: 'public' }))
+
+    // When admin disables allowWanRooms, checkbox becomes disabled with reason
+    systemStore.capabilities.allowWanRooms = false
+    const disabledWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    expect((disabledWrapper.get('input[name="allowWanRoom"]').element as HTMLInputElement).disabled).toBe(true)
+
+    // When host is on WAN IP while WAN enabled, checkbox is checked & locked to public
+    systemStore.capabilities.allowWanRooms = true
+    systemStore.networkInfo = { ...systemStore.networkInfo, clientIsPrivateLan: false }
+    const wanHostWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    const wanHostChk = wanHostWrapper.get('input[name="allowWanRoom"]').element as HTMLInputElement
+    expect(wanHostChk.checked).toBe(true)
+    expect(wanHostChk.disabled).toBe(true)
+  })
+
+  it('toggles WAN mode in RoomLobbyPanel (surfacing 409 ERR_ROOM_HAS_WAN_MEMBERS) and switches WAN/LAN QR URLs', async () => {
+    const systemStore = useSystemStore()
+    systemStore.networkInfo = {
+      networkMode: 'hybrid',
+      joinBaseUrl: 'https://quiz.example.com',
+      needsHostIpConfirmation: false,
+      wanEnabled: true,
+      clientIsPrivateLan: true,
+      lanBaseUrl: 'http://192.168.1.50',
+      publicBaseUrl: 'https://quiz.example.com',
+    }
+    systemStore.capabilities.allowWanRooms = true
+
+    const store = useRoomStore()
+    const snap = makeRoomSnapshot({
+      room: { ...makeRoomSnapshot().room, networkMode: 'public' },
+      networkInfo: {
+        networkMode: 'public',
+        joinBaseUrl: 'https://quiz.example.com',
+        joinUrl: 'https://quiz.example.com/rooms/AB12CD',
+        lanJoinUrl: 'http://192.168.1.50/rooms/AB12CD',
+        publicJoinUrl: 'https://quiz.example.com/rooms/AB12CD',
+        needsHostIpConfirmation: false,
+      },
+    })
+    store.activeRoom = snap
+
+    const updateSpy = vi.spyOn(store, 'updateRoom').mockImplementation(async () => {
+      store.errorMessage = 'Không thể tắt WAN vì trong phòng vẫn còn người chơi từ Internet. Hãy mời họ ra trước.'
+      throw new ApiError(409, 'ERR_ROOM_HAS_WAN_MEMBERS')
+    })
+
+    const wrapper = mount(RoomLobbyPanel)
+    await wrapper.get('input[name="lobbyAllowWanRoom"]').setValue(false)
+    await flushPromises()
+    expect(updateSpy).toHaveBeenCalledWith('room-1', { networkMode: 'lan' })
+    expect(wrapper.text()).toContain('vẫn còn người chơi từ Internet')
+
+    // Open QR modal -> defaults to public WAN URL, switching tab changes to LAN URL!
+    const qrBtn = wrapper.findAll('button').find((b) => b.text().includes('Hiện mã QR'))!
+    await qrBtn.trigger('click')
+    expect(wrapper.text()).toContain('https://quiz.example.com/rooms/AB12CD')
+    const lanTab = wrapper.findAll('button').find((b) => b.text().includes('Link LAN nội bộ'))!
+    await lanTab.trigger('click')
+    expect(wrapper.text()).toContain('http://192.168.1.50/rooms/AB12CD')
   })
 })

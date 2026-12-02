@@ -349,6 +349,21 @@ export const useRoomStore = defineStore('room', () => {
     }
   }
 
+  async function updateRoom(
+    roomId: string,
+    body: { networkMode?: 'lan' | 'public'; passcode?: string; clearPasscode?: boolean },
+  ): Promise<PublicRoomSnapshot> {
+    errorMessage.value = null
+    try {
+      const snap = await apiClient.patch<PublicRoomSnapshot>(`/rooms/${roomId}`, body, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+      return snap
+    } catch (err) {
+      errorMessage.value = formatErrorMessage(err)
+      throw err
+    }
+  }
+
   async function lockRoom(roomId: string, body: { isLocked?: boolean; allowLateJoin?: boolean; teamsLocked?: boolean }): Promise<void> {
     const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/lock`, body, { headers: roomHeaders(roomId) })
     applySnapshot(snap)
@@ -482,6 +497,7 @@ export const useRoomStore = defineStore('room', () => {
     createRoom,
     joinRoom,
     fetchRoom,
+    updateRoom,
     connectSocket,
     disconnectSocket,
     lockRoom,

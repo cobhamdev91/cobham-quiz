@@ -3,10 +3,12 @@ import { reactive, watch } from 'vue'
 import { CheckCircle2, Save } from 'lucide-vue-next'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
+import { useSystemStore } from '@/shared/stores/systemStore'
 import type { AccessPolicy } from '@/shared/types/api'
 import { t } from '@/shared/i18n/vi'
 
 const adminStore = useAdminStore()
+const systemStore = useSystemStore()
 const { playSuccess, playError } = useRetroSfx()
 
 const draft = reactive<AccessPolicy>({
@@ -14,6 +16,7 @@ const draft = reactive<AccessPolicy>({
   defaultRegisteredRole: adminStore.policy.defaultRegisteredRole,
   allowGuestJoin: adminStore.policy.allowGuestJoin,
   allowAnonymousSolo: adminStore.policy.allowAnonymousSolo,
+  allowWanRooms: adminStore.policy.allowWanRooms,
   roleCapabilities: {
     player: { ...adminStore.policy.roleCapabilities.player },
     creator: { ...adminStore.policy.roleCapabilities.creator },
@@ -27,6 +30,7 @@ watch(
     draft.defaultRegisteredRole = next.defaultRegisteredRole
     draft.allowGuestJoin = next.allowGuestJoin
     draft.allowAnonymousSolo = next.allowAnonymousSolo
+    draft.allowWanRooms = next.allowWanRooms
     draft.roleCapabilities.player = { ...next.roleCapabilities.player }
     draft.roleCapabilities.creator = { ...next.roleCapabilities.creator }
   },
@@ -39,6 +43,7 @@ async function handleSave(): Promise<void> {
     defaultRegisteredRole: draft.defaultRegisteredRole,
     allowGuestJoin: draft.allowGuestJoin,
     allowAnonymousSolo: draft.allowAnonymousSolo,
+    allowWanRooms: draft.allowWanRooms,
     roleCapabilities: {
       player: { ...draft.roleCapabilities.player },
       creator: { ...draft.roleCapabilities.creator },
@@ -141,6 +146,24 @@ async function handleSave(): Promise<void> {
         />
         <span>{{ t('admin.policy.allowAnonymousSolo') }}</span>
       </label>
+    </div>
+
+    <div class="space-y-1.5">
+      <label class="flex min-h-11 cursor-pointer items-center gap-3 border-2 border-[#1E293B] bg-[#FFFDF5] px-3.5 py-2.5 text-sm font-semibold text-[#1E293B]">
+        <input
+          v-model="draft.allowWanRooms"
+          name="allowWanRooms"
+          type="checkbox"
+          class="h-5 w-5 accent-[#2563EB]"
+        />
+        <span>{{ t('admin.policy.allowWanRooms') }}</span>
+      </label>
+      <p
+        v-if="systemStore.networkInfo && !systemStore.networkInfo.wanEnabled"
+        class="text-xs font-medium text-[#78350F]"
+      >
+        {{ t('admin.policy.allowWanHintUnconfigured') }}
+      </p>
     </div>
 
     <div class="space-y-3">

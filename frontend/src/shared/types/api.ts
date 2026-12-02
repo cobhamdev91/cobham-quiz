@@ -35,6 +35,7 @@ export interface AccessPolicy {
   defaultRegisteredRole: 'player' | 'creator'
   allowGuestJoin: boolean
   allowAnonymousSolo: boolean
+  allowWanRooms: boolean
   roleCapabilities: {
     player: RolePermissions
     creator: RolePermissions
@@ -49,6 +50,7 @@ export interface AccessPolicyWire {
   default_registered_role: 'player' | 'creator'
   allow_guest_join: boolean
   allow_anonymous_solo: boolean
+  allow_wan_rooms?: boolean
   role_capabilities: {
     player: {
       can_create_quiz: boolean
@@ -67,11 +69,15 @@ export interface AccessPolicyWire {
  * Network discovery response from GET /api/v1/system/network-info.
  */
 export interface NetworkInfo {
-  networkMode: 'lan' | 'public'
+  networkMode: 'lan' | 'public' | 'hybrid'
   joinBaseUrl: string
   needsHostIpConfirmation: boolean
   hostIp?: string
   port?: number
+  wanEnabled?: boolean
+  clientIsPrivateLan?: boolean
+  lanBaseUrl?: string
+  publicBaseUrl?: string
 }
 
 /**
@@ -139,6 +145,7 @@ export function mapAccessPolicyFromWire(wire: AccessPolicyWire): AccessPolicy {
     defaultRegisteredRole: wire.default_registered_role,
     allowGuestJoin: wire.allow_guest_join,
     allowAnonymousSolo: wire.allow_anonymous_solo,
+    allowWanRooms: wire.allow_wan_rooms ?? true,
     roleCapabilities: {
       player: {
         canCreateQuiz: wire.role_capabilities.player.can_create_quiz,
@@ -163,6 +170,7 @@ export function mapAccessPolicyToWire(policy: AccessPolicy): AccessPolicyWire {
     default_registered_role: policy.defaultRegisteredRole,
     allow_guest_join: policy.allowGuestJoin,
     allow_anonymous_solo: policy.allowAnonymousSolo,
+    allow_wan_rooms: policy.allowWanRooms,
     role_capabilities: {
       player: {
         can_create_quiz: policy.roleCapabilities.player.canCreateQuiz,
@@ -187,6 +195,7 @@ export function createDefaultAccessPolicy(): AccessPolicy {
     defaultRegisteredRole: 'player',
     allowGuestJoin: true,
     allowAnonymousSolo: true,
+    allowWanRooms: true,
     roleCapabilities: {
       player: {
         canCreateQuiz: false,
@@ -1100,6 +1109,8 @@ export interface NetworkJoinInfo {
   networkMode: 'lan' | 'public'
   joinBaseUrl: string
   joinUrl: string
+  lanJoinUrl?: string
+  publicJoinUrl?: string
   needsHostIpConfirmation: boolean
   hostIp?: string
   port?: number
@@ -1136,6 +1147,7 @@ export interface RoomDirectoryItem {
   quizId?: string
   quizTitle: string
   mode: RoomModeId
+  networkMode?: 'lan' | 'public'
   hostName: string
   status: RoomStatus
   memberCount: number
