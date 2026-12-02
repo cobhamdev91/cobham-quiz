@@ -628,6 +628,7 @@ export const viMessages: Record<string, string> = {
   'nav.explore': 'Khám phá bộ đề',
   'nav.exploreShort': 'Khám phá',
   'nav.join': 'Vào phòng nhanh',
+  'nav.joinShort': 'Vào mã',
   'nav.library': 'Thư viện của tôi',
   'nav.createQuiz': 'Tạo bộ đề mới',
   'nav.quickJoinPlaceholder': 'MÃ PHÒNG',

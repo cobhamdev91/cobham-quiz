@@ -34,6 +34,7 @@
   --cb-px-font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace;
 }
 
+@layer components {
 /* 8px cyan cyber grid surface */
 .cb-bg-grid {
   background-color: var(--cb-px-bg-deep);
@@ -354,6 +355,7 @@
 
 .cb-cursor-blink {
   animation: cb-cursor-step 0.85s steps(1, end) infinite;
+}
 }
 
 /* Accessible focus ring across keyboard navigation */
