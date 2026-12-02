@@ -48,7 +48,11 @@ func (h *Handler) Capabilities(w http.ResponseWriter, r *http.Request) {
 
 // NetworkInfo handles GET /system/network-info.
 func (h *Handler) NetworkInfo(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, h.svc.NetworkInfo())
+	isPrivateLAN := true
+	if netInfo, ok := httpx.NetInfoFromContext(r.Context()); ok {
+		isPrivateLAN = netInfo.IsPrivateLAN
+	}
+	httpx.WriteJSON(w, http.StatusOK, h.svc.NetworkInfoForClient(isPrivateLAN))
 }
 
 // Categories handles GET /categories.

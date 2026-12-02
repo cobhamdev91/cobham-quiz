@@ -28,6 +28,10 @@ type NetworkInfo struct {
 	NeedsHostIPConfirmation bool   `json:"needsHostIpConfirmation"`
 	HostIP                  string `json:"hostIp,omitempty"`
 	Port                    int    `json:"port,omitempty"`
+	WANEnabled              bool   `json:"wanEnabled"`
+	ClientIsPrivateLAN      bool   `json:"clientIsPrivateLan"`
+	LANBaseURL              string `json:"lanBaseUrl,omitempty"`
+	PublicBaseURL           string `json:"publicBaseUrl,omitempty"`
 }
 
 // CategoryDTO represents an active quiz category exposed to public clients.

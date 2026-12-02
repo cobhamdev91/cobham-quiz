@@ -63,7 +63,37 @@ type AccessPolicy struct {
 	DefaultRegisteredRole string           `json:"default_registered_role"`
 	AllowGuestJoin        bool             `json:"allow_guest_join"`
 	AllowAnonymousSolo    bool             `json:"allow_anonymous_solo"`
+	AllowWanRooms         bool             `json:"allow_wan_rooms"`
 	RoleCapabilities      RoleCapabilities `json:"role_capabilities"`
+}
+
+// UnmarshalJSON decodes AccessPolicy while keeping AllowWanRooms enabled for legacy JSON rows omitting the field.
+func (p *AccessPolicy) UnmarshalJSON(data []byte) error {
+	type accessPolicyWire struct {
+		RegistrationMode      string           `json:"registration_mode"`
+		DefaultRegisteredRole string           `json:"default_registered_role"`
+		AllowGuestJoin        bool             `json:"allow_guest_join"`
+		AllowAnonymousSolo    bool             `json:"allow_anonymous_solo"`
+		AllowWanRooms         *bool            `json:"allow_wan_rooms"`
+		RoleCapabilities      RoleCapabilities `json:"role_capabilities"`
+	}
+	var raw accessPolicyWire
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	allowWan := true
+	if raw.AllowWanRooms != nil {
+		allowWan = *raw.AllowWanRooms
+	}
+	*p = AccessPolicy{
+		RegistrationMode:      raw.RegistrationMode,
+		DefaultRegisteredRole: raw.DefaultRegisteredRole,
+		AllowGuestJoin:        raw.AllowGuestJoin,
+		AllowAnonymousSolo:    raw.AllowAnonymousSolo,
+		AllowWanRooms:         allowWan,
+		RoleCapabilities:      raw.RoleCapabilities,
+	}
+	return nil
 }
 
 // DefaultAccessPolicy returns the canonical initial platform access policy.
@@ -73,6 +103,7 @@ func DefaultAccessPolicy() AccessPolicy {
 		DefaultRegisteredRole: RolePlayer,
 		AllowGuestJoin:        true,
 		AllowAnonymousSolo:    true,
+		AllowWanRooms:         true,
 		RoleCapabilities: RoleCapabilities{
 			Player: RolePermissions{
 				CanCreateQuiz:     false,
