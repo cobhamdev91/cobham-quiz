@@ -50,6 +50,7 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 	if callerUserID != nil && *callerUserID != uuid.Nil {
 		callerVal = *callerUserID
 	}
+	wanPublicOnly := filter.PrivateLANOnly != nil && !*filter.PrivateLANOnly
 
 	var total int64
 	if err := r.pool.QueryRow(ctx, `
@@ -57,6 +58,7 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 		FROM rooms r
 		WHERE r.status IN ('waiting', 'playing')
 		  AND ($1 = '' OR r.status = $1)
+		  AND ($3 = false OR r.network_mode = 'public')
 		  AND (
 		      (r.is_locked = false AND (r.status = 'waiting' OR r.allow_late_join = true))
 		      OR ($2::uuid IS NOT NULL AND EXISTS (
@@ -64,7 +66,7 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 		          WHERE rm.room_id = r.id AND rm.user_id = $2::uuid AND rm.status = 'active'
 		      ))
 		  )
-	`, statusFilter, callerVal).Scan(&total); err != nil {
+	`, statusFilter, callerVal, wanPublicOnly).Scan(&total); err != nil {
 		return RoomDirectoryResult{}, apperr.Internal(err)
 	}
 
@@ -75,6 +77,7 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 			r.quiz_id,
 			COALESCE(q.title, ''),
 			r.mode,
+			r.network_mode,
 			COALESCE((
 				SELECT rm_h.display_name FROM room_members rm_h
 				WHERE rm_h.room_id = r.id AND rm_h.role = 'host' AND rm_h.status = 'active'
@@ -91,6 +94,7 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 		LEFT JOIN users u ON u.id = r.host_user_id
 		WHERE r.status IN ('waiting', 'playing')
 		  AND ($1 = '' OR r.status = $1)
+		  AND ($3 = false OR r.network_mode = 'public')
 		  AND (
 		      (r.is_locked = false AND (r.status = 'waiting' OR r.allow_late_join = true))
 		      OR ($2::uuid IS NOT NULL AND EXISTS (
@@ -99,8 +103,8 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 		      ))
 		  )
 		ORDER BY (r.status = 'waiting') DESC, r.created_at DESC
-		LIMIT $3 OFFSET $4
-	`, statusFilter, callerVal, limit, offset)
+		LIMIT $4 OFFSET $5
+	`, statusFilter, callerVal, wanPublicOnly, limit, offset)
 	if err != nil {
 		return RoomDirectoryResult{}, apperr.Internal(err)
 	}
@@ -115,6 +119,7 @@ func (r *PostgresRepository) ListOpenRooms(ctx context.Context, callerUserID *uu
 			&item.QuizID,
 			&item.QuizTitle,
 			&item.Mode,
+			&item.NetworkMode,
 			&item.HostName,
 			&item.Status,
 			&item.MemberCount,

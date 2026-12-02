@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
@@ -125,19 +126,19 @@ func NewRuntimeWithStorage(
 		sysSvc,
 		clk,
 	)
-	gameHandler := game.NewHandler(gameSvc, cfg.CookieSecure)
+	gameHandler := game.NewHandlerWithCookieMode(gameSvc, resolveCookieSecureMode(cfg))
 
 	roomRepo := room.NewPostgresRepository(pool)
 	wsHub := room.NewWSHub(log)
 	roomBroker := room.NewRealtimeBroker(rdb, wsHub, log)
 	roomSvc := room.NewService(roomRepo, gameRepo, qEngine, sysSvc, roomBroker, wsHub, clk)
-	roomHandler := room.NewHandler(
+	roomHandler := room.NewHandlerWithCookieMode(
 		roomSvc,
 		roomBroker,
 		wsHub,
 		authSvc,
 		func(origin string) bool { return isOriginAllowed(origin, cfg) },
-		cfg.CookieSecure,
+		resolveCookieSecureMode(cfg),
 	)
 
 	if startRoomLoops {
@@ -159,6 +160,7 @@ func NewRuntimeWithStorage(
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Recoverer)
+	r.Use(clientNetMiddleware(cfg))
 	r.Use(requestLoggerMiddleware(log, clk))
 	r.Use(corsMiddleware(cfg))
 	r.Use(rateLimitMiddleware(limiter, cfg, authSvc))
@@ -392,26 +394,36 @@ func rateLimitMiddleware(limiter ratelimit.Limiter, cfg config.Config, authSvc *
 	}
 }
 
-func resolveClientIP(r *http.Request, _ config.Config) string {
-	remoteHost, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err != nil {
-		remoteHost = strings.TrimSpace(r.RemoteAddr)
+func resolveCookieSecureMode(cfg config.Config) string {
+	if cfg.CookieSecureMode != "" {
+		return cfg.CookieSecureMode
 	}
-	remoteIP := net.ParseIP(remoteHost)
-	if remoteIP != nil && (remoteIP.IsLoopback() || remoteIP.IsPrivate()) {
-		if xRealIP := strings.TrimSpace(r.Header.Get("X-Real-IP")); xRealIP != "" {
-			if parsed := net.ParseIP(xRealIP); parsed != nil {
-				return parsed.String()
-			}
-		}
-		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
-			parts := strings.Split(xff, ",")
-			for i := len(parts) - 1; i >= 0; i-- {
-				if parsed := net.ParseIP(strings.TrimSpace(parts[i])); parsed != nil {
-					return parsed.String()
-				}
-			}
-		}
+	if cfg.CookieSecure {
+		return httpx.CookieSecureTrue
 	}
-	return remoteHost
+	return httpx.CookieSecureFalse
+}
+
+func resolveTrustedProxies(cfg config.Config) []netip.Prefix {
+	if cfg.TrustedProxies != nil {
+		return cfg.TrustedProxies
+	}
+	return httpx.DefaultTrustedProxyPrefixes()
+}
+
+func clientNetMiddleware(cfg config.Config) func(http.Handler) http.Handler {
+	trusted := resolveTrustedProxies(cfg)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			info := httpx.ResolveClientNetInfo(r, trusted)
+			next.ServeHTTP(w, r.WithContext(httpx.ContextWithNetInfo(r.Context(), info)))
+		})
+	}
+}
+
+func resolveClientIP(r *http.Request, cfg config.Config) string {
+	if info, ok := httpx.NetInfoFromContext(r.Context()); ok && info.ClientIP != "" {
+		return info.ClientIP
+	}
+	return httpx.ResolveClientNetInfo(r, resolveTrustedProxies(cfg)).ClientIP
 }

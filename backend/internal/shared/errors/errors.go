@@ -71,6 +71,12 @@ const (
 	ErrLateJoinDisabled = "ERR_LATE_JOIN_DISABLED"
 	// ErrMemberKicked indicates the participant has been kicked from this room.
 	ErrMemberKicked = "ERR_MEMBER_KICKED"
+	// ErrRoomLANOnly indicates a room restricted to LAN clients was accessed from a non-private WAN IP.
+	ErrRoomLANOnly = "ERR_ROOM_LAN_ONLY"
+	// ErrRoomWANDisabled indicates WAN room hosting is currently disabled by system or admin policy.
+	ErrRoomWANDisabled = "ERR_ROOM_WAN_DISABLED"
+	// ErrRoomHasWANMembers indicates a public room cannot be switched to LAN-only while active WAN members remain inside.
+	ErrRoomHasWANMembers = "ERR_ROOM_HAS_WAN_MEMBERS"
 	// ErrInternal indicates an unexpected internal server failure.
 	ErrInternal = "ERR_INTERNAL"
 )

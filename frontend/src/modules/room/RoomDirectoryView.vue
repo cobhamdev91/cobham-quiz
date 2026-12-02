@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { KeyRound, Lock, RefreshCw, Users } from 'lucide-vue-next'
+import { Globe, KeyRound, Lock, RefreshCw, Users, Wifi } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAuthStore } from '@/shared/stores/authStore'
@@ -198,6 +198,20 @@ async function handleJoin(codeOverride?: string): Promise<void> {
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
+                <span
+                  class="gba-badge"
+                  :class="item.networkMode === 'public' ? 'gba-badge-gold' : 'gba-badge-emerald'"
+                >
+                  <Globe v-if="item.networkMode === 'public'" class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
+                  <Wifi v-else class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
+                  <span>
+                    {{
+                      item.networkMode === 'public'
+                        ? t('room.network.wanEnabledBadge')
+                        : t('room.network.lanOnlyBadge')
+                    }}
+                  </span>
+                </span>
                 <span class="gba-badge gba-badge-neutral">
                   <Users class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ t('room.directory.playersCount', { count: item.memberCount, max: item.maxPlayers }) }}</span>

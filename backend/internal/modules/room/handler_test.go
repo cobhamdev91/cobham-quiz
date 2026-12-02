@@ -16,6 +16,7 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
 type stubRouteAuth struct {
@@ -165,5 +166,60 @@ func TestHandlerRESTMultiTabHeaderAndWSSubprotocolAuth(t *testing.T) {
 	_ = badQueryResp.Body.Close()
 	if badQueryResp.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 on invalid ?limit=abc, got %d", badQueryResp.StatusCode)
+	}
+}
+
+func TestHandlerWSBlocksWANClientOnLANRoom(t *testing.T) {
+	svc, _, _, _, broker, hub, quizID, host := newTestRoomEnvWithHub(t)
+	authMW := &stubRouteAuth{
+		tokens: map[string]contracts.Principal{"host-jwt": *host},
+	}
+	h := room.NewHandler(svc, broker, hub, authMW, func(string) bool { return true }, false)
+
+	r := chi.NewRouter()
+	trusted := httpx.DefaultTrustedProxyPrefixes()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			info := httpx.ResolveClientNetInfo(req, trusted)
+			next.ServeHTTP(w, req.WithContext(httpx.ContextWithNetInfo(req.Context(), info)))
+		})
+	})
+	h.RegisterWS(r)
+	r.Route("/api/v1", func(api chi.Router) {
+		h.RegisterRoutes(api, authMW)
+	})
+	srv := httptest.NewServer(r)
+	defer srv.Close()
+
+	// Create LAN room + join as LAN guest
+	createBody, _ := json.Marshal(map[string]any{"quizId": quizID, "mode": room.ModeSpeedRace})
+	req1, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/rooms", bytes.NewReader(createBody))
+	req1.Header.Set("Authorization", "Bearer host-jwt")
+	req1.Header.Set("Content-Type", "application/json")
+	resp1, err := http.DefaultClient.Do(req1)
+	if err != nil || resp1.StatusCode != http.StatusCreated {
+		t.Fatalf("create room failed: resp=%v err=%v", resp1, err)
+	}
+	var c1 room.RoomAuthResponse
+	_ = json.NewDecoder(resp1.Body).Decode(&c1)
+	_ = resp1.Body.Close()
+
+	joinBody, _ := json.Marshal(map[string]any{"code": c1.Room.Room.Code, "nickname": "RoamPlayer"})
+	joinResp, err := http.Post(srv.URL+"/api/v1/rooms/join", "application/json", bytes.NewReader(joinBody))
+	if err != nil || joinResp.StatusCode != http.StatusOK {
+		t.Fatalf("join failed: %v %v", joinResp, err)
+	}
+	var g1 room.RoomAuthResponse
+	_ = json.NewDecoder(joinResp.Body).Decode(&g1)
+	_ = joinResp.Body.Close()
+
+	// Simulating same token attempting /ws dial through trusted proxy with WAN IP (X-Forwarded-For: 203.0.113.77) -> 403 ERR_ROOM_LAN_ONLY!
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws?roomId=" + c1.Room.Room.ID.String()
+	hdr := http.Header{}
+	hdr.Set("X-Forwarded-For", "192.168.1.99, 203.0.113.77")
+	wanDialer := websocket.Dialer{Subprotocols: []string{"cobham-ws", "member." + g1.MemberToken}}
+	_, wanHTTP, err := wanDialer.Dial(wsURL, hdr)
+	if err == nil || wanHTTP == nil || wanHTTP.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 ERR_ROOM_LAN_ONLY rejecting WAN /ws upgrade on LAN room, got err=%v http=%v", err, wanHTTP)
 	}
 }

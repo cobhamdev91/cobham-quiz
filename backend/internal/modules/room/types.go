@@ -2,12 +2,15 @@
 package room
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/game"
+	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
 // Supported multiplayer room modes.
@@ -222,10 +225,16 @@ type RoomMemberRecord struct {
 	TeamID          *uuid.UUID `json:"teamId,omitempty"`
 	IsReady         bool       `json:"isReady"`
 	PlayerTokenHash string     `json:"-"`
+	LastSeenFromLAN *bool      `json:"-"`
 	Online          bool       `json:"online"`
 	LastSeenAt      time.Time  `json:"lastSeenAt"`
 	DisconnectedAt  *time.Time `json:"disconnectedAt,omitempty"`
 	JoinedAt        time.Time  `json:"joinedAt"`
+}
+
+// IsPrivateLAN reports whether the member last joined or connected from a private/loopback LAN IP.
+func (m RoomMemberRecord) IsPrivateLAN() bool {
+	return m.LastSeenFromLAN == nil || *m.LastSeenFromLAN
 }
 
 // RoomTeamRecord tracks a persistent team inside rooms, including team_coop score, streak, and survival lives.
@@ -336,6 +345,7 @@ type RoomDirectoryItem struct {
 	QuizID        *uuid.UUID `json:"quizId,omitempty"`
 	QuizTitle     string     `json:"quizTitle"`
 	Mode          string     `json:"mode"`
+	NetworkMode   string     `json:"networkMode"`
 	HostName      string     `json:"hostName"`
 	Status        string     `json:"status"`
 	MemberCount   int        `json:"memberCount"`
@@ -347,9 +357,10 @@ type RoomDirectoryItem struct {
 
 // RoomDirectoryFilter filters public room directory queries.
 type RoomDirectoryFilter struct {
-	Status string
-	Limit  int
-	Offset int
+	Status         string
+	PrivateLANOnly *bool
+	Limit          int
+	Offset         int
 }
 
 // RoomDirectoryResult represents a paginated room directory response.
@@ -365,6 +376,8 @@ type NetworkJoinInfo struct {
 	NetworkMode             string `json:"networkMode"`
 	JoinBaseURL             string `json:"joinBaseUrl"`
 	JoinURL                 string `json:"joinUrl"`
+	LANJoinURL              string `json:"lanJoinUrl,omitempty"`
+	PublicJoinURL           string `json:"publicJoinUrl,omitempty"`
 	NeedsHostIPConfirmation bool   `json:"needsHostIpConfirmation"`
 	HostIP                  string `json:"hostIp,omitempty"`
 	Port                    int    `json:"port,omitempty"`
@@ -631,21 +644,72 @@ type WSInboundFrame struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
+// CallerIsPrivateLAN checks verified request net context (defaults true when invoked outside HTTP middleware).
+func CallerIsPrivateLAN(ctx context.Context) bool {
+	if netInfo, ok := httpx.NetInfoFromContext(ctx); ok {
+		return netInfo.IsPrivateLAN
+	}
+	return true
+}
+
+func ensureRoomLANAccess(ctx context.Context, rm RoomRecord) error {
+	if rm.NetworkMode == NetworkModeLAN && !CallerIsPrivateLAN(ctx) {
+		return apperr.Forbidden(apperr.ErrRoomLANOnly, nil)
+	}
+	return nil
+}
+
 // ComputeJoinInfo derives normalized room join URL metadata from detected base URL and host confirmation status.
 func ComputeJoinInfo(networkMode, joinBaseURL, hostIP string, port int, needsConfirm bool, code string) NetworkJoinInfo {
-	base := joinBaseURL
-	joinURL := "/rooms/" + code
-	if base != "" {
-		joinURL = base + "/rooms/" + code
+	if networkMode == NetworkModePublic {
+		return ComputeRoomJoinInfo(NetworkModePublic, "", joinBaseURL, hostIP, port, false, code)
 	}
-	if networkMode == "" {
-		networkMode = NetworkModeLAN
+	return ComputeRoomJoinInfo(NetworkModeLAN, joinBaseURL, "", hostIP, port, needsConfirm, code)
+}
+
+// ComputeRoomJoinInfo builds dual-aware per-room invite URLs matching the room's configured LAN or Public WAN mode.
+func ComputeRoomJoinInfo(roomNetMode, lanBaseURL, publicBaseURL, hostIP string, port int, needsLANConfirm bool, code string) NetworkJoinInfo {
+	if roomNetMode == "" {
+		roomNetMode = NetworkModeLAN
+	}
+	relURL := "/rooms/" + code
+	lanURL := ""
+	if lanBaseURL != "" {
+		lanURL = lanBaseURL + relURL
+	}
+	pubURL := ""
+	if publicBaseURL != "" {
+		pubURL = publicBaseURL + relURL
+	}
+
+	if roomNetMode == NetworkModePublic {
+		primaryBase := publicBaseURL
+		primaryURL := pubURL
+		if primaryURL == "" {
+			primaryURL = relURL
+		}
+		return NetworkJoinInfo{
+			NetworkMode:             NetworkModePublic,
+			JoinBaseURL:             primaryBase,
+			JoinURL:                 primaryURL,
+			LANJoinURL:              lanURL,
+			PublicJoinURL:           pubURL,
+			NeedsHostIPConfirmation: false,
+			HostIP:                  hostIP,
+			Port:                    port,
+		}
+	}
+
+	primaryURL := lanURL
+	if primaryURL == "" {
+		primaryURL = relURL
 	}
 	return NetworkJoinInfo{
-		NetworkMode:             networkMode,
-		JoinBaseURL:             base,
-		JoinURL:                 joinURL,
-		NeedsHostIPConfirmation: needsConfirm,
+		NetworkMode:             NetworkModeLAN,
+		JoinBaseURL:             lanBaseURL,
+		JoinURL:                 primaryURL,
+		LANJoinURL:              lanURL,
+		NeedsHostIPConfirmation: needsLANConfirm,
 		HostIP:                  hostIP,
 		Port:                    port,
 	}

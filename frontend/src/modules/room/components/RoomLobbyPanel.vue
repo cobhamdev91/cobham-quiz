@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   AlertTriangle,
   Check,
   Copy,
   Crown,
+  Globe,
   Lock,
   Play,
   Plus,
@@ -14,11 +15,13 @@ import {
   Unlock,
   UserX,
   Users,
+  Wifi,
 } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { encodeQrSvg } from '@/shared/qr/qrEncoder'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useRoomStore } from '@/shared/stores/roomStore'
+import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
 import type { RoomMemberRecord } from '@/shared/types/api'
 
@@ -27,10 +30,12 @@ const emit = defineEmits<{
 }>()
 
 const roomStore = useRoomStore()
+const systemStore = useSystemStore()
 const { playSelect, playSuccess, playError, playNav } = useRetroSfx()
 
 const copiedLink = ref(false)
 const showQrModal = ref(false)
+const qrTab = ref<'wan' | 'lan'>('wan')
 const customLanOrigin = ref('')
 const busyAction = ref(false)
 
@@ -39,6 +44,38 @@ const room = computed(() => snap.value.room)
 const isHost = computed(() => roomStore.isHost)
 const isTeamCoop = computed(() => room.value.mode === 'team_coop')
 const activeMembers = computed(() => snap.value.members.filter((m) => m.status === 'active'))
+const canShowDualQrTabs = computed(
+  () => room.value.networkMode === 'public' && Boolean(snap.value.networkInfo.publicJoinUrl) && Boolean(snap.value.networkInfo.lanJoinUrl),
+)
+const lobbyWanToggleDisabled = computed(() => {
+  if (busyAction.value) return true
+  if (systemStore.networkInfo?.networkMode === 'public') return true
+  if (room.value.networkMode === 'lan') {
+    return !systemStore.capabilities.allowWanRooms || (systemStore.networkInfo !== null && !systemStore.networkInfo.wanEnabled)
+  }
+  return systemStore.networkInfo?.clientIsPrivateLan === false
+})
+const lobbyWanToggleReason = computed(() => {
+  if (room.value.networkMode === 'lan') {
+    if (!systemStore.capabilities.allowWanRooms) return t('room.hostModal.allowWanAdminDisabled')
+    if (systemStore.networkInfo !== null && !systemStore.networkInfo.wanEnabled) {
+      return t('room.hostModal.allowWanServerUnconfigured')
+    }
+    return null
+  }
+  if (systemStore.networkInfo?.clientIsPrivateLan === false) {
+    return t('room.hostModal.allowWanLockedFromWan')
+  }
+  return null
+})
+
+watch(
+  () => [room.value.networkMode, showQrModal.value] as const,
+  ([mode]) => {
+    qrTab.value = mode === 'public' ? 'wan' : 'lan'
+  },
+  { immediate: true },
+)
 
 const contestantsCount = computed(
   () =>
@@ -49,9 +86,19 @@ const cannotStart1v1 = computed(() => room.value.mode === 'one_vs_one' && contes
 
 const effectiveShareUrl = computed(() => {
   const custom = customLanOrigin.value.trim().replace(/\/+$/, '')
-  if (custom) {
+  if (custom && (room.value.networkMode === 'lan' || qrTab.value === 'lan')) {
     const origin = custom.startsWith('http://') || custom.startsWith('https://') ? custom : `http://${custom}`
     return `${origin}/rooms/${room.value.code}`
+  }
+  if (room.value.networkMode === 'public') {
+    if (qrTab.value === 'lan' && snap.value.networkInfo.lanJoinUrl) {
+      return snap.value.networkInfo.lanJoinUrl
+    }
+    if (snap.value.networkInfo.publicJoinUrl) {
+      return snap.value.networkInfo.publicJoinUrl
+    }
+  } else if (snap.value.networkInfo.lanJoinUrl) {
+    return snap.value.networkInfo.lanJoinUrl
   }
   const serverUrl = snap.value.networkInfo.joinUrl
   if (serverUrl && !serverUrl.startsWith('/')) {
@@ -64,6 +111,21 @@ const effectiveShareUrl = computed(() => {
 })
 
 const qrSvgMarkup = computed(() => encodeQrSvg(effectiveShareUrl.value))
+
+async function handleToggleWanMode(event: Event): Promise<void> {
+  const checked = (event.target as HTMLInputElement).checked
+  playSelect()
+  busyAction.value = true
+  try {
+    await roomStore.updateRoom(room.value.id, { networkMode: checked ? 'public' : 'lan' })
+    playSuccess()
+  } catch {
+    playError()
+    ;(event.target as HTMLInputElement).checked = room.value.networkMode === 'public'
+  } finally {
+    busyAction.value = false
+  }
+}
 
 async function copyShareLink(): Promise<void> {
   playSelect()
@@ -126,9 +188,25 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
     <div class="gba-dialog p-6">
       <div class="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
         <div>
-          <span class="gba-badge bg-[#DBEAFE] text-[#1E3A8A]">
-            {{ t(`room.mode.${room.mode}`) }}
-          </span>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="gba-badge bg-[#DBEAFE] text-[#1E3A8A]">
+              {{ t(`room.mode.${room.mode}`) }}
+            </span>
+            <span
+              class="gba-badge"
+              :class="room.networkMode === 'public' ? 'gba-badge-gold' : 'gba-badge-emerald'"
+            >
+              <Globe v-if="room.networkMode === 'public'" class="h-3.5 w-3.5" :stroke-width="2.25" />
+              <Wifi v-else class="h-3.5 w-3.5" :stroke-width="2.25" />
+              <span>
+                {{
+                  room.networkMode === 'public'
+                    ? t('room.network.wanEnabledBadge')
+                    : t('room.network.lanOnlyBadge')
+                }}
+              </span>
+            </span>
+          </div>
           <h1 class="mt-2 font-sans text-xl font-bold text-[#1E293B]">{{ room.quizTitle }}</h1>
           <div class="mt-3 flex flex-wrap items-center gap-3">
             <div class="border-[3px] border-[#1E293B] bg-[#FEF9E7] px-4 py-2 shadow-[3px_3px_0_#1E293B]">
@@ -155,6 +233,22 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
 
         <div class="flex flex-wrap items-center gap-2">
           <template v-if="isHost">
+            <label
+              class="flex min-h-11 items-center gap-2 border-2 border-[#1E293B] bg-[#FFFDF5] px-3 py-1.5 text-xs font-bold text-[#1E293B]"
+              :class="lobbyWanToggleDisabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'"
+              :title="lobbyWanToggleReason ?? undefined"
+            >
+              <input
+                name="lobbyAllowWanRoom"
+                type="checkbox"
+                :checked="room.networkMode === 'public'"
+                :disabled="lobbyWanToggleDisabled"
+                class="h-4 w-4 accent-[#2563EB]"
+                @change="handleToggleWanMode"
+              />
+              <span>{{ t('room.lobby.allowWanToggle') }}</span>
+            </label>
+
             <button type="button" class="gba-btn gba-btn-secondary" @click="handleToggleLock">
               <Unlock v-if="room.isLocked" class="h-4 w-4" :stroke-width="2.25" />
               <Lock v-else class="h-4 w-4" :stroke-width="2.25" />
@@ -333,12 +427,41 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
       <div class="gba-dialog w-full max-w-md space-y-4 p-6 text-center">
         <h2 class="font-pixel text-2xl font-bold text-[#1E293B]">{{ t('room.lobby.qrTitle') }}</h2>
 
-        <div v-if="snap.networkInfo.needsHostIpConfirmation" class="gba-alert-warn p-3 text-left text-xs">
+        <div v-if="canShowDualQrTabs" class="flex gap-2">
+          <button
+            type="button"
+            class="gba-tab flex-1"
+            :class="qrTab === 'wan' ? 'gba-tab-active' : 'gba-tab-inactive'"
+            @click="playSelect(); qrTab = 'wan'"
+          >
+            {{ t('room.lobby.qrTabWan') }}
+          </button>
+          <button
+            type="button"
+            class="gba-tab flex-1"
+            :class="qrTab === 'lan' ? 'gba-tab-active' : 'gba-tab-inactive'"
+            @click="playSelect(); qrTab = 'lan'"
+          >
+            {{ t('room.lobby.qrTabLan') }}
+          </button>
+        </div>
+
+        <p
+          v-if="room.networkMode === 'lan'"
+          class="border-2 border-[#16A34A] bg-[#DCFCE7] px-3 py-2 text-left text-xs font-semibold text-[#166534]"
+        >
+          {{ t('room.lobby.qrLanOnlyHint') }}
+        </p>
+
+        <div
+          v-if="(room.networkMode === 'lan' || qrTab === 'lan') && snap.networkInfo.needsHostIpConfirmation"
+          class="gba-alert-warn p-3 text-left text-xs"
+        >
           <AlertTriangle class="mr-1 inline h-4 w-4 text-[#78350F]" />
           <span>{{ t('room.lobby.qrLanWarning') }}</span>
         </div>
 
-        <div class="text-left">
+        <div v-if="room.networkMode === 'lan' || qrTab === 'lan'" class="text-left">
           <label for="lan-override" class="mb-1 block text-xs font-bold text-[#1E293B]">
             {{ t('room.lobby.qrIpOverrideLabel') }}
           </label>

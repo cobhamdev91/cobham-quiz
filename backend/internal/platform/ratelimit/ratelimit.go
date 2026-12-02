@@ -8,6 +8,7 @@ import (
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
 // Limiter governs request allowance across subject keys and client IP addresses.
@@ -30,21 +31,17 @@ type rateEntry struct {
 
 // MemoryLimiter implements an in-memory, clock-driven sliding-window rate limiter with bounded eviction.
 type MemoryLimiter struct {
-	mu        sync.Mutex
-	clk       clock.Clock
-	policies  map[string]BucketPolicy
-	entries   map[string]rateEntry
-	lastSweep time.Time
-	opCount   int
+	mu          sync.Mutex
+	clk         clock.Clock
+	hybridMode  bool
+	policies    map[string]BucketPolicy
+	wanPolicies map[string]BucketPolicy
+	entries     map[string]rateEntry
+	lastSweep   time.Time
+	opCount     int
 }
 
-// NewMemoryLimiter constructs a MemoryLimiter tuned for the active network mode ("lan" or "public").
-func NewMemoryLimiter(clk clock.Clock, networkMode string) *MemoryLimiter {
-	if clk == nil {
-		clk = clock.RealClock{}
-	}
-
-	isLAN := networkMode != config.NetworkModePublic
+func buildBucketPolicies(isLAN bool) map[string]BucketPolicy {
 	authIPMax := 60
 	apiIPMax := 180
 	if isLAN {
@@ -52,23 +49,36 @@ func NewMemoryLimiter(clk clock.Clock, networkMode string) *MemoryLimiter {
 		authIPMax = 300
 		apiIPMax = 1000
 	}
+	return map[string]BucketPolicy{
+		"auth": {
+			Window:        time.Minute,
+			MaxPerSubject: 10,
+			MaxPerIP:      authIPMax,
+		},
+		"default": {
+			Window:        time.Minute,
+			MaxPerSubject: 60,
+			MaxPerIP:      apiIPMax,
+		},
+	}
+}
+
+// NewMemoryLimiter constructs a MemoryLimiter tuned for the active network mode ("lan", "public", or "hybrid").
+func NewMemoryLimiter(clk clock.Clock, networkMode string) *MemoryLimiter {
+	if clk == nil {
+		clk = clock.RealClock{}
+	}
+
+	hybrid := networkMode == config.NetworkModeHybrid
+	primaryIsLAN := networkMode != config.NetworkModePublic
 
 	return &MemoryLimiter{
-		clk: clk,
-		policies: map[string]BucketPolicy{
-			"auth": {
-				Window:        time.Minute,
-				MaxPerSubject: 10,
-				MaxPerIP:      authIPMax,
-			},
-			"default": {
-				Window:        time.Minute,
-				MaxPerSubject: 60,
-				MaxPerIP:      apiIPMax,
-			},
-		},
-		entries:   make(map[string]rateEntry),
-		lastSweep: clk.Now(),
+		clk:         clk,
+		hybridMode:  hybrid,
+		policies:    buildBucketPolicies(primaryIsLAN),
+		wanPolicies: buildBucketPolicies(false),
+		entries:     make(map[string]rateEntry),
+		lastSweep:   clk.Now(),
 	}
 }
 
@@ -77,9 +87,17 @@ func (l *MemoryLimiter) Allow(_ context.Context, subjectKey string, ip string, b
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
-	policy, ok := l.policies[bucket]
+	policySet := l.policies
+	if l.hybridMode {
+		addr, ok := httpx.ParseIPAddress(ip)
+		if !ok || !httpx.IsPrivateLANIP(addr) {
+			policySet = l.wanPolicies
+		}
+	}
+
+	policy, ok := policySet[bucket]
 	if !ok {
-		policy = l.policies["default"]
+		policy = policySet["default"]
 	}
 
 	now := l.clk.Now()

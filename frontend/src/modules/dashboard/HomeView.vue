@@ -244,7 +244,9 @@ onMounted(() => {
               {{
                 systemStore.networkInfo.networkMode === 'public'
                   ? t('home.networkBadgePublic')
-                  : t('home.networkBadgeLan')
+                  : systemStore.networkInfo.networkMode === 'hybrid'
+                    ? t('home.networkBadgeHybrid')
+                    : t('home.networkBadgeLan')
               }}
             </span>
           </div>

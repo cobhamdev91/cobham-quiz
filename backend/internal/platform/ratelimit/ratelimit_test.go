@@ -85,3 +85,32 @@ func TestRateLimiter_PrunesExpiredKeys(t *testing.T) {
 		t.Fatalf("expected expired limiter entries to be pruned, still holding %d keys", got)
 	}
 }
+
+func TestRateLimiter_HybridPerIPClass(t *testing.T) {
+	ctx := context.Background()
+	clk := clock.NewFixed(time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC))
+	limiter := ratelimit.NewMemoryLimiter(clk, config.NetworkModeHybrid)
+
+	// Private LAN IP uses LAN NAT ceiling (300 auth reqs/min).
+	for i := range 80 {
+		ok, err := limiter.Allow(ctx, fmt.Sprintf("lan-stu-%d", i), "192.168.1.50", "auth")
+		if err != nil || !ok {
+			t.Fatalf("expected LAN client auth req %d to be allowed, ok=%v err=%v", i, ok, err)
+		}
+	}
+
+	// WAN IP uses strict public ceiling (60 auth reqs/min).
+	for i := range 60 {
+		ok, err := limiter.Allow(ctx, fmt.Sprintf("wan-usr-%d", i), "203.0.113.50", "auth")
+		if err != nil || !ok {
+			t.Fatalf("expected WAN client auth req %d within 60/min allowed, ok=%v err=%v", i, ok, err)
+		}
+	}
+	ok, err := limiter.Allow(ctx, "wan-usr-61", "203.0.113.50", "auth")
+	if err != nil {
+		t.Fatalf("unexpected err on 61st WAN auth req: %v", err)
+	}
+	if ok {
+		t.Fatalf("expected 61st WAN auth req within 1m to be blocked in hybrid mode")
+	}
+}

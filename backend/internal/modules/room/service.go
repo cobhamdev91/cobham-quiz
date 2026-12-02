@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"math/big"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -72,8 +73,12 @@ func (s *Service) ListModes() []RoomModeDescriptor {
 	return ListRoomModes()
 }
 
-// ListOpenRooms returns browsable waiting and late-joinable rooms (excluding locked/completed rooms).
+// ListOpenRooms returns browsable waiting and late-joinable rooms filtered by caller network class.
 func (s *Service) ListOpenRooms(ctx context.Context, caller *contracts.Principal, filter RoomDirectoryFilter) (RoomDirectoryResult, error) {
+	if filter.PrivateLANOnly == nil && !CallerIsPrivateLAN(ctx) {
+		v := false
+		filter.PrivateLANOnly = &v
+	}
 	return s.repo.ListOpenRooms(ctx, game.RegisteredUserID(caller), filter)
 }
 
@@ -115,12 +120,27 @@ func (s *Service) CreateRoom(ctx context.Context, caller *contracts.Principal, i
 		return RoomAuthResponse{}, apperr.New(apperr.ErrNoMatchingQuestions, http.StatusBadRequest, nil)
 	}
 
+	sysInfo := s.sys.NetworkInfo()
 	netMode := strings.TrimSpace(input.NetworkMode)
 	if netMode == "" {
-		netMode = NetworkModeLAN
+		if sysInfo.NetworkMode == NetworkModePublic {
+			netMode = NetworkModePublic
+		} else {
+			netMode = NetworkModeLAN
+		}
 	}
 	if netMode != NetworkModeLAN && netMode != NetworkModePublic {
 		return RoomAuthResponse{}, apperr.Validation(map[string]any{"field": "networkMode"})
+	}
+	if sysInfo.NetworkMode == NetworkModePublic && netMode == NetworkModeLAN {
+		return RoomAuthResponse{}, apperr.Validation(map[string]any{"field": "networkMode"})
+	}
+	if netMode == NetworkModePublic {
+		if !policy.AllowWanRooms || !sysInfo.WANEnabled {
+			return RoomAuthResponse{}, apperr.Forbidden(apperr.ErrRoomWANDisabled, nil)
+		}
+	} else if !CallerIsPrivateLAN(ctx) {
+		return RoomAuthResponse{}, apperr.Forbidden(apperr.ErrRoomLANOnly, nil)
 	}
 
 	passcodeHash := ""
@@ -192,6 +212,7 @@ func (s *Service) CreateRoom(ctx context.Context, caller *contracts.Principal, i
 		CreatedAt:        now,
 		UpdatedAt:        now,
 	}
+	callerIsLAN := CallerIsPrivateLAN(ctx)
 	hostMember := RoomMemberRecord{
 		ID:              hostMemberID,
 		RoomID:          roomID,
@@ -201,6 +222,7 @@ func (s *Service) CreateRoom(ctx context.Context, caller *contracts.Principal, i
 		Status:          MemberStatusActive,
 		TeamID:          hostTeamID,
 		PlayerTokenHash: memberTokenHash,
+		LastSeenFromLAN: &callerIsLAN,
 		Online:          true,
 		LastSeenAt:      now,
 		JoinedAt:        now,
@@ -210,6 +232,7 @@ func (s *Service) CreateRoom(ctx context.Context, caller *contracts.Principal, i
 		return RoomAuthResponse{}, err
 	}
 
+	s.broker.SetMemberNetworkClass(roomID, hostMemberID, callerIsLAN, now)
 	state := HotRoomState{
 		Room:    rm,
 		Members: []RoomMemberRecord{hostMember},
@@ -249,6 +272,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 	}
 
 	now := s.clock.Now().UTC()
+	callerIsLAN := CallerIsPrivateLAN(ctx)
 	var (
 		joinedMember  RoomMemberRecord
 		issuedToken   string
@@ -259,6 +283,9 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
 		if state.Room.Status == RoomStatusClosed {
 			return nil, apperr.New(apperr.ErrRoomNotFound, http.StatusNotFound, nil)
+		}
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
 		}
 
 		// Reconnect check via userID or existing memberToken BEFORE gate checks so dropped players always recover.
@@ -288,6 +315,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 				if trimmedNick := strings.TrimSpace(input.Nickname); trimmedNick != "" && state.Room.Status == RoomStatusWaiting {
 					m.DisplayName = truncateName(trimmedNick, 50)
 				}
+				m.LastSeenFromLAN = &callerIsLAN
 				state.Members[existingIdx] = m
 				joinedMember = m
 				wasReconnect = true
@@ -303,6 +331,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 					plan.UpsertSessionPlayers = []RoomSessionPlayerRecord{sp}
 					newTeamMember = true
 				}
+				s.broker.SetMemberNetworkClass(state.Room.ID, joinedMember.ID, callerIsLAN, now)
 				return plan, nil
 			}
 		}
@@ -372,6 +401,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 			PlayerTokenHash: tokHash,
 			Online:          true,
 			LastSeenAt:      now,
+			LastSeenFromLAN: &callerIsLAN,
 			JoinedAt:        now,
 		}
 		state.Members = append(state.Members, joinedMember)
@@ -385,12 +415,20 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 			plan.UpsertSessionPlayers = []RoomSessionPlayerRecord{sp}
 			newTeamMember = true
 		}
+		s.broker.SetMemberNetworkClass(state.Room.ID, joinedMember.ID, callerIsLAN, now)
 		return plan, nil
 	})
 	if err != nil {
 		return RoomAuthResponse{}, err
 	}
 
+	joinedMember.LastSeenFromLAN = &callerIsLAN
+	for i := range newState.Members {
+		if newState.Members[i].ID == joinedMember.ID {
+			newState.Members[i].LastSeenFromLAN = &callerIsLAN
+			break
+		}
+	}
 	s.syncAndBroadcastState(ctx, newState, &joinedMember)
 	if !wasReconnect || newTeamMember {
 		s.broker.Publish(ctx, WSEnvelope{
@@ -418,6 +456,9 @@ func (s *Service) GetRoom(ctx context.Context, caller *contracts.Principal, idOr
 	}
 	state, err := s.loadRoomStateFast(ctx, roomID)
 	if err != nil {
+		return PublicRoomSnapshot{}, err
+	}
+	if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
 		return PublicRoomSnapshot{}, err
 	}
 
@@ -449,6 +490,15 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 	}
 
 	now := s.clock.Now().UTC()
+	sysInfo := s.sys.NetworkInfo()
+	var policy contracts.AccessPolicy
+	if input.NetworkMode != nil {
+		var err error
+		policy, err = s.sys.Capabilities(ctx)
+		if err != nil {
+			return PublicRoomSnapshot{}, err
+		}
+	}
 	var loadedQuiz *game.QuizSource
 	if input.QuizID != nil && *input.QuizID != uuid.Nil {
 		src, err := s.quizLoader.LoadQuizSource(ctx, *input.QuizID, regUserID)
@@ -461,9 +511,13 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 		loadedQuiz = &src
 	}
 
+	var downgradedActiveIDs map[uuid.UUID]bool
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"resource": "room"})
+		}
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
 		}
 		if state.Room.Status != RoomStatusWaiting {
 			return nil, apperr.Conflict(apperr.ErrConflict, map[string]any{"reason": "room_not_waiting"})
@@ -515,7 +569,38 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 			if nm != NetworkModeLAN && nm != NetworkModePublic {
 				return nil, apperr.Validation(map[string]any{"field": "networkMode"})
 			}
-			state.Room.NetworkMode = nm
+			if sysInfo.NetworkMode == NetworkModePublic && nm == NetworkModeLAN {
+				return nil, apperr.Validation(map[string]any{"field": "networkMode"})
+			}
+			if nm != state.Room.NetworkMode {
+				if nm == NetworkModePublic {
+					if !policy.AllowWanRooms || !sysInfo.WANEnabled {
+						return nil, apperr.Forbidden(apperr.ErrRoomWANDisabled, nil)
+					}
+				} else {
+					if !CallerIsPrivateLAN(ctx) {
+						return nil, apperr.Forbidden(apperr.ErrRoomLANOnly, nil)
+					}
+					enriched := slices.Clone(state.Members)
+					if s.broker != nil {
+						s.broker.EnrichMembers(state.Room.ID, enriched)
+					}
+					activeIDs := make(map[uuid.UUID]bool, len(enriched))
+					for _, m := range enriched {
+						if m.Status == MemberStatusActive {
+							activeIDs[m.ID] = true
+							if !m.IsPrivateLAN() {
+								return nil, apperr.Conflict(apperr.ErrRoomHasWANMembers, nil)
+							}
+						}
+					}
+					if s.hub != nil && s.hub.HasActiveNonLANClient(state.Room.ID, activeIDs) {
+						return nil, apperr.Conflict(apperr.ErrRoomHasWANMembers, nil)
+					}
+					downgradedActiveIDs = activeIDs
+				}
+				state.Room.NetworkMode = nm
+			}
 		}
 		if input.ClearPasscode {
 			state.Room.PasscodeHash = ""
@@ -555,6 +640,9 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 		return PublicRoomSnapshot{}, err
 	}
 
+	if downgradedActiveIDs != nil && s.hub != nil {
+		s.hub.CloseNonActiveMembers(newState.Room.ID, downgradedActiveIDs)
+	}
 	s.syncAndBroadcastState(ctx, newState, nil)
 	viewer := findViewerMember(newState.Members, caller, "")
 	return s.buildPublicSnapshot(ctx, newState, viewer), nil
@@ -566,6 +654,9 @@ func (s *Service) LockRoom(ctx context.Context, caller *contracts.Principal, roo
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"resource": "room"})
+		}
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
 		}
 		if input.IsLocked != nil {
 			state.Room.IsLocked = *input.IsLocked
@@ -599,6 +690,9 @@ func (s *Service) KickMember(ctx context.Context, caller *contracts.Principal, r
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"resource": "room"})
+		}
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
 		}
 		idx := findMemberIndexByID(state.Members, targetMemberID)
 		if idx < 0 {
@@ -654,6 +748,9 @@ func (s *Service) LeaveRoom(ctx context.Context, caller *contracts.Principal, ro
 	if err != nil {
 		return err
 	}
+	if err := ensureRoomLANAccess(ctx, preState.Room); err != nil {
+		return err
+	}
 	eligibleHosts := make(map[uuid.UUID]bool)
 	if policy, err := s.sys.Capabilities(ctx); err == nil {
 		for _, m := range preState.Members {
@@ -674,6 +771,9 @@ func (s *Service) LeaveRoom(ctx context.Context, caller *contracts.Principal, ro
 	)
 
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		idx := findMemberIndexForPrincipalOrToken(state.Members, caller, memberToken)
 		if idx < 0 || state.Members[idx].Status != MemberStatusActive {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"resource": "room_member"})
@@ -742,6 +842,9 @@ func (s *Service) LeaveRoom(ctx context.Context, caller *contracts.Principal, ro
 		return err
 	}
 
+	if s.hub != nil {
+		s.hub.CloseMember(roomID, leftMember.ID)
+	}
 	s.broker.MarkDisconnected(roomID, leftMember.ID, now)
 	s.broker.Publish(ctx, WSEnvelope{
 		Event:      EventMemberLeft,
@@ -768,6 +871,9 @@ func (s *Service) ManageTeams(ctx context.Context, caller *contracts.Principal, 
 	var bulkReassigned []RoomMemberRecord
 
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		if state.Room.Status != RoomStatusWaiting {
 			return nil, apperr.Conflict(apperr.ErrConflict, map[string]any{"reason": "teams_frozen_after_start"})
 		}
@@ -968,6 +1074,9 @@ func (s *Service) GetResult(ctx context.Context, caller *contracts.Principal, ro
 	if err != nil {
 		return RoomResultDetail{}, err
 	}
+	if err := ensureRoomLANAccess(ctx, loaded.Room); err != nil {
+		return RoomResultDetail{}, err
+	}
 
 	viewer := findViewerMember(loaded.Members, caller, memberToken)
 	isAdmin := caller != nil && caller.Role == contracts.RoleAdmin
@@ -1031,7 +1140,7 @@ func (s *Service) syncAndBroadcastState(ctx context.Context, state HotRoomState,
 }
 
 func (s *Service) buildPublicPreview(state HotRoomState) PublicRoomSnapshot {
-	netInfo := s.buildNetworkInfo(state.Room.Code)
+	netInfo := s.buildNetworkInfo(state.Room)
 	return PublicRoomSnapshot{
 		ServerTime:        s.clock.Now().UTC(),
 		Room:              state.Room,
@@ -1058,7 +1167,7 @@ func (s *Service) buildPublicSnapshot(ctx context.Context, state HotRoomState, v
 		}
 		viewerCopy = &vc
 	}
-	netInfo := s.buildNetworkInfo(state.Room.Code)
+	netInfo := s.buildNetworkInfo(state.Room)
 	snap := PublicRoomSnapshot{
 		ServerTime:        s.clock.Now().UTC(),
 		Room:              state.Room,
@@ -1126,12 +1235,20 @@ func (s *Service) buildPublicSnapshot(ctx context.Context, state HotRoomState, v
 	return snap
 }
 
-func (s *Service) buildNetworkInfo(code string) NetworkJoinInfo {
+func (s *Service) buildNetworkInfo(rm RoomRecord) NetworkJoinInfo {
 	if s.sys == nil {
-		return ComputeJoinInfo(NetworkModeLAN, "", "", 80, true, code)
+		return ComputeRoomJoinInfo(rm.NetworkMode, "", "", "", 80, rm.NetworkMode == NetworkModeLAN, rm.Code)
 	}
 	info := s.sys.NetworkInfo()
-	return ComputeJoinInfo(info.NetworkMode, info.JoinBaseURL, info.HostIP, info.Port, info.NeedsHostIPConfirmation, code)
+	lanBase := info.LANBaseURL
+	if lanBase == "" && info.NetworkMode == NetworkModeLAN {
+		lanBase = info.JoinBaseURL
+	}
+	pubBase := info.PublicBaseURL
+	if pubBase == "" && info.NetworkMode == NetworkModePublic {
+		pubBase = info.JoinBaseURL
+	}
+	return ComputeRoomJoinInfo(rm.NetworkMode, lanBase, pubBase, info.HostIP, info.Port, info.NeedsHostIPConfirmation, rm.Code)
 }
 
 func generateUniqueRoomCode(ctx context.Context, repo Repository) (string, error) {

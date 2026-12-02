@@ -15,9 +15,11 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/system"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
 type memQuizLoader struct {
@@ -78,12 +80,16 @@ func cloneHotState(st room.HotRoomState) room.HotRoomState {
 	return out
 }
 
-func (r *memRoomRepo) ListOpenRooms(_ context.Context, callerUserID *uuid.UUID, _ room.RoomDirectoryFilter) (room.RoomDirectoryResult, error) {
+func (r *memRoomRepo) ListOpenRooms(_ context.Context, callerUserID *uuid.UUID, filter room.RoomDirectoryFilter) (room.RoomDirectoryResult, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	wanOnly := filter.PrivateLANOnly != nil && !*filter.PrivateLANOnly
 	var items []room.RoomDirectoryItem
 	for _, st := range r.rooms {
 		if st.Room.Status != room.RoomStatusWaiting && st.Room.Status != room.RoomStatusPlaying {
+			continue
+		}
+		if wanOnly && st.Room.NetworkMode != room.NetworkModePublic {
 			continue
 		}
 		if st.Room.IsLocked || (st.Room.Status == room.RoomStatusPlaying && !st.Room.AllowLateJoin) {
@@ -115,6 +121,7 @@ func (r *memRoomRepo) ListOpenRooms(_ context.Context, callerUserID *uuid.UUID, 
 			QuizID:        st.Room.QuizID,
 			QuizTitle:     st.Room.QuizTitle,
 			Mode:          st.Room.Mode,
+			NetworkMode:   st.Room.NetworkMode,
 			HostName:      hostName,
 			Status:        st.Room.Status,
 			MemberCount:   cnt,
@@ -846,5 +853,254 @@ func TestRoomService_AuditRegressions_ResultGuard_LiveQuiz30sPacing_1v1Referee_C
 	snapAfterFilter, _ := svc.GetRoom(ctx, host, cons.Room.Room.Code, cons.MemberToken)
 	if snapAfterFilter.Teams[0].Score != 0 {
 		t.Fatalf("offline teammate's stale draft falsely scored/locked team answer: %+v", snapAfterFilter.Teams[0])
+	}
+}
+
+func TestHybridLANWANGates_AndDowngradeGuard(t *testing.T) {
+	svc, _, sys, _, _, hub, quizID, host := newTestRoomEnvWithHub(t)
+	sys.net = system.NetworkInfo{
+		NetworkMode:   config.NetworkModeHybrid,
+		JoinBaseURL:   "https://quiz.cobham.dev",
+		WANEnabled:    true,
+		LANBaseURL:    "http://192.168.1.50",
+		PublicBaseURL: "https://quiz.cobham.dev",
+		HostIP:        "192.168.1.50",
+		Port:          80,
+	}
+	lanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "192.168.1.50", IsPrivateLAN: true})
+	wanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "203.0.113.5", IsPrivateLAN: false})
+
+	assertCode := func(err error, wantCode string) {
+		t.Helper()
+		var ae *apperr.AppError
+		if !errors.As(err, &ae) || ae.Code != wantCode {
+			t.Fatalf("expected error %s, got %v", wantCode, err)
+		}
+	}
+
+	// 1. Default in hybrid is LAN-only; WAN host cannot create LAN-only room.
+	if _, err := svc.CreateRoom(wanCtx, host, room.CreateRoomInput{QuizID: quizID, Mode: room.ModeSpeedRace}); err == nil {
+		t.Fatal("expected WAN host creating LAN-only room to fail")
+	} else {
+		assertCode(err, apperr.ErrRoomLANOnly)
+	}
+
+	lanRoom, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{QuizID: quizID, Mode: room.ModeSpeedRace})
+	if err != nil {
+		t.Fatalf("CreateRoom lan in hybrid: %v", err)
+	}
+	if lanRoom.Room.Room.NetworkMode != room.NetworkModeLAN || lanRoom.Room.NetworkInfo.LANJoinURL != "http://192.168.1.50/rooms/"+lanRoom.Room.Room.Code {
+		t.Fatalf("unexpected lan room network info: %+v", lanRoom.Room.NetworkInfo)
+	}
+
+	// WAN clients cannot preview, join, list, or leave LAN room.
+	if _, err := svc.GetRoom(wanCtx, nil, lanRoom.Room.Room.Code, ""); err == nil {
+		t.Fatal("expected WAN GetRoom blocked on LAN room")
+	} else {
+		assertCode(err, apperr.ErrRoomLANOnly)
+	}
+	if _, err := svc.JoinRoom(wanCtx, nil, room.JoinRoomInput{Code: lanRoom.Room.Room.Code, Nickname: "WanSpy"}); err == nil {
+		t.Fatal("expected WAN JoinRoom blocked on LAN room")
+	} else {
+		assertCode(err, apperr.ErrRoomLANOnly)
+	}
+
+	// 2. Host toggles waiting room to public (WAN+LAN enabled), WAN guest joins, 1b blocks downgrade until kicked!
+	pubMode := room.NetworkModePublic
+	updated, err := svc.UpdateRoom(lanCtx, host, lanRoom.Room.Room.ID, room.UpdateRoomInput{NetworkMode: &pubMode})
+	if err != nil {
+		t.Fatalf("UpdateRoom lan -> public failed: %v", err)
+	}
+	if updated.NetworkInfo.PublicJoinURL != "https://quiz.cobham.dev/rooms/"+lanRoom.Room.Room.Code ||
+		updated.NetworkInfo.LANJoinURL != "http://192.168.1.50/rooms/"+lanRoom.Room.Room.Code {
+		t.Fatalf("expected dual WAN/LAN QR URLs on public room, got %+v", updated.NetworkInfo)
+	}
+
+	wanGuest, err := svc.JoinRoom(wanCtx, nil, room.JoinRoomInput{Code: lanRoom.Room.Room.Code, Nickname: "WanGuest"})
+	if err != nil {
+		t.Fatalf("WAN JoinRoom on public room failed: %v", err)
+	}
+	lanMode := room.NetworkModeLAN
+	if _, err := svc.UpdateRoom(lanCtx, host, lanRoom.Room.Room.ID, room.UpdateRoomInput{NetworkMode: &lanMode}); err == nil {
+		t.Fatal("expected 1b conflict when downgrading public -> lan with active WAN member")
+	} else {
+		assertCode(err, apperr.ErrRoomHasWANMembers)
+	}
+
+	// Once WAN member is kicked (and no non-LAN sockets in hub), downgrade succeeds!
+	if _, err := svc.KickMember(lanCtx, host, lanRoom.Room.Room.ID, wanGuest.Member.ID); err != nil {
+		t.Fatalf("KickMember failed: %v", err)
+	}
+	if hub.HasNonLANClient(lanRoom.Room.Room.ID) {
+		t.Fatal("expected zero non-LAN sockets after member removal")
+	}
+	if downgraded, err := svc.UpdateRoom(lanCtx, host, lanRoom.Room.Room.ID, room.UpdateRoomInput{NetworkMode: &lanMode}); err != nil || downgraded.Room.NetworkMode != room.NetworkModeLAN {
+		t.Fatalf("expected downgrade public -> lan to succeed after kicking WAN member, err=%v", err)
+	}
+
+	// 3. Strict public mode rejects networkMode="lan".
+	sys.net = system.NetworkInfo{
+		NetworkMode:   config.NetworkModePublic,
+		JoinBaseURL:   "https://quiz.cobham.dev",
+		WANEnabled:    true,
+		PublicBaseURL: "https://quiz.cobham.dev",
+	}
+	if _, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{
+		QuizID:      quizID,
+		Mode:        room.ModeSpeedRace,
+		NetworkMode: room.NetworkModeLAN,
+	}); err == nil {
+		t.Fatal("expected strict public runtime to reject networkMode=lan")
+	} else {
+		assertCode(err, apperr.ErrValidation)
+	}
+}
+
+func TestAdminAllowWanToggle_CreateGateOnly(t *testing.T) {
+	svc, _, sys, _, _, _, quizID, host := newTestRoomEnvWithHub(t)
+	sys.net = system.NetworkInfo{
+		NetworkMode:   config.NetworkModeHybrid,
+		JoinBaseURL:   "https://quiz.cobham.dev",
+		WANEnabled:    true,
+		LANBaseURL:    "http://192.168.1.50",
+		PublicBaseURL: "https://quiz.cobham.dev",
+	}
+	lanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "192.168.1.50", IsPrivateLAN: true})
+	wanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "203.0.113.5", IsPrivateLAN: false})
+
+	assertCode := func(err error, wantCode string) {
+		t.Helper()
+		var ae *apperr.AppError
+		if !errors.As(err, &ae) || ae.Code != wantCode {
+			t.Fatalf("expected %s, got %v", wantCode, err)
+		}
+	}
+
+	// Open a public room BEFORE admin turns off allow_wan_rooms.
+	pubCreated, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{
+		QuizID:      quizID,
+		Mode:        room.ModeSpeedRace,
+		NetworkMode: room.NetworkModePublic,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom public before toggle failed: %v", err)
+	}
+	lanCreated, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{
+		QuizID:      quizID,
+		Mode:        room.ModeSpeedRace,
+		NetworkMode: room.NetworkModeLAN,
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom lan failed: %v", err)
+	}
+
+	// Admin flips allow_wan_rooms = false: blocks NEW public rooms and lan -> public upgrade, while pre-existing public room still works!
+	sys.policy.AllowWanRooms = false
+	if _, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{
+		QuizID:      quizID,
+		Mode:        room.ModeSpeedRace,
+		NetworkMode: room.NetworkModePublic,
+	}); err == nil {
+		t.Fatal("expected new public room rejected when AllowWanRooms=false")
+	} else {
+		assertCode(err, apperr.ErrRoomWANDisabled)
+	}
+
+	pubMode := room.NetworkModePublic
+	if _, err := svc.UpdateRoom(lanCtx, host, lanCreated.Room.Room.ID, room.UpdateRoomInput{NetworkMode: &pubMode}); err == nil {
+		t.Fatal("expected lan -> public upgrade rejected when AllowWanRooms=false")
+	} else {
+		assertCode(err, apperr.ErrRoomWANDisabled)
+	}
+
+	dir, err := svc.ListOpenRooms(wanCtx, nil, room.RoomDirectoryFilter{Limit: 10})
+	if err != nil || len(dir.Items) != 1 || dir.Items[0].Code != pubCreated.Room.Room.Code {
+		t.Fatalf("expected existing public room still visible on WAN when AllowWanRooms=false, got err=%v dir=%+v", err, dir)
+	}
+	if _, err := svc.JoinRoom(wanCtx, nil, room.JoinRoomInput{Code: pubCreated.Room.Room.Code, Nickname: "LateWan"}); err != nil {
+		t.Fatalf("expected existing public room still joinable from WAN when AllowWanRooms=false: %v", err)
+	}
+}
+
+type postCommitCheckRepo struct {
+	*memRoomRepo
+	onMutateDone func(roomID uuid.UUID, st room.HotRoomState)
+}
+
+func (r *postCommitCheckRepo) MutateRoom(ctx context.Context, roomID uuid.UUID, fn func(state *room.HotRoomState) (*room.RoomMutationPlan, error)) (room.HotRoomState, error) {
+	st, err := r.memRoomRepo.MutateRoom(ctx, roomID, fn)
+	if err == nil && r.onMutateDone != nil {
+		r.onMutateDone(roomID, st)
+	}
+	return st, err
+}
+
+func TestJoinRoom_SetsNetworkClassBeforeMutateRoomReturns(t *testing.T) {
+	hostUserID := uuid.New()
+	quizID := uuid.New()
+	loader := &memQuizLoader{quizzes: map[uuid.UUID]game.QuizSource{
+		quizID: {
+			ID:         quizID,
+			OwnerID:    &hostUserID,
+			Title:      "Race Quiz",
+			Visibility: "public",
+			Status:     "published",
+			Questions: []game.QuizQuestionSource{{
+				ID:           uuid.New(),
+				TopicTitle:   "H",
+				Type:         contracts.QuestionTypeSingleChoice,
+				Content:      json.RawMessage(`{"text":"Q","options":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}`),
+				AnswerSchema: json.RawMessage(`{"correctOptionId":"a"}`),
+				Settings:     contracts.QuestionSettings{Difficulty: "easy", BasePoints: 100, TimeLimit: 20},
+			}},
+		},
+	}}
+	innerRepo := newMemRoomRepo()
+	innerRepo.roles[hostUserID] = contracts.RoleCreator
+	hub := room.NewWSHub(nil)
+	broker := room.NewRealtimeBroker(nil, hub, nil)
+	sys := &stubSystemProvider{
+		policy: contracts.DefaultAccessPolicy(),
+		net: system.NetworkInfo{
+			NetworkMode:   config.NetworkModeHybrid,
+			JoinBaseURL:   "https://quiz.cobham.dev",
+			WANEnabled:    true,
+			LANBaseURL:    "http://192.168.1.50",
+			PublicBaseURL: "https://quiz.cobham.dev",
+		},
+	}
+	clk := clock.NewFixed(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+
+	var wanCheckedOnJoinCommit bool
+	repo := &postCommitCheckRepo{
+		memRoomRepo: innerRepo,
+		onMutateDone: func(roomID uuid.UUID, st room.HotRoomState) {
+			if len(st.Members) >= 2 {
+				broker.EnrichMembers(roomID, st.Members)
+				for _, m := range st.Members {
+					if m.Status == room.MemberStatusActive && m.DisplayName == "RaceWAN" {
+						wanCheckedOnJoinCommit = true
+						if m.IsPrivateLAN() {
+							t.Fatalf("expected WAN member's IsPrivateLAN()=false immediately upon MutateRoom commit")
+						}
+					}
+				}
+			}
+		},
+	}
+	svc := room.NewService(repo, loader, question.NewDefaultRegistry(), sys, broker, hub, clk)
+	host := &contracts.Principal{UserID: hostUserID, Username: "hostmaster", Role: contracts.RoleCreator}
+	lanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "192.168.1.50", IsPrivateLAN: true})
+	wanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "203.0.113.7", IsPrivateLAN: false})
+
+	created, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{QuizID: quizID, Mode: room.ModeSpeedRace, NetworkMode: room.NetworkModePublic})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	if _, err := svc.JoinRoom(wanCtx, nil, room.JoinRoomInput{Code: created.Room.Room.Code, Nickname: "RaceWAN"}); err != nil {
+		t.Fatalf("JoinRoom WAN: %v", err)
+	}
+	if !wanCheckedOnJoinCommit {
+		t.Fatal("expected MutateRoom hook to inspect committed RaceWAN member")
 	}
 }

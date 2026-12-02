@@ -4,10 +4,14 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
 const (
@@ -15,6 +19,15 @@ const (
 	NetworkModeLAN = "lan"
 	// NetworkModePublic configures the server for public HTTPS deployments.
 	NetworkModePublic = "public"
+	// NetworkModeHybrid configures the server for simultaneous LAN and Public WAN room hosting.
+	NetworkModeHybrid = "hybrid"
+
+	// CookieSecureAuto enables Secure cookies on HTTPS requests and omits Secure on plain HTTP LAN requests.
+	CookieSecureAuto = httpx.CookieSecureAuto
+	// CookieSecureAlways forces Secure cookies regardless of scheme.
+	CookieSecureAlways = httpx.CookieSecureTrue
+	// CookieSecureNever disables Secure cookies.
+	CookieSecureNever = httpx.CookieSecureFalse
 
 	defaultDevJWTSecret = "dev-insecure-jwt-secret-change-in-prod"
 )
@@ -34,7 +47,9 @@ type Config struct {
 	JWTAccessTTL           time.Duration
 	JWTRefreshTTL          time.Duration
 	CookieSecure           bool
+	CookieSecureMode       string
 	AllowPrivateLANOrigins bool
+	TrustedProxies         []netip.Prefix
 	LANHostIP              string
 	ProxyPort              int
 	PublicBaseURL          string
@@ -48,22 +63,36 @@ type Config struct {
 // LoadFromEnv reads environment variables, applies network profile defaults, and validates required settings.
 func LoadFromEnv() (Config, error) {
 	mode := strings.ToLower(strings.TrimSpace(getenvDefault("APP_NETWORK_MODE", NetworkModeLAN)))
-	if mode != NetworkModeLAN && mode != NetworkModePublic {
-		return Config{}, fmt.Errorf("invalid APP_NETWORK_MODE %q: must be %q or %q", mode, NetworkModeLAN, NetworkModePublic)
+	if mode != NetworkModeLAN && mode != NetworkModePublic && mode != NetworkModeHybrid {
+		return Config{}, fmt.Errorf("invalid APP_NETWORK_MODE %q: must be %q, %q, or %q", mode, NetworkModeLAN, NetworkModePublic, NetworkModeHybrid)
 	}
 
 	isPublic := mode == NetworkModePublic
+	isHybrid := mode == NetworkModeHybrid
 
-	cookieSecure := false
+	cookieSecure := isPublic
+	cookieSecureMode := CookieSecureNever
 	if isPublic {
-		cookieSecure = true
+		cookieSecureMode = CookieSecureAlways
+	} else if isHybrid {
+		cookieSecureMode = CookieSecureAuto
 	}
 	if rawCookie := strings.TrimSpace(os.Getenv("COOKIE_SECURE")); rawCookie != "" {
-		parsed, err := strconv.ParseBool(rawCookie)
-		if err != nil {
-			return Config{}, fmt.Errorf("invalid COOKIE_SECURE %q: %w", rawCookie, err)
+		if strings.EqualFold(rawCookie, CookieSecureAuto) {
+			cookieSecure = false
+			cookieSecureMode = CookieSecureAuto
+		} else {
+			parsed, err := strconv.ParseBool(rawCookie)
+			if err != nil {
+				return Config{}, fmt.Errorf("invalid COOKIE_SECURE %q: %w", rawCookie, err)
+			}
+			cookieSecure = parsed
+			if parsed {
+				cookieSecureMode = CookieSecureAlways
+			} else {
+				cookieSecureMode = CookieSecureNever
+			}
 		}
-		cookieSecure = parsed
 	}
 
 	accessTTL, err := parseDurationEnv("JWT_ACCESS_TTL", 15*time.Minute)
@@ -93,6 +122,15 @@ func LoadFromEnv() (Config, error) {
 		useSSL = parsed
 	}
 
+	trustedProxies := httpx.DefaultTrustedProxyPrefixes()
+	if rawTrusted := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES")); rawTrusted != "" {
+		parsedProxies, err := httpx.ParseTrustedProxies(rawTrusted)
+		if err != nil {
+			return Config{}, err
+		}
+		trustedProxies = parsedProxies
+	}
+
 	allowedOrigins := splitCSV(os.Getenv("ALLOWED_ORIGINS"))
 	publicBaseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/")
 	jwtSecret := strings.TrimSpace(os.Getenv("JWT_SECRET"))
@@ -101,11 +139,25 @@ func LoadFromEnv() (Config, error) {
 		if publicBaseURL == "" {
 			return Config{}, errors.New("PUBLIC_BASE_URL is required when APP_NETWORK_MODE=public")
 		}
+		if _, err := parseHTTPOrigin(publicBaseURL); err != nil {
+			return Config{}, fmt.Errorf("invalid PUBLIC_BASE_URL %q: %w", publicBaseURL, err)
+		}
 		if len(allowedOrigins) == 0 {
 			return Config{}, errors.New("ALLOWED_ORIGINS is required when APP_NETWORK_MODE=public")
 		}
 		if jwtSecret == "" || jwtSecret == defaultDevJWTSecret || len(jwtSecret) < 32 {
 			return Config{}, errors.New("JWT_SECRET must be at least 32 bytes and non-default when APP_NETWORK_MODE=public")
+		}
+	} else if isHybrid && publicBaseURL != "" {
+		derivedOrigin, err := parseHTTPOrigin(publicBaseURL)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid PUBLIC_BASE_URL %q: %w", publicBaseURL, err)
+		}
+		if jwtSecret == "" || jwtSecret == defaultDevJWTSecret || len(jwtSecret) < 32 {
+			return Config{}, errors.New("JWT_SECRET must be at least 32 bytes and non-default when hybrid has PUBLIC_BASE_URL configured")
+		}
+		if len(allowedOrigins) == 0 {
+			allowedOrigins = []string{derivedOrigin}
 		}
 	} else if jwtSecret == "" {
 		jwtSecret = defaultDevJWTSecret
@@ -125,7 +177,9 @@ func LoadFromEnv() (Config, error) {
 		JWTAccessTTL:           accessTTL,
 		JWTRefreshTTL:          refreshTTL,
 		CookieSecure:           cookieSecure,
+		CookieSecureMode:       cookieSecureMode,
 		AllowPrivateLANOrigins: !isPublic,
+		TrustedProxies:         trustedProxies,
 		LANHostIP:              strings.TrimSpace(os.Getenv("LAN_HOST_IP")),
 		ProxyPort:              proxyPort,
 		PublicBaseURL:          publicBaseURL,
@@ -137,6 +191,18 @@ func LoadFromEnv() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func parseHTTPOrigin(rawURL string) (string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
+	}
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	if (scheme != "http" && scheme != "https") || strings.TrimSpace(u.Host) == "" {
+		return "", errors.New("must be an http or https URL with host")
+	}
+	return scheme + "://" + u.Host, nil
 }
 
 func getenvDefault(key, fallback string) string {

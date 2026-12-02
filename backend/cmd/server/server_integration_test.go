@@ -30,6 +30,7 @@ import (
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/httpx"
 )
 
 func setupIntegrationServer(t *testing.T) (http.Handler, *goredis.Client, *clock.FixedClock) {
@@ -74,7 +75,16 @@ func setupIntegrationServer(t *testing.T) (http.Handler, *goredis.Client, *clock
 	return router, rdb, clk
 }
 
-func doJSONRequest(t *testing.T, handler http.Handler, method, path string, body any, bearer string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+func doJSONRequestFrom(
+	t *testing.T,
+	handler http.Handler,
+	remoteAddr string,
+	headers map[string]string,
+	method, path string,
+	body any,
+	bearer string,
+	cookies ...*http.Cookie,
+) *httptest.ResponseRecorder {
 	t.Helper()
 	var buf bytes.Buffer
 	if body != nil {
@@ -83,7 +93,15 @@ func doJSONRequest(t *testing.T, handler http.Handler, method, path string, body
 		}
 	}
 	req := httptest.NewRequest(method, path, &buf)
+	if remoteAddr != "" {
+		req.RemoteAddr = remoteAddr
+	} else {
+		req.RemoteAddr = "127.0.0.1:12345"
+	}
 	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
 	if bearer != "" {
 		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
@@ -93,6 +111,11 @@ func doJSONRequest(t *testing.T, handler http.Handler, method, path string, body
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	return rec
+}
+
+func doJSONRequest(t *testing.T, handler http.Handler, method, path string, body any, bearer string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+	return doJSONRequestFrom(t, handler, "127.0.0.1:12345", nil, method, path, body, bearer, cookies...)
 }
 
 func loginAs(t *testing.T, handler http.Handler, identifier, password string) (string, []*http.Cookie, string) {
@@ -1161,5 +1184,145 @@ func TestPhase4MultiplayerRoomsAndRealWebSocketE2E(t *testing.T) {
 	rstRec := doJSONRequest(t, router, http.MethodPost, "/api/v1/rooms/"+crEnv.Room.Room.ID+"/reset", map[string]any{}, adminToken)
 	if rstRec.Code != http.StatusOK || !bytes.Contains(rstRec.Body.Bytes(), []byte(`"status":"waiting"`)) {
 		t.Fatalf("reset room failed (%d): %s", rstRec.Code, rstRec.Body.String())
+	}
+}
+
+func TestHybridModeEndToEnd_IPGatesAndDynamicCookies(t *testing.T) {
+	pool, _ := testdb.Setup(t, true)
+	ctx := context.Background()
+	q := database.NewQueries(pool)
+	if _, err := seed.Run(ctx, q); err != nil {
+		t.Fatalf("seed.Run: %v", err)
+	}
+	if err := auth.EnsureBootstrapAdmin(ctx, q, "admin@cobham.local", "admin", "AdminPass123!"); err != nil {
+		t.Fatalf("EnsureBootstrapAdmin: %v", err)
+	}
+
+	cfg := config.Config{
+		NetworkMode:            config.NetworkModeHybrid,
+		JWTSecret:              "hybrid-integration-secret-at-least-32-bytes",
+		JWTAccessTTL:           15 * time.Minute,
+		JWTRefreshTTL:          7 * 24 * time.Hour,
+		CookieSecure:           false,
+		CookieSecureMode:       config.CookieSecureAuto,
+		AllowPrivateLANOrigins: true,
+		TrustedProxies:         httpx.DefaultTrustedProxyPrefixes(),
+		LANHostIP:              "192.168.1.252",
+		ProxyPort:              80,
+		PublicBaseURL:          "https://quiz.cobham.dev",
+		AllowedOrigins:         []string{"https://quiz.cobham.dev"},
+		LogLevel:               "error",
+	}
+	router := server.NewRouter(cfg, logger.New("error"), pool, nil, clock.RealClock{})
+
+	// 1. Dynamic Secure cookies: HTTPS WAN through Docker bridge sets Secure; HTTP LAN omits Secure!
+	httpsLogin := doJSONRequestFrom(t, router, "172.18.0.2:443", map[string]string{
+		"X-Forwarded-For":   "203.0.113.10",
+		"X-Forwarded-Proto": "https",
+	}, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"identifier": "admin",
+		"password":   "AdminPass123!",
+	}, "")
+	if httpsLogin.Code != http.StatusOK || !strings.Contains(httpsLogin.Header().Get("Set-Cookie"), "Secure") {
+		t.Fatalf("expected Secure cookie for trusted X-Forwarded-Proto=https in hybrid, code=%d cookie=%q", httpsLogin.Code, httpsLogin.Header().Get("Set-Cookie"))
+	}
+
+	httpLanLogin := doJSONRequestFrom(t, router, "172.18.0.2:80", map[string]string{
+		"X-Forwarded-For":   "192.168.1.50",
+		"X-Forwarded-Proto": "http",
+	}, http.MethodPost, "/api/v1/auth/login", map[string]string{
+		"identifier": "admin",
+		"password":   "AdminPass123!",
+	}, "")
+	if httpLanLogin.Code != http.StatusOK || strings.Contains(httpLanLogin.Header().Get("Set-Cookie"), "Secure") {
+		t.Fatalf("expected non-Secure cookie for plain HTTP LAN in hybrid, code=%d cookie=%q", httpLanLogin.Code, httpLanLogin.Header().Get("Set-Cookie"))
+	}
+	var adminAuth struct {
+		AccessToken string `json:"accessToken"`
+	}
+	_ = json.Unmarshal(httpLanLogin.Body.Bytes(), &adminAuth)
+
+	// Publish one quiz cleanly
+	qzRec := doJSONRequestFrom(t, router, "192.168.1.50:5000", nil, http.MethodPost, "/api/v1/quizzes", map[string]any{
+		"categorySlug": "study",
+		"title":        "Hybrid Gate Quiz",
+		"visibility":   "public",
+	}, adminAuth.AccessToken)
+	if qzRec.Code != http.StatusCreated {
+		t.Fatalf("create quiz failed (%d): %s", qzRec.Code, qzRec.Body.String())
+	}
+	var qzEnv struct {
+		Quiz struct {
+			ID string `json:"id"`
+		} `json:"quiz"`
+	}
+	_ = json.Unmarshal(qzRec.Body.Bytes(), &qzEnv)
+	qAddRec := doJSONRequestFrom(t, router, "192.168.1.50:5000", nil, http.MethodPost, "/api/v1/quizzes/"+qzEnv.Quiz.ID+"/questions", map[string]any{
+		"type":         contracts.QuestionTypeTrueFalse,
+		"content":      map[string]any{"text": "1+1=2?"},
+		"answerSchema": map[string]any{"correctValue": true},
+		"settings":     map[string]any{"difficulty": "easy", "basePoints": 100},
+	}, adminAuth.AccessToken)
+	if qAddRec.Code != http.StatusCreated {
+		t.Fatalf("add question failed (%d): %s", qAddRec.Code, qAddRec.Body.String())
+	}
+	pubRec := doJSONRequestFrom(t, router, "192.168.1.50:5000", nil, http.MethodPost, "/api/v1/quizzes/"+qzEnv.Quiz.ID+"/publish", nil, adminAuth.AccessToken)
+	if pubRec.Code != http.StatusOK {
+		t.Fatalf("publish quiz failed (%d): %s", pubRec.Code, pubRec.Body.String())
+	}
+
+	// Create 1 LAN-only room and 1 WAN-enabled room from LAN Host
+	lanRoomRec := doJSONRequestFrom(t, router, "192.168.1.50:5000", nil, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"quizId":      qzEnv.Quiz.ID,
+		"mode":        "speed_race",
+		"networkMode": "lan",
+	}, adminAuth.AccessToken)
+	if lanRoomRec.Code != http.StatusCreated {
+		t.Fatalf("create LAN room failed (%d): %s", lanRoomRec.Code, lanRoomRec.Body.String())
+	}
+	wanRoomRec := doJSONRequestFrom(t, router, "192.168.1.50:5000", nil, http.MethodPost, "/api/v1/rooms", map[string]any{
+		"quizId":      qzEnv.Quiz.ID,
+		"mode":        "speed_race",
+		"networkMode": "public",
+	}, adminAuth.AccessToken)
+	if wanRoomRec.Code != http.StatusCreated {
+		t.Fatalf("create WAN room failed (%d): %s", wanRoomRec.Code, wanRoomRec.Body.String())
+	}
+	var lanCodeEnv, wanCodeEnv struct {
+		Room struct {
+			Room struct {
+				Code string `json:"code"`
+			} `json:"room"`
+		} `json:"room"`
+	}
+	_ = json.Unmarshal(lanRoomRec.Body.Bytes(), &lanCodeEnv)
+	_ = json.Unmarshal(wanRoomRec.Body.Bytes(), &wanCodeEnv)
+
+	// Spoofed WAN request via trusted bridge (192.168.1.99, 203.0.113.55) sees ONLY WAN room in GET /rooms and gets 403 ERR_ROOM_LAN_ONLY on LAN room!
+	wanDir := doJSONRequestFrom(t, router, "172.18.0.2:80", map[string]string{
+		"X-Forwarded-For": "192.168.1.99, 203.0.113.55",
+	}, http.MethodGet, "/api/v1/rooms", nil, "")
+	if wanDir.Code != http.StatusOK || bytes.Contains(wanDir.Body.Bytes(), []byte(lanCodeEnv.Room.Room.Code)) || !bytes.Contains(wanDir.Body.Bytes(), []byte(wanCodeEnv.Room.Room.Code)) {
+		t.Fatalf("WAN directory mismatch (%d): %s", wanDir.Code, wanDir.Body.String())
+	}
+	wanLanJoin := doJSONRequestFrom(t, router, "172.18.0.2:80", map[string]string{
+		"X-Forwarded-For": "192.168.1.99, 203.0.113.55",
+	}, http.MethodPost, "/api/v1/rooms/join", map[string]string{
+		"code":     lanCodeEnv.Room.Room.Code,
+		"nickname": "Spoofer",
+	}, "")
+	if wanLanJoin.Code != http.StatusForbidden || !bytes.Contains(wanLanJoin.Body.Bytes(), []byte(apperr.ErrRoomLANOnly)) {
+		t.Fatalf("expected 403 ERR_ROOM_LAN_ONLY on spoofed WAN join, got %d: %s", wanLanJoin.Code, wanLanJoin.Body.String())
+	}
+
+	// Real LAN client joins LAN room cleanly!
+	lanJoin := doJSONRequestFrom(t, router, "172.18.0.2:80", map[string]string{
+		"X-Forwarded-For": "192.168.1.77",
+	}, http.MethodPost, "/api/v1/rooms/join", map[string]string{
+		"code":     lanCodeEnv.Room.Room.Code,
+		"nickname": "LanStudent",
+	}, "")
+	if lanJoin.Code != http.StatusOK {
+		t.Fatalf("expected real LAN client to join LAN room, got %d: %s", lanJoin.Code, lanJoin.Body.String())
 	}
 }

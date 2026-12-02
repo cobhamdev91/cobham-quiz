@@ -105,13 +105,22 @@ func (s *Service) InvalidatePolicyCache(ctx context.Context) error {
 	return nil
 }
 
-// NetworkInfo computes the LAN or Public join base URL and flags Docker bridge fallback when needed.
+// NetworkInfo computes LAN/Public/Hybrid join base URLs and flags Docker bridge fallback when needed.
 func (s *Service) NetworkInfo() NetworkInfo {
+	return s.NetworkInfoForClient(true)
+}
+
+// NetworkInfoForClient returns network discovery metadata annotated with whether the requesting client is inside LAN.
+func (s *Service) NetworkInfoForClient(isPrivateLAN bool) NetworkInfo {
 	if s.cfg.NetworkMode == config.NetworkModePublic {
+		pubBase := strings.TrimRight(s.cfg.PublicBaseURL, "/")
 		return NetworkInfo{
 			NetworkMode:             config.NetworkModePublic,
-			JoinBaseURL:             strings.TrimRight(s.cfg.PublicBaseURL, "/"),
+			JoinBaseURL:             pubBase,
 			NeedsHostIPConfirmation: false,
+			WANEnabled:              true,
+			ClientIsPrivateLAN:      isPrivateLAN,
+			PublicBaseURL:           pubBase,
 		}
 	}
 
@@ -120,37 +129,56 @@ func (s *Service) NetworkInfo() NetworkInfo {
 		port = 80
 	}
 
-	if hostIP := strings.TrimSpace(s.cfg.LANHostIP); hostIP != "" {
-		return NetworkInfo{
-			NetworkMode:             config.NetworkModeLAN,
-			JoinBaseURL:             formatHTTPJoinURL(hostIP, port),
-			NeedsHostIPConfirmation: false,
-			HostIP:                  hostIP,
-			Port:                    port,
+	lanHostIP := strings.TrimSpace(s.cfg.LANHostIP)
+	lanBaseURL := ""
+	needsHostConfirm := false
+	if lanHostIP != "" {
+		lanBaseURL = formatHTTPJoinURL(lanHostIP, port)
+	} else {
+		ips, err := s.addrProvider()
+		if err == nil {
+			for _, ip := range ips {
+				if isUsableLANIPv4(ip) {
+					lanHostIP = ip.String()
+					lanBaseURL = formatHTTPJoinURL(lanHostIP, port)
+					break
+				}
+			}
+		}
+		if lanBaseURL == "" {
+			needsHostConfirm = true
 		}
 	}
 
-	ips, err := s.addrProvider()
-	if err == nil {
-		for _, ip := range ips {
-			if isUsableLANIPv4(ip) {
-				ipStr := ip.String()
-				return NetworkInfo{
-					NetworkMode:             config.NetworkModeLAN,
-					JoinBaseURL:             formatHTTPJoinURL(ipStr, port),
-					NeedsHostIPConfirmation: false,
-					HostIP:                  ipStr,
-					Port:                    port,
-				}
-			}
+	if s.cfg.NetworkMode == config.NetworkModeHybrid {
+		pubBase := strings.TrimRight(s.cfg.PublicBaseURL, "/")
+		wanEnabled := pubBase != ""
+		joinBase := lanBaseURL
+		if pubBase != "" {
+			joinBase = pubBase
+		}
+		return NetworkInfo{
+			NetworkMode:             config.NetworkModeHybrid,
+			JoinBaseURL:             joinBase,
+			NeedsHostIPConfirmation: needsHostConfirm,
+			HostIP:                  lanHostIP,
+			Port:                    port,
+			WANEnabled:              wanEnabled,
+			ClientIsPrivateLAN:      isPrivateLAN,
+			LANBaseURL:              lanBaseURL,
+			PublicBaseURL:           pubBase,
 		}
 	}
 
 	return NetworkInfo{
 		NetworkMode:             config.NetworkModeLAN,
-		JoinBaseURL:             "",
-		NeedsHostIPConfirmation: true,
+		JoinBaseURL:             lanBaseURL,
+		NeedsHostIPConfirmation: needsHostConfirm,
+		HostIP:                  lanHostIP,
 		Port:                    port,
+		WANEnabled:              false,
+		ClientIsPrivateLAN:      isPrivateLAN,
+		LANBaseURL:              lanBaseURL,
 	}
 }
 
