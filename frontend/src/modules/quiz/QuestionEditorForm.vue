@@ -72,10 +72,10 @@ function handleSubmit(): void {
 
 <template>
   <form data-test="question-form" class="cb-panel p-5" @submit.prevent="handleSubmit">
-    <div class="grid gap-5 xl:grid-cols-12 xl:items-start">
-      <div class="space-y-5 xl:col-span-8">
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div>
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-12 xl:items-start">
+      <div class="min-w-0 space-y-5 xl:col-span-8">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div class="min-w-0">
             <label for="q-type" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
               {{ t('builder.questionTypeLabel') }}
             </label>
@@ -92,7 +92,7 @@ function handleSubmit(): void {
             </select>
           </div>
 
-          <div>
+          <div class="min-w-0">
             <label for="q-topic" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
               {{ t('builder.questionTopicLabel') }}
             </label>
@@ -193,7 +193,7 @@ function handleSubmit(): void {
 
       <div
         data-testid="builder-settings-panel"
-        class="xl:sticky xl:top-0 xl:col-span-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:border-l-2 xl:border-[var(--cb-px-border-steel)] xl:pl-5 xl:pr-1"
+        class="min-w-0 xl:sticky xl:top-0 xl:col-span-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:border-l-2 xl:border-[var(--cb-px-border-steel)] xl:pl-5 xl:pr-1"
       >
         <QuestionSettingsPanel
           :question-id="draft.questionId"

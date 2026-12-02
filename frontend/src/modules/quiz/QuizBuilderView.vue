@@ -312,12 +312,15 @@ onMounted(() => {
       </div>
 
       <!-- 3-Pane Responsive Studio Layout -->
-      <div class="grid min-h-0 flex-1 gap-5 lg:grid-cols-12 lg:overflow-hidden">
+      <div
+        data-testid="builder-studio-grid"
+        class="grid min-h-0 flex-1 grid-cols-1 gap-5 lg:grid-cols-12 lg:overflow-hidden"
+      >
         <!-- Left Rail: Topics & Ordered Question Navigator -->
         <div
           v-if="activeQuizId"
           data-testid="builder-left-rail"
-          class="flex min-h-0 flex-col gap-4 lg:col-span-4 lg:h-full lg:overflow-hidden xl:col-span-3"
+          class="flex min-h-0 min-w-0 flex-col gap-4 lg:col-span-4 lg:h-full lg:overflow-hidden xl:col-span-3"
         >
           <TopicManagerPanel
             :topics="editorQuiz?.topics ?? []"
@@ -339,7 +342,7 @@ onMounted(() => {
         <!-- Center/Right Canvas: Question Form & Quiz Metadata -->
         <div
           data-testid="builder-main-canvas"
-          class="min-h-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1"
+          class="min-h-0 min-w-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1"
           :class="activeQuizId ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12'"
         >
           <form
@@ -351,8 +354,8 @@ onMounted(() => {
               {{ t('builder.metaSectionTitle') }}
             </h2>
 
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div class="sm:col-span-2">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div class="min-w-0 sm:col-span-2">
                 <label for="meta-title" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
                   {{ t('builder.titleLabel') }}
                 </label>
@@ -367,7 +370,7 @@ onMounted(() => {
                 />
               </div>
 
-              <div>
+              <div class="min-w-0">
                 <label for="meta-cat" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
                   {{ t('builder.categoryLabel') }}
                 </label>
@@ -383,7 +386,7 @@ onMounted(() => {
                 </select>
               </div>
 
-              <div>
+              <div class="min-w-0">
                 <label for="meta-vis" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
                   {{ t('builder.visibilityLabel') }}
                 </label>
@@ -395,14 +398,14 @@ onMounted(() => {
               </div>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2">
-              <div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="min-w-0">
                 <label for="meta-desc" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
                   {{ t('builder.descLabel') }}
                 </label>
                 <input id="meta-desc" v-model="metaForm.description" type="text" class="cb-input" />
               </div>
-              <div>
+              <div class="min-w-0">
                 <label for="meta-tags" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
                   {{ t('builder.tagsLabel') }}
                 </label>

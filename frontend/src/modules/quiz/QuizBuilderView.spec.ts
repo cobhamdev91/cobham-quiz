@@ -312,10 +312,17 @@ describe('QuizBuilderView', () => {
     const wrapper = mount(QuizBuilderView, { global: { plugins: [router] } })
     await flushPromises()
 
-    expect(wrapper.get('[data-testid="builder-left-rail"]').classes()).toContain('lg:overflow-hidden')
+    expect(wrapper.get('[data-testid="builder-studio-grid"]').classes()).toContain('grid-cols-1')
+    expect(wrapper.get('[data-testid="builder-left-rail"]').classes()).toEqual(
+      expect.arrayContaining(['min-w-0', 'lg:overflow-hidden']),
+    )
     expect(wrapper.get('[data-testid="builder-question-list"]').classes()).toContain('overflow-y-auto')
-    expect(wrapper.get('[data-testid="builder-main-canvas"]').classes()).toContain('lg:overflow-y-auto')
-    expect(wrapper.get('[data-testid="builder-settings-panel"]').classes()).toContain('xl:overflow-y-auto')
+    expect(wrapper.get('[data-testid="builder-main-canvas"]').classes()).toEqual(
+      expect.arrayContaining(['min-w-0', 'lg:overflow-y-auto']),
+    )
+    expect(wrapper.get('[data-testid="builder-settings-panel"]').classes()).toEqual(
+      expect.arrayContaining(['min-w-0', 'xl:overflow-y-auto']),
+    )
 
     await wrapper.find('[data-test="topic-title-input"]').setValue('Restricted')
     await wrapper.find('[data-test="topic-form"]').trigger('submit.prevent')

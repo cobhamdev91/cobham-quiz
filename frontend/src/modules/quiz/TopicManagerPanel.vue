@@ -25,7 +25,7 @@ function handleAdd(): void {
 </script>
 
 <template>
-  <section class="cb-panel shrink-0 space-y-3 p-4">
+  <section class="cb-panel min-w-0 shrink-0 space-y-3 p-4">
     <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
       {{ t('builder.topicsTitle') }}
     </h2>
@@ -54,12 +54,12 @@ function handleAdd(): void {
       <li
         v-for="tp in topics"
         :key="tp.id"
-        class="inline-flex min-h-9 items-center gap-1.5 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] pl-2.5 pr-1 text-xs font-bold text-[var(--cb-px-text)]"
+        class="inline-flex min-h-9 max-w-full items-center gap-1.5 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] pl-2.5 pr-1 text-xs font-bold text-[var(--cb-px-text)]"
       >
-        <span>{{ tp.title }}</span>
+        <span class="min-w-0 truncate">{{ tp.title }}</span>
         <button
           type="button"
-          class="inline-flex min-h-8 min-w-8 items-center justify-center text-[var(--cb-px-muted)] hover:text-[var(--cb-px-crimson)]"
+          class="inline-flex min-h-8 min-w-8 shrink-0 items-center justify-center text-[var(--cb-px-muted)] hover:text-[var(--cb-px-crimson)]"
           :disabled="disabled"
           :aria-label="t('builder.deleteTopicBtn')"
           @click="emit('delete', tp.id)"
