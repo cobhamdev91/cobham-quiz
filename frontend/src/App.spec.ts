@@ -194,4 +194,27 @@ describe('App 5-layout dispatch and Cyber Arcade shells', () => {
     expect(wrapper.find('[data-testid="mobile-bottom-nav"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="view-not-found"]').exists()).toBe(true)
   })
+
+  it('applies responsive hidden classes to LAN header pill and concise mobile nav label', async () => {
+    const systemStore = useSystemStore()
+    systemStore.networkInfo = {
+      networkMode: 'lan',
+      joinBaseUrl: 'http://192.168.1.50',
+      needsHostIpConfirmation: false,
+      wanEnabled: false,
+      clientIsPrivateLan: true,
+    }
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    const headerPill = wrapper.get('header').find('.cb-badge')
+    expect(headerPill.classes()).toContain('hidden')
+    expect(headerPill.classes()).toContain('md:inline-flex')
+    expect(wrapper.get('[data-testid="mobile-bottom-nav"]').text()).toContain(t('nav.joinShort'))
+  })
 })

@@ -345,7 +345,7 @@ async function handleLogout(): Promise<void> {
         :class="isActivePath('/join') ? 'text-[var(--cb-px-cyan)]' : 'text-[var(--cb-px-muted)]'"
       >
         <KeyRound class="h-4 w-4" aria-hidden="true" />
-        <span>{{ t('nav.join') }}</span>
+        <span>{{ t('nav.joinShort') }}</span>
       </RouterLink>
       <RouterLink
         :to="canCreateQuiz ? '/library' : '/rooms'"

@@ -27,8 +27,8 @@ const emit = defineEmits<{
 
 <template>
   <div class="space-y-4">
-    <div class="grid gap-3 sm:grid-cols-3">
-      <div>
+    <div class="grid gap-3 sm:grid-cols-3 xl:grid-cols-2">
+      <div class="xl:col-span-2">
         <label for="q-diff" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
           {{ t('builder.difficultyLabel') }}
         </label>
