@@ -1648,6 +1648,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicRoomSnapshot"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
         "404":
           $ref: "#/components/responses/ErrorResponse"
 
@@ -1677,6 +1679,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PublicRoomSnapshot"
+        "403":
+          $ref: "#/components/responses/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/ErrorResponse"
 
   /rooms/{id}/lock:
     post:
@@ -2127,6 +2133,9 @@ components:
                 - ERR_ROOM_PASSCODE_INVALID
                 - ERR_LATE_JOIN_DISABLED
                 - ERR_MEMBER_KICKED
+                - ERR_ROOM_LAN_ONLY
+                - ERR_ROOM_WAN_DISABLED
+                - ERR_ROOM_HAS_WAN_MEMBERS
                 - ERR_INTERNAL
             params:
               type: object
@@ -2161,6 +2170,7 @@ components:
         - default_registered_role
         - allow_guest_join
         - allow_anonymous_solo
+        - allow_wan_rooms
         - role_capabilities
       properties:
         registration_mode:
@@ -2173,6 +2183,8 @@ components:
           type: boolean
         allow_anonymous_solo:
           type: boolean
+        allow_wan_rooms:
+          type: boolean
         role_capabilities:
           type: object
           required: [player, creator]
@@ -2184,12 +2196,42 @@ components:
 
     NetworkInfo:
       type: object
-      required: [networkMode, joinBaseUrl, needsHostIpConfirmation]
+      required: [networkMode, joinBaseUrl, needsHostIpConfirmation, wanEnabled, clientIsPrivateLan]
+      properties:
+        networkMode:
+          type: string
+          enum: [lan, public, hybrid]
+        joinBaseUrl:
+          type: string
+        needsHostIpConfirmation:
+          type: boolean
+        hostIp:
+          type: string
+        port:
+          type: integer
+        wanEnabled:
+          type: boolean
+        clientIsPrivateLan:
+          type: boolean
+        lanBaseUrl:
+          type: string
+        publicBaseUrl:
+          type: string
+
+    RoomNetworkJoinInfo:
+      type: object
+      required: [networkMode, joinBaseUrl, joinUrl, needsHostIpConfirmation]
       properties:
         networkMode:
           type: string
           enum: [lan, public]
         joinBaseUrl:
+          type: string
+        joinUrl:
+          type: string
+        lanJoinUrl:
+          type: string
+        publicJoinUrl:
           type: string
         needsHostIpConfirmation:
           type: boolean
@@ -3501,13 +3543,14 @@ components:
 
     RoomDirectoryItem:
       type: object
-      required: [id, code, quizTitle, mode, hostName, status, memberCount, maxPlayers, hasPasscode, allowLateJoin, createdAt]
+      required: [id, code, quizTitle, mode, networkMode, hostName, status, memberCount, maxPlayers, hasPasscode, allowLateJoin, createdAt]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
         quizId: { type: string, format: uuid }
         quizTitle: { type: string }
         mode: { type: string }
+        networkMode: { type: string, enum: [lan, public] }
         hostName: { type: string }
         status: { type: string }
         memberCount: { type: integer }
@@ -3751,7 +3794,7 @@ components:
         activePlayerCount: { type: integer }
         mySubmitted: { type: boolean }
         lastReveal: { $ref: "#/components/schemas/QuestionRevealPayload" }
-        networkInfo: { $ref: "#/components/schemas/NetworkInfo" }
+        networkInfo: { $ref: "#/components/schemas/RoomNetworkJoinInfo" }
 
     RoomAuthResponse:
       type: object
