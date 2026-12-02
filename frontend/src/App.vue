@@ -79,6 +79,16 @@ function isRouteActive(prefix: string): boolean {
           </RouterLink>
 
           <RouterLink
+            to="/rooms"
+            class="gba-btn px-3 py-2"
+            :class="isRouteActive('/rooms') ? 'gba-btn-primary' : 'gba-btn-ghost'"
+            @click="playNav"
+          >
+            <Users class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            <span>{{ t('nav.rooms') }}</span>
+          </RouterLink>
+
+          <RouterLink
             v-if="authStore.isAuthenticated && !authStore.isGuest"
             to="/history"
             class="gba-btn px-3 py-2"

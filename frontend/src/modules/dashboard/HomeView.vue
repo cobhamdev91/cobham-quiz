@@ -15,6 +15,7 @@ import {
   Wifi,
 } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
+import HostRoomModal from '@/modules/room/components/HostRoomModal.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useQuizStore } from '@/shared/stores/quizStore'
@@ -34,10 +35,13 @@ const selectedCategory = ref('')
 const searchInput = ref('')
 const cloningId = ref<string | null>(null)
 const noticeMessage = ref<string | null>(null)
+const quickRoomCode = ref('')
+const hostModalQuiz = ref<QuizSummary | null>(null)
 
 const showForbiddenBanner = computed(() => route.query.error === 'forbidden')
 const isRegisteredUser = computed(() => authStore.isAuthenticated && !authStore.isGuest)
 const canCreateQuiz = computed(() => authStore.isAdmin || authStore.hasCapability('can_create_quiz'))
+const canHostRoom = computed(() => isRegisteredUser.value && (authStore.isAdmin || authStore.hasCapability('can_host_room')))
 const canPlaySolo = computed(() => {
   if (isRegisteredUser.value) {
     return authStore.isAdmin || authStore.hasCapability('can_play_public_solo')
@@ -118,6 +122,18 @@ async function handleDuplicate(quiz: QuizSummary): Promise<void> {
   }
 }
 
+async function submitQuickRoomCode(): Promise<void> {
+  const code = quickRoomCode.value.trim().toUpperCase()
+  if (!code) return
+  playNav()
+  await router.push(`/rooms/${encodeURIComponent(code)}`)
+}
+
+async function handleRoomCreated(code: string): Promise<void> {
+  hostModalQuiz.value = null
+  await router.push(`/rooms/${encodeURIComponent(code)}`)
+}
+
 watch(
   () => authStore.isAuthenticated,
   (signedIn) => {
@@ -186,6 +202,14 @@ onMounted(() => {
               <span>{{ t('home.joinRoomBtn') }}</span>
             </RouterLink>
             <RouterLink
+              to="/rooms"
+              class="gba-btn gba-btn-secondary"
+              @click="playNav"
+            >
+              <Users class="h-4 w-4 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+              <span>{{ t('home.openRoomsBtn') }}</span>
+            </RouterLink>
+            <RouterLink
               v-if="authStore.isAdmin"
               to="/admin"
               class="gba-btn gba-btn-secondary"
@@ -195,6 +219,19 @@ onMounted(() => {
               <span>{{ t('home.adminPanelBtn') }}</span>
             </RouterLink>
           </div>
+
+          <form class="mt-3 flex flex-wrap items-center gap-2 pt-1" @submit.prevent="submitQuickRoomCode">
+            <input
+              v-model="quickRoomCode"
+              type="text"
+              maxlength="10"
+              :placeholder="t('home.quickJoinCodePlaceholder')"
+              class="gba-input w-full font-pixel text-base uppercase tracking-[0.08em] sm:w-64 placeholder:font-sans placeholder:text-xs placeholder:normal-case placeholder:tracking-normal"
+            />
+            <button type="submit" :disabled="!quickRoomCode.trim()" class="gba-btn gba-btn-gold">
+              {{ t('home.quickJoinSubmit') }}
+            </button>
+          </form>
         </div>
 
         <div
@@ -437,6 +474,15 @@ onMounted(() => {
                   <span>{{ t('home.playSoloBtn') }}</span>
                 </RouterLink>
                 <button
+                  v-if="canHostRoom && isPlayableQuiz(quiz)"
+                  type="button"
+                  class="gba-btn gba-btn-primary gba-btn-compact px-3 py-2"
+                  @click="playSelect(); hostModalQuiz = quiz"
+                >
+                  <Users class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
+                  <span>{{ t('home.hostRoomBtn') }}</span>
+                </button>
+                <button
                   v-if="canDuplicate(quiz)"
                   type="button"
                   :disabled="cloningId === quiz.id"
@@ -461,5 +507,12 @@ onMounted(() => {
         </article>
       </div>
     </section>
+
+    <HostRoomModal
+      :open="Boolean(hostModalQuiz)"
+      :quiz="hostModalQuiz"
+      @close="hostModalQuiz = null"
+      @created="handleRoomCreated"
+    />
   </div>
 </template>

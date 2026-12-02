@@ -146,25 +146,9 @@ func (s *Service) CreateSession(ctx context.Context, caller *contracts.Principal
 	playerID := uuid.New()
 	now := s.clock.Now().UTC()
 
-	snapshots := make([]SessionQuestionSnapshot, 0, len(candidates))
-	for idx, q := range candidates {
-		pubContent, err := s.engine.BuildPublicPayload(q.Type, q.Content, seed+int64(idx+1), rules.ShuffleOptions)
-		if err != nil {
-			return CreateSessionResponse{}, err
-		}
-		snapshots = append(snapshots, SessionQuestionSnapshot{
-			ID:               uuid.New(),
-			SessionID:        sessionID,
-			SourceQuestionID: &candidates[idx].ID,
-			TopicID:          q.TopicID,
-			TopicTitle:       q.TopicTitle,
-			OrderIndex:       idx,
-			Type:             q.Type,
-			PublicContent:    pubContent,
-			AnswerSchema:     q.AnswerSchema,
-			Settings:         q.Settings,
-			Explanation:      q.Explanation,
-		})
+	snapshots, err := BuildQuestionSnapshots(s.engine, sessionID, candidates, seed, rules.ShuffleOptions)
+	if err != nil {
+		return CreateSessionResponse{}, err
 	}
 
 	displayName := resolveDisplayName(caller, input.DisplayName)

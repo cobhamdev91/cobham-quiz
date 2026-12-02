@@ -59,6 +59,18 @@ const (
 	ErrNoMatchingQuestions = "ERR_NO_MATCHING_QUESTIONS"
 	// ErrPlayerEliminated indicates a survival or knockout participant with zero remaining lives attempted an action.
 	ErrPlayerEliminated = "ERR_PLAYER_ELIMINATED"
+	// ErrRoomNotFound indicates the requested multiplayer room does not exist.
+	ErrRoomNotFound = "ERR_ROOM_NOT_FOUND"
+	// ErrRoomLocked indicates the room host has locked joins for new participants.
+	ErrRoomLocked = "ERR_ROOM_LOCKED"
+	// ErrRoomFull indicates the room has reached its configured player capacity.
+	ErrRoomFull = "ERR_ROOM_FULL"
+	// ErrRoomPasscodeInvalid indicates the supplied room passcode does not match.
+	ErrRoomPasscodeInvalid = "ERR_ROOM_PASSCODE_INVALID"
+	// ErrLateJoinDisabled indicates joining an already running match is disallowed by room policy.
+	ErrLateJoinDisabled = "ERR_LATE_JOIN_DISABLED"
+	// ErrMemberKicked indicates the participant has been kicked from this room.
+	ErrMemberKicked = "ERR_MEMBER_KICKED"
 	// ErrInternal indicates an unexpected internal server failure.
 	ErrInternal = "ERR_INTERNAL"
 )
