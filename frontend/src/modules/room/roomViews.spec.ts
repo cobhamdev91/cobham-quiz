@@ -505,6 +505,11 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     const wanHostChk = wanHostWrapper.get('input[name="allowWanRoom"]').element as HTMLInputElement
     expect(wanHostChk.checked).toBe(true)
     expect(wanHostChk.disabled).toBe(true)
+
+    // When host is on WAN IP AND admin disabled WAN, create button is disabled cleanly
+    systemStore.capabilities.allowWanRooms = false
+    const wanBlockedWrapper = mount(HostRoomModal, { props: { open: true, quiz } })
+    expect((wanBlockedWrapper.get('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('toggles WAN mode in RoomLobbyPanel (surfacing 409 ERR_ROOM_HAS_WAN_MEMBERS) and switches WAN/LAN QR URLs', async () => {

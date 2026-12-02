@@ -70,6 +70,9 @@ func (s *Service) StartMatch(ctx context.Context, caller *contracts.Principal, r
 	)
 
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
+		if err := ensureRoomLANAccess(ctx, state.Room); err != nil {
+			return nil, err
+		}
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, nil)
 		}

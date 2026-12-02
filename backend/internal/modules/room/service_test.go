@@ -1021,3 +1021,86 @@ func TestAdminAllowWanToggle_CreateGateOnly(t *testing.T) {
 		t.Fatalf("expected existing public room still joinable from WAN when AllowWanRooms=false: %v", err)
 	}
 }
+
+type postCommitCheckRepo struct {
+	*memRoomRepo
+	onMutateDone func(roomID uuid.UUID, st room.HotRoomState)
+}
+
+func (r *postCommitCheckRepo) MutateRoom(ctx context.Context, roomID uuid.UUID, fn func(state *room.HotRoomState) (*room.RoomMutationPlan, error)) (room.HotRoomState, error) {
+	st, err := r.memRoomRepo.MutateRoom(ctx, roomID, fn)
+	if err == nil && r.onMutateDone != nil {
+		r.onMutateDone(roomID, st)
+	}
+	return st, err
+}
+
+func TestJoinRoom_SetsNetworkClassBeforeMutateRoomReturns(t *testing.T) {
+	hostUserID := uuid.New()
+	quizID := uuid.New()
+	loader := &memQuizLoader{quizzes: map[uuid.UUID]game.QuizSource{
+		quizID: {
+			ID:         quizID,
+			OwnerID:    &hostUserID,
+			Title:      "Race Quiz",
+			Visibility: "public",
+			Status:     "published",
+			Questions: []game.QuizQuestionSource{{
+				ID:           uuid.New(),
+				TopicTitle:   "H",
+				Type:         contracts.QuestionTypeSingleChoice,
+				Content:      json.RawMessage(`{"text":"Q","options":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}`),
+				AnswerSchema: json.RawMessage(`{"correctOptionId":"a"}`),
+				Settings:     contracts.QuestionSettings{Difficulty: "easy", BasePoints: 100, TimeLimit: 20},
+			}},
+		},
+	}}
+	innerRepo := newMemRoomRepo()
+	innerRepo.roles[hostUserID] = contracts.RoleCreator
+	hub := room.NewWSHub(nil)
+	broker := room.NewRealtimeBroker(nil, hub, nil)
+	sys := &stubSystemProvider{
+		policy: contracts.DefaultAccessPolicy(),
+		net: system.NetworkInfo{
+			NetworkMode:   config.NetworkModeHybrid,
+			JoinBaseURL:   "https://quiz.cobham.dev",
+			WANEnabled:    true,
+			LANBaseURL:    "http://192.168.1.50",
+			PublicBaseURL: "https://quiz.cobham.dev",
+		},
+	}
+	clk := clock.NewFixed(time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC))
+
+	var wanCheckedOnJoinCommit bool
+	repo := &postCommitCheckRepo{
+		memRoomRepo: innerRepo,
+		onMutateDone: func(roomID uuid.UUID, st room.HotRoomState) {
+			if len(st.Members) >= 2 {
+				broker.EnrichMembers(roomID, st.Members)
+				for _, m := range st.Members {
+					if m.Status == room.MemberStatusActive && m.DisplayName == "RaceWAN" {
+						wanCheckedOnJoinCommit = true
+						if m.IsPrivateLAN() {
+							t.Fatalf("expected WAN member's IsPrivateLAN()=false immediately upon MutateRoom commit")
+						}
+					}
+				}
+			}
+		},
+	}
+	svc := room.NewService(repo, loader, question.NewDefaultRegistry(), sys, broker, hub, clk)
+	host := &contracts.Principal{UserID: hostUserID, Username: "hostmaster", Role: contracts.RoleCreator}
+	lanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "192.168.1.50", IsPrivateLAN: true})
+	wanCtx := httpx.ContextWithNetInfo(context.Background(), httpx.RequestNetInfo{ClientIP: "203.0.113.7", IsPrivateLAN: false})
+
+	created, err := svc.CreateRoom(lanCtx, host, room.CreateRoomInput{QuizID: quizID, Mode: room.ModeSpeedRace, NetworkMode: room.NetworkModePublic})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	if _, err := svc.JoinRoom(wanCtx, nil, room.JoinRoomInput{Code: created.Room.Room.Code, Nickname: "RaceWAN"}); err != nil {
+		t.Fatalf("JoinRoom WAN: %v", err)
+	}
+	if !wanCheckedOnJoinCommit {
+		t.Fatal("expected MutateRoom hook to inspect committed RaceWAN member")
+	}
+}

@@ -50,6 +50,9 @@ const hostOnWan = computed(() => systemStore.networkInfo?.clientIsPrivateLan ===
 const wanToggleDisabled = computed(
   () => adminBlocksWan.value || serverMissingWan.value || isStrictPublicMode.value || hostOnWan.value,
 )
+const cannotCreateDueToWanPolicy = computed(
+  () => (isStrictPublicMode.value || hostOnWan.value) && (adminBlocksWan.value || serverMissingWan.value),
+)
 const wanDisabledReason = computed(() => {
   if (adminBlocksWan.value) return t('room.hostModal.allowWanAdminDisabled')
   if (serverMissingWan.value) return t('room.hostModal.allowWanServerUnconfigured')
@@ -377,7 +380,7 @@ async function handleCreate(): Promise<void> {
           <button type="button" class="gba-btn gba-btn-secondary" @click="emit('close')">
             {{ t('room.hostModal.cancel') }}
           </button>
-          <button type="submit" :disabled="creating" class="gba-btn gba-btn-gold">
+          <button type="submit" :disabled="creating || cannotCreateDueToWanPolicy" class="gba-btn gba-btn-gold">
             {{ creating ? t('room.hostModal.creatingBtn') : t('room.hostModal.createBtn') }}
           </button>
         </div>

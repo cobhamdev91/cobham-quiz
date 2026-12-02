@@ -127,7 +127,7 @@ func ResolveClientNetInfo(r *http.Request, trusted []netip.Prefix) RequestNetInf
 }
 
 func resolveFromForwardedHeaders(r *http.Request, trusted []netip.Prefix, remoteAddr netip.Addr) (netip.Addr, bool) {
-	if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+	if xff := strings.TrimSpace(strings.Join(r.Header.Values("X-Forwarded-For"), ",")); xff != "" {
 		parts := strings.Split(xff, ",")
 		lastTrusted := remoteAddr
 		sawTrusted := false

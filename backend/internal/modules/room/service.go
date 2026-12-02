@@ -272,6 +272,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 	}
 
 	now := s.clock.Now().UTC()
+	callerIsLAN := CallerIsPrivateLAN(ctx)
 	var (
 		joinedMember  RoomMemberRecord
 		issuedToken   string
@@ -314,6 +315,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 				if trimmedNick := strings.TrimSpace(input.Nickname); trimmedNick != "" && state.Room.Status == RoomStatusWaiting {
 					m.DisplayName = truncateName(trimmedNick, 50)
 				}
+				m.LastSeenFromLAN = &callerIsLAN
 				state.Members[existingIdx] = m
 				joinedMember = m
 				wasReconnect = true
@@ -329,6 +331,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 					plan.UpsertSessionPlayers = []RoomSessionPlayerRecord{sp}
 					newTeamMember = true
 				}
+				s.broker.SetMemberNetworkClass(state.Room.ID, joinedMember.ID, callerIsLAN, now)
 				return plan, nil
 			}
 		}
@@ -398,6 +401,7 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 			PlayerTokenHash: tokHash,
 			Online:          true,
 			LastSeenAt:      now,
+			LastSeenFromLAN: &callerIsLAN,
 			JoinedAt:        now,
 		}
 		state.Members = append(state.Members, joinedMember)
@@ -411,13 +415,13 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 			plan.UpsertSessionPlayers = []RoomSessionPlayerRecord{sp}
 			newTeamMember = true
 		}
+		s.broker.SetMemberNetworkClass(state.Room.ID, joinedMember.ID, callerIsLAN, now)
 		return plan, nil
 	})
 	if err != nil {
 		return RoomAuthResponse{}, err
 	}
 
-	callerIsLAN := CallerIsPrivateLAN(ctx)
 	joinedMember.LastSeenFromLAN = &callerIsLAN
 	for i := range newState.Members {
 		if newState.Members[i].ID == joinedMember.ID {
@@ -425,7 +429,6 @@ func (s *Service) JoinRoom(ctx context.Context, caller *contracts.Principal, inp
 			break
 		}
 	}
-	s.broker.SetMemberNetworkClass(roomID, joinedMember.ID, callerIsLAN, now)
 	s.syncAndBroadcastState(ctx, newState, &joinedMember)
 	if !wasReconnect || newTeamMember {
 		s.broker.Publish(ctx, WSEnvelope{
@@ -508,6 +511,7 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 		loadedQuiz = &src
 	}
 
+	var downgradedActiveIDs map[uuid.UUID]bool
 	newState, err := s.repo.MutateRoom(ctx, roomID, func(state *HotRoomState) (*RoomMutationPlan, error) {
 		if !isHostOrAdmin(state.Room, caller) {
 			return nil, apperr.Forbidden(apperr.ErrForbidden, map[string]any{"resource": "room"})
@@ -581,14 +585,19 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 					if s.broker != nil {
 						s.broker.EnrichMembers(state.Room.ID, enriched)
 					}
+					activeIDs := make(map[uuid.UUID]bool, len(enriched))
 					for _, m := range enriched {
-						if m.Status == MemberStatusActive && !m.IsPrivateLAN() {
-							return nil, apperr.Conflict(apperr.ErrRoomHasWANMembers, nil)
+						if m.Status == MemberStatusActive {
+							activeIDs[m.ID] = true
+							if !m.IsPrivateLAN() {
+								return nil, apperr.Conflict(apperr.ErrRoomHasWANMembers, nil)
+							}
 						}
 					}
-					if s.hub != nil && s.hub.HasNonLANClient(state.Room.ID) {
+					if s.hub != nil && s.hub.HasActiveNonLANClient(state.Room.ID, activeIDs) {
 						return nil, apperr.Conflict(apperr.ErrRoomHasWANMembers, nil)
 					}
+					downgradedActiveIDs = activeIDs
 				}
 				state.Room.NetworkMode = nm
 			}
@@ -631,6 +640,9 @@ func (s *Service) UpdateRoom(ctx context.Context, caller *contracts.Principal, r
 		return PublicRoomSnapshot{}, err
 	}
 
+	if downgradedActiveIDs != nil && s.hub != nil {
+		s.hub.CloseNonActiveMembers(newState.Room.ID, downgradedActiveIDs)
+	}
 	s.syncAndBroadcastState(ctx, newState, nil)
 	viewer := findViewerMember(newState.Members, caller, "")
 	return s.buildPublicSnapshot(ctx, newState, viewer), nil

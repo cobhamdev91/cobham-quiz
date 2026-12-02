@@ -55,6 +55,19 @@ const lobbyWanToggleDisabled = computed(() => {
   }
   return systemStore.networkInfo?.clientIsPrivateLan === false
 })
+const lobbyWanToggleReason = computed(() => {
+  if (room.value.networkMode === 'lan') {
+    if (!systemStore.capabilities.allowWanRooms) return t('room.hostModal.allowWanAdminDisabled')
+    if (systemStore.networkInfo !== null && !systemStore.networkInfo.wanEnabled) {
+      return t('room.hostModal.allowWanServerUnconfigured')
+    }
+    return null
+  }
+  if (systemStore.networkInfo?.clientIsPrivateLan === false) {
+    return t('room.hostModal.allowWanLockedFromWan')
+  }
+  return null
+})
 
 watch(
   () => [room.value.networkMode, showQrModal.value] as const,
@@ -223,6 +236,7 @@ function teamMembers(teamId: string): RoomMemberRecord[] {
             <label
               class="flex min-h-11 items-center gap-2 border-2 border-[#1E293B] bg-[#FFFDF5] px-3 py-1.5 text-xs font-bold text-[#1E293B]"
               :class="lobbyWanToggleDisabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'"
+              :title="lobbyWanToggleReason ?? undefined"
             >
               <input
                 name="lobbyAllowWanRoom"

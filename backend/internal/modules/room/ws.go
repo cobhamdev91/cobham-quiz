@@ -81,6 +81,11 @@ func (h *WSHub) RegisterWithNet(conn *websocket.Conn, roomID, memberID uuid.UUID
 
 // HasNonLANClient reports whether roomID currently has any connected WebSocket client from a non-private WAN IP.
 func (h *WSHub) HasNonLANClient(roomID uuid.UUID) bool {
+	return h.HasActiveNonLANClient(roomID, nil)
+}
+
+// HasActiveNonLANClient reports whether roomID has any connected WAN socket, filtered to activeMemberIDs when provided.
+func (h *WSHub) HasActiveNonLANClient(roomID uuid.UUID, activeMemberIDs map[uuid.UUID]bool) bool {
 	if h == nil {
 		return false
 	}
@@ -88,11 +93,37 @@ func (h *WSHub) HasNonLANClient(roomID uuid.UUID) bool {
 	defer h.mu.RUnlock()
 	set := h.rooms[roomID]
 	for c := range set {
+		if activeMemberIDs != nil && !activeMemberIDs[c.memberID] {
+			continue
+		}
 		if !c.isPrivateLAN {
 			return true
 		}
 	}
 	return false
+}
+
+// CloseNonActiveMembers closes any local sockets in roomID whose memberID is not present in activeMemberIDs.
+func (h *WSHub) CloseNonActiveMembers(roomID uuid.UUID, activeMemberIDs map[uuid.UUID]bool) {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	set := h.rooms[roomID]
+	var toClose []*WSClient
+	for c := range set {
+		if !activeMemberIDs[c.memberID] {
+			delete(set, c)
+			toClose = append(toClose, c)
+		}
+	}
+	if len(set) == 0 && set != nil {
+		delete(h.rooms, roomID)
+	}
+	h.mu.Unlock()
+	for _, c := range toClose {
+		c.closeSend()
+	}
 }
 
 // UpdateMemberTeam updates a connected socket's team membership after lobby team assignment changes.

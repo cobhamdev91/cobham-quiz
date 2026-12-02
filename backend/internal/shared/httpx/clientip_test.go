@@ -111,6 +111,18 @@ func TestResolveClientIP_SpoofingAndMalformedXFF(t *testing.T) {
 			t.Fatalf("expected unmapped 192.168.1.88 private LAN, got %+v", info)
 		}
 	})
+
+	t.Run("folds multiple X-Forwarded-For header lines right-to-left", func(t *testing.T) {
+		req := httptest.NewRequest("GET", "/api/v1/rooms", nil)
+		req.RemoteAddr = "172.18.0.2:44321"
+		req.Header.Add("X-Forwarded-For", "192.168.1.10")
+		req.Header.Add("X-Forwarded-For", "203.0.113.9")
+
+		info := httpx.ResolveClientNetInfo(req, trusted)
+		if info.ClientIP != "203.0.113.9" || info.IsPrivateLAN {
+			t.Fatalf("expected folded XFF rightmost untrusted 203.0.113.9 (IsPrivateLAN=false), got %+v", info)
+		}
+	})
 }
 
 func TestShouldUseSecureCookie_HybridAuto(t *testing.T) {

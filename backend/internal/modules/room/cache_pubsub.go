@@ -528,10 +528,14 @@ func (b *RealtimeBroker) EnrichMembers(roomID uuid.UUID, members []RoomMemberRec
 	for i := range members {
 		key := presenceKey(roomID, members[i].ID)
 		p, ok := b.presence[key]
-		if !ok && redisPresence != nil {
+		if redisPresence != nil {
 			if re, exists := redisPresence[members[i].ID.String()]; exists {
-				p = &re
-				ok = true
+				if !ok || re.LastSeenAt.After(p.LastSeenAt) ||
+					(re.LastSeenAt.Equal(p.LastSeenAt) && re.LastSeenFromLAN != nil && p.LastSeenFromLAN == nil) {
+					reCopy := re
+					p = &reCopy
+					ok = true
+				}
 			}
 		}
 		if ok {
