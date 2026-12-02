@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -31,22 +33,32 @@ var allowedMimeExtensions = map[string]string{
 
 // Service validates uploaded media magic bytes, persists objects to MinIO, and indexes metadata in PostgreSQL.
 type Service struct {
-	q           *sqlcgen.Queries
+	q           Repository
 	store       storage.ObjectStore
 	bucket      string
+	log         *slog.Logger
 	bucketReady atomic.Bool
 }
 
-// NewService constructs a media Service backed by q and store for the given bucket.
-func NewService(q *sqlcgen.Queries, store storage.ObjectStore, bucket string) *Service {
+// NewService constructs a media Service backed by q and store for the given bucket using slog.Default().
+func NewService(q Repository, store storage.ObjectStore, bucket string) *Service {
+	return NewServiceWithLogger(q, store, bucket, nil)
+}
+
+// NewServiceWithLogger constructs a media Service with explicit structured logging.
+func NewServiceWithLogger(q Repository, store storage.ObjectStore, bucket string, log *slog.Logger) *Service {
 	b := strings.TrimSpace(bucket)
 	if b == "" {
 		b = "cobham-media"
+	}
+	if log == nil {
+		log = slog.Default()
 	}
 	return &Service{
 		q:      q,
 		store:  store,
 		bucket: b,
+		log:    log,
 	}
 }
 
@@ -118,7 +130,11 @@ func (s *Service) Upload(ctx context.Context, uploaderID uuid.UUID, _ string, r 
 		SizeBytes:   sizeBytes,
 	})
 	if err != nil {
-		_ = s.store.DeleteObject(context.Background(), s.bucket, objectKey)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if delErr := s.store.DeleteObject(cleanupCtx, s.bucket, objectKey); delErr != nil {
+			s.log.Warn("media rollback object delete failed", "bucket", s.bucket, "object_key", objectKey, "error", delErr)
+		}
 		return MediaAsset{}, apperr.Internal(err)
 	}
 

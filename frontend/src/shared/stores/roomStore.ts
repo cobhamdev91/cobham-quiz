@@ -3,6 +3,8 @@ import { defineStore } from 'pinia'
 import { apiClient, formatErrorMessage } from '@/shared/api/client'
 import { t } from '@/shared/i18n/vi'
 import { useAuthStore } from '@/shared/stores/authStore'
+import { runAsync } from '@/shared/stores/storeHelpers'
+import { readStorage, writeStorage } from '@/shared/utils/storage'
 import { RoomWebSocketClient, type SocketConnectionState } from '@/shared/ws/roomSocket'
 import type {
   CreateRoomRequest,
@@ -14,41 +16,27 @@ import type {
   QuestionRevealPayload,
   RoomAuthResponse,
   RoomDirectoryResult,
+  RoomHistoryItem,
+  RoomHistoryResult,
   RoomModeDescriptor,
   RoomResultDetail,
   RoomTeamRecord,
   RoomWSEnvelope,
   TeamDraftEntry,
   TeamSignalEventPayload,
-} from '@/shared/types/api'
+} from '@/shared/types/index'
 
 const TOKEN_STORAGE_PREFIX = 'cobham_room_token:'
 const CODE_ROOM_MAP_PREFIX = 'cobham_room_id_by_code:'
 
-function readSessionStorage(key: string): string | null {
-  try {
-    return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(key) : null
-  } catch {
-    return null
-  }
-}
-
-function writeSessionStorage(key: string, val: string | null): void {
-  try {
-    if (typeof sessionStorage === 'undefined') return
-    if (val === null) sessionStorage.removeItem(key)
-    else sessionStorage.setItem(key, val)
-  } catch {
-    // Storage disabled cleanly ignored
-  }
-}
-
 /**
- * Coordinates multiplayer room directory, per-tab scoped member tokens, WebSocket sync, and match actions.
+ * Coordinates multiplayer room directory, per-tab scoped member tokens, WebSocket sync, match history, and arena actions.
  */
 export const useRoomStore = defineStore('room', () => {
   const modes = ref<RoomModeDescriptor[]>([])
   const directory = ref<RoomDirectoryResult>({ items: [], total: 0, limit: 20, offset: 0 })
+  const roomHistory = ref<RoomHistoryItem[]>([])
+  const roomHistoryTotal = ref(0)
   const activeRoom = ref<PublicRoomSnapshot | null>(null)
   const memberToken = ref<string | null>(null)
   const lastResult = ref<RoomResultDetail | null>(null)
@@ -68,8 +56,8 @@ export const useRoomStore = defineStore('room', () => {
   function roomHeaders(roomIdOrCode?: string): Record<string, string> | undefined {
     let tok: string | null = null
     if (roomIdOrCode) {
-      const mappedId = readSessionStorage(`${CODE_ROOM_MAP_PREFIX}${roomIdOrCode.toUpperCase()}`) ?? roomIdOrCode
-      tok = readSessionStorage(`${TOKEN_STORAGE_PREFIX}${mappedId}`)
+      const mappedId = readStorage(`${CODE_ROOM_MAP_PREFIX}${roomIdOrCode.toUpperCase()}`) ?? roomIdOrCode
+      tok = readStorage(`${TOKEN_STORAGE_PREFIX}${mappedId}`)
       if (tok) {
         memberToken.value = tok
       }
@@ -87,9 +75,9 @@ export const useRoomStore = defineStore('room', () => {
 
   function persistTokenForRoom(roomId: string, code: string, tok: string): void {
     memberToken.value = tok
-    writeSessionStorage(`${TOKEN_STORAGE_PREFIX}${roomId}`, tok)
+    writeStorage(`${TOKEN_STORAGE_PREFIX}${roomId}`, tok)
     if (code) {
-      writeSessionStorage(`${CODE_ROOM_MAP_PREFIX}${code.toUpperCase()}`, roomId)
+      writeStorage(`${CODE_ROOM_MAP_PREFIX}${code.toUpperCase()}`, roomId)
     }
   }
 
@@ -100,7 +88,7 @@ export const useRoomStore = defineStore('room', () => {
     }
     activeRoom.value = snap
     if (snap.room?.id && snap.room?.code) {
-      writeSessionStorage(`${CODE_ROOM_MAP_PREFIX}${snap.room.code.toUpperCase()}`, snap.room.id)
+      writeStorage(`${CODE_ROOM_MAP_PREFIX}${snap.room.code.toUpperCase()}`, snap.room.id)
     }
     if (snap.room?.status === 'waiting') {
       lastResult.value = null
@@ -113,16 +101,21 @@ export const useRoomStore = defineStore('room', () => {
     }
   }
 
+  /** Clears the active room error banner. */
+  function clearError(): void {
+    errorMessage.value = null
+  }
+
+  /** Fetches available multiplayer game mode defaults from GET /api/v1/rooms/modes. */
   async function fetchModes(): Promise<RoomModeDescriptor[]> {
     const res = await apiClient.get<{ modes: RoomModeDescriptor[] }>('/rooms/modes')
     modes.value = res.modes
     return res.modes
   }
 
+  /** Queries open LAN/Public rooms for the public Room Directory. */
   async function fetchDirectory(status = '', limit = 20, offset = 0): Promise<RoomDirectoryResult> {
-    loading.value = true
-    errorMessage.value = null
-    try {
+    return runAsync({ loading, errorMessage }, async () => {
       const qs = new URLSearchParams()
       if (status) qs.set('status', status)
       qs.set('limit', String(limit))
@@ -130,38 +123,43 @@ export const useRoomStore = defineStore('room', () => {
       const res = await apiClient.get<RoomDirectoryResult>(`/rooms?${qs.toString()}`)
       directory.value = res
       return res
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    } finally {
-      loading.value = false
-    }
+    })
   }
 
+  /** Fetches paginated multiplayer match history for the signed-in user from GET /api/v1/rooms/history. */
+  async function fetchRoomHistory(
+    filter: { mode?: string; limit?: number; offset?: number } = {},
+  ): Promise<RoomHistoryResult> {
+    return runAsync({ loading, errorMessage }, async () => {
+      const qs = new URLSearchParams()
+      if (filter.mode) qs.set('mode', filter.mode)
+      if (filter.limit !== undefined) qs.set('limit', String(filter.limit))
+      if (filter.offset !== undefined) qs.set('offset', String(filter.offset))
+      const query = qs.toString() ? `?${qs.toString()}` : ''
+      const res = await apiClient.get<RoomHistoryResult>(`/rooms/history${query}`)
+      roomHistory.value = res.items ?? []
+      roomHistoryTotal.value = res.total ?? 0
+      return res
+    })
+  }
+
+  /** Creates a new multiplayer room, stores the host member token, and opens WebSocket sync. */
   async function createRoom(input: CreateRoomRequest): Promise<RoomAuthResponse> {
-    loading.value = true
-    errorMessage.value = null
     kickedBanner.value = null
-    try {
+    return runAsync({ loading, errorMessage }, async () => {
       const res = await apiClient.post<RoomAuthResponse>('/rooms', input)
       persistTokenForRoom(res.room.room.id, res.room.room.code, res.memberToken)
       applySnapshot(res.room)
       connectSocket(res.room.room.id)
       return res
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    } finally {
-      loading.value = false
-    }
+    })
   }
 
+  /** Joins a multiplayer room by code, caches scoped member token, and opens WebSocket sync. */
   async function joinRoom(input: JoinRoomRequest): Promise<RoomAuthResponse> {
-    loading.value = true
-    errorMessage.value = null
     kickedBanner.value = null
     const existingTok = input.memberToken ?? roomHeaders(input.code)?.['X-Room-Member-Token']
-    try {
+    return runAsync({ loading, errorMessage }, async () => {
       const res = await apiClient.post<RoomAuthResponse>('/rooms/join', {
         ...input,
         memberToken: existingTok,
@@ -170,14 +168,10 @@ export const useRoomStore = defineStore('room', () => {
       applySnapshot(res.room)
       connectSocket(res.room.room.id)
       return res
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    } finally {
-      loading.value = false
-    }
+    })
   }
 
+  /** Fetches the synchronized room snapshot for idOrCode and connects WebSocket if joined. */
   async function fetchRoom(idOrCode: string): Promise<PublicRoomSnapshot> {
     errorMessage.value = null
     try {
@@ -195,6 +189,7 @@ export const useRoomStore = defineStore('room', () => {
     }
   }
 
+  /** Connects the WebSocket client for roomId using dual bearer + member tokens. */
   function connectSocket(roomId: string): void {
     const authStore = useAuthStore()
     if (socketClient) {
@@ -213,12 +208,14 @@ export const useRoomStore = defineStore('room', () => {
     socketClient.connect()
   }
 
+  /** Cleanly disconnects the active WebSocket connection. */
   function disconnectSocket(): void {
     socketClient?.disconnect()
     socketClient = null
     wsStatus.value = 'disconnected'
   }
 
+  /** Applies an incoming server WebSocket frame onto local reactive room state. */
   function handleWSEvent(env: RoomWSEnvelope): void {
     const serverMs = Date.parse(env.serverTime)
     if (!Number.isNaN(serverMs)) {
@@ -349,127 +346,155 @@ export const useRoomStore = defineStore('room', () => {
     }
   }
 
+  async function executeRoomAction<T>(action: () => Promise<T>): Promise<T> {
+    errorMessage.value = null
+    try {
+      return await action()
+    } catch (err) {
+      errorMessage.value = formatErrorMessage(err)
+      throw err
+    }
+  }
+
+  /** Updates room networkMode or passcode settings while waiting in lobby. */
   async function updateRoom(
     roomId: string,
     body: { networkMode?: 'lan' | 'public'; passcode?: string; clearPasscode?: boolean },
   ): Promise<PublicRoomSnapshot> {
-    errorMessage.value = null
-    try {
+    return executeRoomAction(async () => {
       const snap = await apiClient.patch<PublicRoomSnapshot>(`/rooms/${roomId}`, body, { headers: roomHeaders(roomId) })
       applySnapshot(snap)
       return snap
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
-  async function lockRoom(roomId: string, body: { isLocked?: boolean; allowLateJoin?: boolean; teamsLocked?: boolean }): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/lock`, body, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+  /** Toggles room lock, late join, or team swap locks. */
+  async function lockRoom(
+    roomId: string,
+    body: { isLocked?: boolean; allowLateJoin?: boolean; teamsLocked?: boolean },
+  ): Promise<void> {
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/lock`, body, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
+  /** Kicks a participant out of roomId cleanly. */
   async function kickMember(roomId: string, memberId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/kick`, { memberId }, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(
+        `/rooms/${roomId}/kick`,
+        { memberId },
+        { headers: roomHeaders(roomId) },
+      )
+      applySnapshot(snap)
+    })
   }
 
+  /** Leaves the active room and clears stored room member token. */
   async function leaveRoom(roomId: string): Promise<void> {
-    await apiClient.post(`/rooms/${roomId}/leave`, {}, { headers: roomHeaders(roomId) })
-    writeSessionStorage(`${TOKEN_STORAGE_PREFIX}${roomId}`, null)
-    memberToken.value = null
-    disconnectSocket()
-    activeRoom.value = null
+    await executeRoomAction(async () => {
+      await apiClient.post(`/rooms/${roomId}/leave`, {}, { headers: roomHeaders(roomId) })
+      writeStorage(`${TOKEN_STORAGE_PREFIX}${roomId}`, null)
+      memberToken.value = null
+      disconnectSocket()
+      activeRoom.value = null
+    })
   }
 
+  /** Dispatches team creation, assignment, auto-balancing, or captain selection. */
   async function manageTeams(roomId: string, body: ManageTeamsRequest): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/teams`, body, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/teams`, body, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
+  /** Starts the multiplayer match from the lobby. */
   async function startMatch(roomId: string): Promise<void> {
-    errorMessage.value = null
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/start`, {}, { headers: roomHeaders(roomId) })
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
+  /** Submits an individual player answer for the current round. */
   async function submitAnswer(roomId: string, questionId: string, submission: unknown): Promise<void> {
-    errorMessage.value = null
     const idempotencyKey = `room-${roomId}-${questionId}-${currentMember.value?.id ?? 'm'}`
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(
         `/rooms/${roomId}/answers`,
         { questionId, idempotencyKey, submission },
         { headers: roomHeaders(roomId) },
       )
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
+  /** Broadcasts an ephemeral teammate draft during consensus rounds. */
   async function submitTeamDraft(roomId: string, questionId: string, submission: unknown): Promise<void> {
-    errorMessage.value = null
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(
         `/rooms/${roomId}/team-draft`,
         { questionId, submission },
         { headers: roomHeaders(roomId) },
       )
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
+  /** Locks in the consensus answer on behalf of the player's team. */
   async function lockTeamAnswer(roomId: string, questionId: string, submission?: unknown): Promise<void> {
-    errorMessage.value = null
     const idempotencyKey = `teamlock-${roomId}-${questionId}-${currentMember.value?.teamId ?? 't'}`
-    try {
+    await executeRoomAction(async () => {
       const snap = await apiClient.post<PublicRoomSnapshot>(
         `/rooms/${roomId}/team-lock`,
         { questionId, idempotencyKey, submission },
         { headers: roomHeaders(roomId) },
       )
       applySnapshot(snap)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      throw err
-    }
+    })
   }
 
+  /** Emits a canonical quick teammate signal (`signal_sure`, `signal_unsure`, `signal_wait`, `signal_agree`) over WebSocket. */
   function sendTeamSignal(signal: string): void {
     socketClient?.send('team:signal', { signal })
   }
 
+  /** Forces immediate reveal of the active question results (host action). */
   async function revealQuestion(roomId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reveal`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reveal`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
+  /** Advances the room to the next question or final screen (host action). */
   async function nextQuestion(roomId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/next`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/next`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
+  /** Terminates the match immediately and computes rankings (host action). */
   async function finishMatch(roomId: string): Promise<void> {
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/finish`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/finish`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
+  /** Resets a completed room back to waiting lobby state for replay (host action). */
   async function resetRoom(roomId: string): Promise<void> {
-    lastResult.value = null
-    const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reset`, {}, { headers: roomHeaders(roomId) })
-    applySnapshot(snap)
+    await executeRoomAction(async () => {
+      lastResult.value = null
+      const snap = await apiClient.post<PublicRoomSnapshot>(`/rooms/${roomId}/reset`, {}, { headers: roomHeaders(roomId) })
+      applySnapshot(snap)
+    })
   }
 
+  /** Fetches the detailed match leaderboard and question review summary. */
   async function fetchResult(roomId: string, sessionId?: string): Promise<RoomResultDetail> {
     const qs = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''
     const res = await apiClient.get<RoomResultDetail>(`/rooms/${roomId}/result${qs}`, { headers: roomHeaders(roomId) })
@@ -480,6 +505,8 @@ export const useRoomStore = defineStore('room', () => {
   return {
     modes,
     directory,
+    roomHistory,
+    roomHistoryTotal,
     activeRoom,
     memberToken,
     lastResult,
@@ -492,8 +519,10 @@ export const useRoomStore = defineStore('room', () => {
     recentSignals,
     currentMember,
     isHost,
+    clearError,
     fetchModes,
     fetchDirectory,
+    fetchRoomHistory,
     createRoom,
     joinRoom,
     fetchRoom,

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -81,23 +80,10 @@ func (h *Handler) ListQuizzes(w http.ResponseWriter, r *http.Request) {
 		ownerPtr = &parsed
 	}
 
-	limit := int32(20)
-	if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
-		n, err := strconv.Atoi(rawLimit)
-		if err != nil || n <= 0 {
-			httpx.WriteError(w, apperr.Validation(map[string]any{"field": "limit", "reason": "invalid_integer"}))
-			return
-		}
-		limit = int32(n)
-	}
-	offset := int32(0)
-	if rawOffset := strings.TrimSpace(q.Get("offset")); rawOffset != "" {
-		n, err := strconv.Atoi(rawOffset)
-		if err != nil || n < 0 {
-			httpx.WriteError(w, apperr.Validation(map[string]any{"field": "offset", "reason": "invalid_integer"}))
-			return
-		}
-		offset = int32(n)
+	limit, offset, err := httpx.ParsePaginationQuery(r, 20, 100)
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
 	}
 
 	mineOnly := strings.EqualFold(strings.TrimSpace(q.Get("mine")), "true") || strings.TrimSpace(q.Get("mine")) == "1"
@@ -110,8 +96,8 @@ func (h *Handler) ListQuizzes(w http.ResponseWriter, r *http.Request) {
 		MineOnly:     mineOnly,
 		Visibility:   q.Get("visibility"),
 		Status:       q.Get("status"),
-		Limit:        limit,
-		Offset:       offset,
+		Limit:        int32(limit),
+		Offset:       int32(offset),
 	})
 	if err != nil {
 		httpx.WriteError(w, err)
@@ -210,7 +196,7 @@ func (h *Handler) DeleteQuiz(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	httpx.WriteNoContent(w)
 }
 
 // PublishQuiz handles POST /quizzes/{id}/publish.
@@ -388,7 +374,7 @@ func (h *Handler) DeleteTopic(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	httpx.WriteNoContent(w)
 }
 
 // CreateQuestion handles POST /quizzes/{id}/questions.
@@ -451,7 +437,7 @@ func (h *Handler) DeleteQuestion(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	httpx.WriteNoContent(w)
 }
 
 type reorderQuestionsRequest struct {
@@ -491,9 +477,9 @@ func requirePrincipal(w http.ResponseWriter, r *http.Request) (contracts.Princip
 }
 
 func parseUUIDParam(w http.ResponseWriter, r *http.Request, param, resource string) (uuid.UUID, bool) {
-	id, err := uuid.Parse(chi.URLParam(r, param))
+	id, err := httpx.ParseUUIDParam(r, param, resource)
 	if err != nil {
-		httpx.WriteError(w, apperr.NotFound(map[string]any{"resource": resource}))
+		httpx.WriteError(w, err)
 		return uuid.Nil, false
 	}
 	return id, true

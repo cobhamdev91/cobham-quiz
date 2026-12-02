@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { FolderPlus, Trash2 } from 'lucide-vue-next'
 import { t } from '@/shared/i18n/vi'
-import type { TopicInput, TopicItem } from '@/shared/types/api'
+import type { TopicInput, TopicItem } from '@/shared/types/index'
 
 defineProps<{
   topics: TopicItem[]
@@ -18,17 +18,17 @@ const newTitle = ref('')
 
 function handleAdd(): void {
   const title = newTitle.value.trim()
-  if (!title) {
-    return
-  }
+  if (!title) return
   emit('create', { title, description: '' })
   newTitle.value = ''
 }
 </script>
 
 <template>
-  <section class="gba-panel space-y-3 p-4">
-    <h2 class="font-pixel text-xl font-bold tracking-[0.02em] text-[#1E293B]">{{ t('builder.topicsTitle') }}</h2>
+  <section class="cb-panel space-y-3 p-4">
+    <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+      {{ t('builder.topicsTitle') }}
+    </h2>
 
     <form data-test="topic-form" class="flex flex-wrap gap-2" @submit.prevent="handleAdd">
       <input
@@ -37,15 +37,15 @@ function handleAdd(): void {
         data-test="topic-title-input"
         :disabled="disabled"
         :placeholder="t('builder.topicTitlePlaceholder')"
-        class="gba-input flex-1"
+        class="cb-input min-w-0 flex-1 text-xs"
       />
       <button
         type="submit"
         data-test="add-topic-btn"
         :disabled="disabled || !newTitle.trim()"
-        class="gba-btn gba-btn-primary px-4 py-2"
+        class="cb-btn cb-btn-primary min-h-10 shrink-0 px-3 text-xs"
       >
-        <FolderPlus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+        <FolderPlus class="h-3.5 w-3.5" aria-hidden="true" />
         <span>{{ t('builder.addTopicBtn') }}</span>
       </button>
     </form>
@@ -54,17 +54,17 @@ function handleAdd(): void {
       <li
         v-for="tp in topics"
         :key="tp.id"
-        class="inline-flex min-h-11 items-center gap-1.5 border-2 border-[#1E293B] bg-[#E7DEC0] pl-3 pr-1 text-xs font-bold text-[#1E293B]"
+        class="inline-flex min-h-9 items-center gap-1.5 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] pl-2.5 pr-1 text-xs font-bold text-[var(--cb-px-text)]"
       >
         <span>{{ tp.title }}</span>
         <button
           type="button"
-          class="inline-flex min-h-11 min-w-11 items-center justify-center text-[#475569] hover:text-[#DC2626]"
+          class="inline-flex min-h-8 min-w-8 items-center justify-center text-[var(--cb-px-muted)] hover:text-[var(--cb-px-crimson)]"
           :disabled="disabled"
           :aria-label="t('builder.deleteTopicBtn')"
           @click="emit('delete', tp.id)"
         >
-          <Trash2 class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
         </button>
       </li>
     </ul>

@@ -15,8 +15,10 @@ import (
 )
 
 const (
-	roomStateTTL  = 2 * time.Hour
-	roomDraftsTTL = 2 * time.Hour
+	roomStateTTL         = 2 * time.Hour
+	roomDraftsTTL        = 2 * time.Hour
+	roomEvictionInterval = 5 * time.Minute
+	roomRedisTimeout     = 2 * time.Second
 )
 
 type pubsubWireEnvelope struct {
@@ -26,18 +28,24 @@ type pubsubWireEnvelope struct {
 	IncludeHost    bool       `json:"includeHost,omitempty"`
 }
 
-// RealtimeBroker coordinates Redis hot state caching, team drafts, presence status, and cross-node Pub/Sub fanout.
-type RealtimeBroker struct {
-	rdb *goredis.Client
-	hub *WSHub
-	log *slog.Logger
+type cachedMemState struct {
+	state     HotRoomState
+	expiresAt time.Time
+}
 
-	mu           sync.RWMutex
-	memStates    map[uuid.UUID]HotRoomState
-	memDrafts    map[string]map[uuid.UUID]TeamDraftEntry // key: roomId:sessionId:qId
-	memSeq       map[uuid.UUID]*atomic.Int64
-	presence     map[string]*memberPresenceEntry // key: roomId:memberId
-	lastReveal   map[string]QuestionRevealPayload // key: roomId:sessionId:qIndex
+type cachedMemDrafts struct {
+	entries   map[uuid.UUID]TeamDraftEntry
+	expiresAt time.Time
+}
+
+type cachedMemReveal struct {
+	reveal    QuestionRevealPayload
+	expiresAt time.Time
+}
+
+type memSeqEntry struct {
+	counter  atomic.Int64
+	lastUsed time.Time
 }
 
 type memberPresenceEntry struct {
@@ -50,6 +58,20 @@ type memberPresenceEntry struct {
 	LastSeenFromLAN *bool `json:"lastSeenFromLan,omitempty"`
 }
 
+// RealtimeBroker coordinates Redis hot state caching, team drafts, presence status, and cross-node Pub/Sub fanout.
+type RealtimeBroker struct {
+	rdb *goredis.Client
+	hub *WSHub
+	log *slog.Logger
+
+	mu         sync.RWMutex
+	memStates  map[uuid.UUID]cachedMemState
+	memDrafts  map[string]cachedMemDrafts // key: roomId:sessionId:qId
+	memSeq     map[uuid.UUID]*memSeqEntry
+	presence   map[string]*memberPresenceEntry // key: roomId:memberId
+	lastReveal map[string]cachedMemReveal      // key: roomId:sessionId:qIndex
+}
+
 // NewRealtimeBroker creates a RealtimeBroker backed optionally by Redis and attached to hub.
 func NewRealtimeBroker(rdb *goredis.Client, hub *WSHub, log *slog.Logger) *RealtimeBroker {
 	if log == nil {
@@ -59,11 +81,11 @@ func NewRealtimeBroker(rdb *goredis.Client, hub *WSHub, log *slog.Logger) *Realt
 		rdb:        rdb,
 		hub:        hub,
 		log:        log,
-		memStates:  make(map[uuid.UUID]HotRoomState),
-		memDrafts:  make(map[string]map[uuid.UUID]TeamDraftEntry),
-		memSeq:     make(map[uuid.UUID]*atomic.Int64),
+		memStates:  make(map[uuid.UUID]cachedMemState),
+		memDrafts:  make(map[string]cachedMemDrafts),
+		memSeq:     make(map[uuid.UUID]*memSeqEntry),
 		presence:   make(map[string]*memberPresenceEntry),
-		lastReveal: make(map[string]QuestionRevealPayload),
+		lastReveal: make(map[string]cachedMemReveal),
 	}
 }
 
@@ -99,6 +121,17 @@ func roomPresenceHashKey(roomID uuid.UUID) string {
 	return "room:" + roomID.String() + ":presence"
 }
 
+func boundedRedisContext() (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.Background(), roomRedisTimeout)
+}
+
+func detachedRedisContext(parent context.Context) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		return boundedRedisContext()
+	}
+	return context.WithTimeout(context.WithoutCancel(parent), roomRedisTimeout)
+}
+
 // StartPubSubLoop subscribes to room:*:pubsub on Redis so multi-instance backend nodes fan out events seamlessly.
 func (b *RealtimeBroker) StartPubSubLoop(ctx context.Context) {
 	if b.rdb == nil {
@@ -107,7 +140,11 @@ func (b *RealtimeBroker) StartPubSubLoop(ctx context.Context) {
 	sub := b.rdb.PSubscribe(ctx, "room:*:pubsub")
 	ch := sub.Channel()
 	go func() {
-		defer func() { _ = sub.Close() }()
+		defer func() {
+			if err := sub.Close(); err != nil {
+				b.log.Warn("room pubsub close error", "error", err)
+			}
+		}()
 		for {
 			select {
 			case <-ctx.Done():
@@ -133,22 +170,75 @@ func (b *RealtimeBroker) StartPubSubLoop(ctx context.Context) {
 	}()
 }
 
+// StartEvictionLoop periodically sweeps expired in-memory room states, drafts, reveals, sequences, and stale presence entries until ctx cancels.
+func (b *RealtimeBroker) StartEvictionLoop(ctx context.Context) {
+	ticker := time.NewTicker(roomEvictionInterval)
+	go func() {
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				b.EvictExpired(now.UTC())
+			}
+		}
+	}()
+}
+
+// EvictExpired removes stale in-memory cache and disconnected presence entries whose TTL has elapsed at now.
+func (b *RealtimeBroker) EvictExpired(now time.Time) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for id, entry := range b.memStates {
+		if !now.Before(entry.expiresAt) {
+			delete(b.memStates, id)
+		}
+	}
+	for k, entry := range b.memDrafts {
+		if !now.Before(entry.expiresAt) {
+			delete(b.memDrafts, k)
+		}
+	}
+	for k, entry := range b.lastReveal {
+		if !now.Before(entry.expiresAt) {
+			delete(b.lastReveal, k)
+		}
+	}
+	for id, entry := range b.memSeq {
+		if now.Sub(entry.lastUsed) >= roomStateTTL {
+			delete(b.memSeq, id)
+		}
+	}
+	for k, entry := range b.presence {
+		if entry.ConnCount == 0 && !entry.Online && now.Sub(entry.LastSeenAt) >= roomStateTTL {
+			delete(b.presence, k)
+		}
+	}
+}
+
 // NextSequence generates a monotonically increasing event sequence per room.
 func (b *RealtimeBroker) NextSequence(ctx context.Context, roomID uuid.UUID) int64 {
 	if b.rdb != nil {
 		if seq, err := b.rdb.Incr(ctx, roomSeqCacheKey(roomID)).Result(); err == nil {
-			_ = b.rdb.Expire(ctx, roomSeqCacheKey(roomID), roomStateTTL).Err()
+			if expErr := b.rdb.Expire(ctx, roomSeqCacheKey(roomID), roomStateTTL).Err(); expErr != nil {
+				b.log.Warn("room seq expire failed", "roomId", roomID, "error", expErr)
+			}
 			return seq
+		} else {
+			b.log.Warn("room seq incr fallback to memory", "roomId", roomID, "error", err)
 		}
 	}
+	now := time.Now().UTC()
 	b.mu.Lock()
-	ctr, ok := b.memSeq[roomID]
+	entry, ok := b.memSeq[roomID]
 	if !ok {
-		ctr = &atomic.Int64{}
-		b.memSeq[roomID] = ctr
+		entry = &memSeqEntry{}
+		b.memSeq[roomID] = entry
 	}
+	entry.lastUsed = now
 	b.mu.Unlock()
-	return ctr.Add(1)
+	return entry.counter.Add(1)
 }
 
 // Publish emits an event across Redis Pub/Sub when configured or directly into the local WSHub.
@@ -166,10 +256,12 @@ func (b *RealtimeBroker) Publish(ctx context.Context, env WSEnvelope) {
 			TargetMemberID: env.TargetMemberID,
 			IncludeHost:    env.IncludeHost,
 		}
-		if payload, err := json.Marshal(wire); err == nil {
-			if err := b.rdb.Publish(ctx, roomPubSubChannel(env.RoomID), payload).Err(); err == nil {
-				return
-			}
+		if payload, err := json.Marshal(wire); err != nil {
+			b.log.Warn("room pubsub marshal failed", "roomId", env.RoomID, "event", env.Event, "error", err)
+		} else if err := b.rdb.Publish(ctx, roomPubSubChannel(env.RoomID), payload).Err(); err == nil {
+			return
+		} else {
+			b.log.Warn("room pubsub publish failed, delivering locally", "roomId", env.RoomID, "event", env.Event, "error", err)
 		}
 	}
 	if b.hub != nil {
@@ -233,8 +325,9 @@ func cloneHotRoomState(st HotRoomState) HotRoomState {
 // SetState stores HotRoomState in Redis (when enabled) and in local fallback cache.
 func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
 	cloned := cloneHotRoomState(state)
+	expiresAt := time.Now().UTC().Add(roomStateTTL)
 	b.mu.Lock()
-	b.memStates[cloned.Room.ID] = cloned
+	b.memStates[cloned.Room.ID] = cachedMemState{state: cloned, expiresAt: expiresAt}
 	b.mu.Unlock()
 	if b.rdb != nil {
 		memberHashes := make(map[uuid.UUID]string, len(state.Members))
@@ -253,8 +346,15 @@ func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
 			MemberHashes:   memberHashes,
 			MemberLANFlags: memberLANFlags,
 		}
-		if raw, err := json.Marshal(envelope); err == nil {
-			_ = b.rdb.Set(ctx, roomStateCacheKey(state.Room.ID), raw, roomStateTTL).Err()
+		raw, err := json.Marshal(envelope)
+		if err != nil {
+			b.log.Warn("marshal cached room state failed", "roomId", state.Room.ID, "error", err)
+			return
+		}
+		rctx, cancel := detachedRedisContext(ctx)
+		defer cancel()
+		if err := b.rdb.Set(rctx, roomStateCacheKey(state.Room.ID), raw, roomStateTTL).Err(); err != nil {
+			b.log.Warn("redis set room state failed", "roomId", state.Room.ID, "error", err)
 		}
 	}
 }
@@ -262,9 +362,10 @@ func (b *RealtimeBroker) SetState(ctx context.Context, state HotRoomState) {
 // GetState reads HotRoomState from Redis first, falling back to local memory cache.
 func (b *RealtimeBroker) GetState(ctx context.Context, roomID uuid.UUID) (HotRoomState, bool) {
 	if b.rdb != nil {
-		if raw, err := b.rdb.Get(ctx, roomStateCacheKey(roomID)).Bytes(); err == nil && len(raw) > 0 {
+		raw, err := b.rdb.Get(ctx, roomStateCacheKey(roomID)).Bytes()
+		if err == nil && len(raw) > 0 {
 			var envelope cachedHotRoomState
-			if json.Unmarshal(raw, &envelope) == nil && envelope.State.Room.ID != uuid.Nil {
+			if uErr := json.Unmarshal(raw, &envelope); uErr == nil && envelope.State.Room.ID != uuid.Nil {
 				st := envelope.State
 				st.Room.PasscodeHash = envelope.PasscodeHash
 				for i := range st.Members {
@@ -276,13 +377,21 @@ func (b *RealtimeBroker) GetState(ctx context.Context, roomID uuid.UUID) (HotRoo
 					}
 				}
 				return st, true
+			} else if uErr != nil {
+				b.log.Warn("unmarshal cached room state failed", "roomId", roomID, "error", uErr)
 			}
+		} else if err != nil && err != goredis.Nil {
+			b.log.Warn("redis get room state failed", "roomId", roomID, "error", err)
 		}
 	}
+	now := time.Now().UTC()
 	b.mu.RLock()
-	st, ok := b.memStates[roomID]
-	if ok {
-		st = cloneHotRoomState(st)
+	entry, ok := b.memStates[roomID]
+	var st HotRoomState
+	if ok && now.Before(entry.expiresAt) {
+		st = cloneHotRoomState(entry.state)
+	} else {
+		ok = false
 	}
 	b.mu.RUnlock()
 	return st, ok
@@ -294,26 +403,39 @@ func (b *RealtimeBroker) InvalidateState(ctx context.Context, roomID uuid.UUID) 
 	delete(b.memStates, roomID)
 	b.mu.Unlock()
 	if b.rdb != nil {
-		_ = b.rdb.Del(ctx, roomStateCacheKey(roomID)).Err()
+		rctx, cancel := detachedRedisContext(ctx)
+		defer cancel()
+		if err := b.rdb.Del(rctx, roomStateCacheKey(roomID)).Err(); err != nil {
+			b.log.Warn("redis del room state failed", "roomId", roomID, "error", err)
+		}
 	}
 }
 
 // SetTeamDraft stores one teammate's selected answer draft for the current consensus_coop question.
 func (b *RealtimeBroker) SetTeamDraft(ctx context.Context, roomID, sessionID, qID uuid.UUID, entry TeamDraftEntry) []TeamDraftEntry {
 	key := roomDraftHashKey(roomID, sessionID, qID)
+	expiresAt := time.Now().UTC().Add(roomDraftsTTL)
 	b.mu.Lock()
-	m, ok := b.memDrafts[key]
+	bucket, ok := b.memDrafts[key]
 	if !ok {
-		m = make(map[uuid.UUID]TeamDraftEntry)
-		b.memDrafts[key] = m
+		bucket = cachedMemDrafts{entries: make(map[uuid.UUID]TeamDraftEntry)}
 	}
-	m[entry.MemberID] = entry
+	bucket.entries[entry.MemberID] = entry
+	bucket.expiresAt = expiresAt
+	b.memDrafts[key] = bucket
 	b.mu.Unlock()
 
 	if b.rdb != nil {
-		if raw, err := json.Marshal(entry); err == nil {
-			_ = b.rdb.HSet(ctx, key, entry.MemberID.String(), raw).Err()
-			_ = b.rdb.Expire(ctx, key, roomDraftsTTL).Err()
+		raw, err := json.Marshal(entry)
+		if err != nil {
+			b.log.Warn("marshal team draft failed", "roomId", roomID, "error", err)
+		} else {
+			if err := b.rdb.HSet(ctx, key, entry.MemberID.String(), raw).Err(); err != nil {
+				b.log.Warn("redis hset team draft failed", "roomId", roomID, "error", err)
+			}
+			if err := b.rdb.Expire(ctx, key, roomDraftsTTL).Err(); err != nil {
+				b.log.Warn("redis expire team draft failed", "roomId", roomID, "error", err)
+			}
 		}
 	}
 	return b.ListTeamDrafts(ctx, roomID, sessionID, qID, entry.TeamID)
@@ -327,18 +449,23 @@ func (b *RealtimeBroker) ListTeamDrafts(ctx context.Context, roomID, sessionID, 
 		if rawMap, err := b.rdb.HGetAll(ctx, key).Result(); err == nil && len(rawMap) > 0 {
 			for _, raw := range rawMap {
 				var e TeamDraftEntry
-				if json.Unmarshal([]byte(raw), &e) == nil {
-					if teamID == uuid.Nil || e.TeamID == teamID {
-						all = append(all, e)
-					}
+				if uErr := json.Unmarshal([]byte(raw), &e); uErr != nil {
+					b.log.Warn("unmarshal team draft failed", "roomId", roomID, "error", uErr)
+					continue
+				}
+				if teamID == uuid.Nil || e.TeamID == teamID {
+					all = append(all, e)
 				}
 			}
 			return all
+		} else if err != nil && err != goredis.Nil {
+			b.log.Warn("redis hgetall team drafts failed", "roomId", roomID, "error", err)
 		}
 	}
+	now := time.Now().UTC()
 	b.mu.RLock()
-	if m, ok := b.memDrafts[key]; ok {
-		for _, e := range m {
+	if bucket, ok := b.memDrafts[key]; ok && now.Before(bucket.expiresAt) {
+		for _, e := range bucket.entries {
 			if teamID == uuid.Nil || e.TeamID == teamID {
 				all = append(all, e)
 			}
@@ -355,18 +482,30 @@ func (b *RealtimeBroker) ClearQuestionDrafts(ctx context.Context, roomID, sessio
 	delete(b.memDrafts, key)
 	b.mu.Unlock()
 	if b.rdb != nil {
-		_ = b.rdb.Del(ctx, key).Err()
+		rctx, cancel := detachedRedisContext(ctx)
+		defer cancel()
+		if err := b.rdb.Del(rctx, key).Err(); err != nil {
+			b.log.Warn("redis del team drafts failed", "roomId", roomID, "error", err)
+		}
 	}
 }
 
 // SaveReveal stores the most recent question reveal payload in memory and Redis for room:resync recovery.
 func (b *RealtimeBroker) SaveReveal(roomID, sessionID uuid.UUID, qIndex int, reveal QuestionRevealPayload) {
+	expiresAt := time.Now().UTC().Add(roomStateTTL)
 	b.mu.Lock()
-	b.lastReveal[revealKey(roomID, sessionID, qIndex)] = reveal
+	b.lastReveal[revealKey(roomID, sessionID, qIndex)] = cachedMemReveal{reveal: reveal, expiresAt: expiresAt}
 	b.mu.Unlock()
 	if b.rdb != nil {
-		if raw, err := json.Marshal(reveal); err == nil {
-			_ = b.rdb.Set(context.Background(), roomRevealCacheKey(roomID, sessionID, qIndex), raw, roomStateTTL).Err()
+		raw, err := json.Marshal(reveal)
+		if err != nil {
+			b.log.Warn("marshal reveal payload failed", "roomId", roomID, "error", err)
+			return
+		}
+		rctx, cancel := boundedRedisContext()
+		defer cancel()
+		if err := b.rdb.Set(rctx, roomRevealCacheKey(roomID, sessionID, qIndex), raw, roomStateTTL).Err(); err != nil {
+			b.log.Warn("redis set reveal payload failed", "roomId", roomID, "error", err)
 		}
 	}
 }
@@ -374,17 +513,28 @@ func (b *RealtimeBroker) SaveReveal(roomID, sessionID uuid.UUID, qIndex int, rev
 // GetReveal fetches cached reveal payload from Redis first, falling back to local memory.
 func (b *RealtimeBroker) GetReveal(roomID, sessionID uuid.UUID, qIndex int) (QuestionRevealPayload, bool) {
 	if b.rdb != nil {
-		if raw, err := b.rdb.Get(context.Background(), roomRevealCacheKey(roomID, sessionID, qIndex)).Bytes(); err == nil && len(raw) > 0 {
+		rctx, cancel := boundedRedisContext()
+		raw, err := b.rdb.Get(rctx, roomRevealCacheKey(roomID, sessionID, qIndex)).Bytes()
+		cancel()
+		if err == nil && len(raw) > 0 {
 			var rev QuestionRevealPayload
-			if json.Unmarshal(raw, &rev) == nil && rev.QuestionID != uuid.Nil {
+			if uErr := json.Unmarshal(raw, &rev); uErr == nil && rev.QuestionID != uuid.Nil {
 				return rev, true
+			} else if uErr != nil {
+				b.log.Warn("unmarshal reveal payload failed", "roomId", roomID, "error", uErr)
 			}
+		} else if err != nil && err != goredis.Nil {
+			b.log.Warn("redis get reveal payload failed", "roomId", roomID, "error", err)
 		}
 	}
+	now := time.Now().UTC()
 	b.mu.RLock()
-	r, ok := b.lastReveal[revealKey(roomID, sessionID, qIndex)]
+	entry, ok := b.lastReveal[revealKey(roomID, sessionID, qIndex)]
 	b.mu.RUnlock()
-	return r, ok
+	if !ok || !now.Before(entry.expiresAt) {
+		return QuestionRevealPayload{}, false
+	}
+	return entry.reveal, true
 }
 
 func (b *RealtimeBroker) persistPresenceEntry(roomID, memberID uuid.UUID, entry memberPresenceEntry) {
@@ -393,11 +543,18 @@ func (b *RealtimeBroker) persistPresenceEntry(roomID, memberID uuid.UUID, entry 
 	}
 	raw, err := json.Marshal(entry)
 	if err != nil {
+		b.log.Warn("marshal member presence failed", "roomId", roomID, "memberId", memberID, "error", err)
 		return
 	}
 	key := roomPresenceHashKey(roomID)
-	_ = b.rdb.HSet(context.Background(), key, memberID.String(), raw).Err()
-	_ = b.rdb.Expire(context.Background(), key, roomStateTTL).Err()
+	rctx, cancel := boundedRedisContext()
+	defer cancel()
+	if err := b.rdb.HSet(rctx, key, memberID.String(), raw).Err(); err != nil {
+		b.log.Warn("redis hset member presence failed", "roomId", roomID, "memberId", memberID, "error", err)
+	}
+	if err := b.rdb.Expire(rctx, key, roomStateTTL).Err(); err != nil {
+		b.log.Warn("redis expire member presence failed", "roomId", roomID, "error", err)
+	}
 }
 
 // MarkConnected records an active WebSocket attachment for memberID and clears any disconnect grace timestamp.
@@ -512,14 +669,21 @@ func (b *RealtimeBroker) SetMemberNetworkClass(roomID, memberID uuid.UUID, isPri
 func (b *RealtimeBroker) EnrichMembers(roomID uuid.UUID, members []RoomMemberRecord) {
 	var redisPresence map[string]memberPresenceEntry
 	if b.rdb != nil {
-		if rawMap, err := b.rdb.HGetAll(context.Background(), roomPresenceHashKey(roomID)).Result(); err == nil && len(rawMap) > 0 {
+		rctx, cancel := boundedRedisContext()
+		rawMap, err := b.rdb.HGetAll(rctx, roomPresenceHashKey(roomID)).Result()
+		cancel()
+		if err == nil && len(rawMap) > 0 {
 			redisPresence = make(map[string]memberPresenceEntry, len(rawMap))
 			for field, raw := range rawMap {
 				var e memberPresenceEntry
-				if json.Unmarshal([]byte(raw), &e) == nil {
-					redisPresence[field] = e
+				if uErr := json.Unmarshal([]byte(raw), &e); uErr != nil {
+					b.log.Warn("unmarshal member presence failed", "roomId", roomID, "error", uErr)
+					continue
 				}
+				redisPresence[field] = e
 			}
+		} else if err != nil && err != goredis.Nil {
+			b.log.Warn("redis hgetall member presence failed", "roomId", roomID, "error", err)
 		}
 	}
 

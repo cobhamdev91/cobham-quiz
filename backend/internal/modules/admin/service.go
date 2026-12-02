@@ -30,18 +30,28 @@ var (
 
 // Service coordinates admin governance mutations, audit logging, and cache/session invalidation.
 type Service struct {
-	pool              *pgxpool.Pool
-	q                 *sqlcgen.Queries
+	q                 Repository
 	policyProvider    contracts.PolicyProvider
 	policyInvalidator contracts.PolicyInvalidator
 	sessionRevoker    contracts.SessionRevoker
 	clk               clock.Clock
 }
 
-// NewService constructs an admin Service with transactional persistence and decoupled invalidators.
+// NewService constructs an admin Service backed by pool and q with decoupled invalidators.
 func NewService(
 	pool *pgxpool.Pool,
 	q *sqlcgen.Queries,
+	policyProvider contracts.PolicyProvider,
+	policyInvalidator contracts.PolicyInvalidator,
+	sessionRevoker contracts.SessionRevoker,
+	clk clock.Clock,
+) *Service {
+	return NewServiceWithRepository(NewPostgresRepository(pool, q), policyProvider, policyInvalidator, sessionRevoker, clk)
+}
+
+// NewServiceWithRepository constructs an admin Service backed by an injected Repository port.
+func NewServiceWithRepository(
+	repo Repository,
 	policyProvider contracts.PolicyProvider,
 	policyInvalidator contracts.PolicyInvalidator,
 	sessionRevoker contracts.SessionRevoker,
@@ -51,8 +61,7 @@ func NewService(
 		clk = clock.RealClock{}
 	}
 	return &Service{
-		pool:              pool,
-		q:                 q,
+		q:                 repo,
 		policyProvider:    policyProvider,
 		policyInvalidator: policyInvalidator,
 		sessionRevoker:    sessionRevoker,
@@ -81,7 +90,7 @@ func (s *Service) UpdateAccessPolicy(ctx context.Context, actorID uuid.UUID, pol
 	}
 
 	now := s.clk.Now()
-	if err := s.runInAuditTx(ctx, actorID, "access_policy.updated", contracts.SystemSettingAccessPolicyKey, policy, func(qtx *sqlcgen.Queries) error {
+	if err := s.runInAuditTx(ctx, actorID, "access_policy.updated", contracts.SystemSettingAccessPolicyKey, policy, func(qtx Repository) error {
 		actorPtr := actorID
 		_, err := qtx.UpsertSystemSetting(ctx, sqlcgen.UpsertSystemSettingParams{
 			Key:       contracts.SystemSettingAccessPolicyKey,
@@ -192,7 +201,7 @@ func (s *Service) CreateUser(ctx context.Context, actorID uuid.UUID, in CreateUs
 	var created sqlcgen.User
 	auditPayload := map[string]any{"email": email, "username": username, "role": role, "status": status}
 
-	if err := s.runInAuditTx(ctx, actorID, "user.created", userID.String(), auditPayload, func(qtx *sqlcgen.Queries) error {
+	if err := s.runInAuditTx(ctx, actorID, "user.created", userID.String(), auditPayload, func(qtx Repository) error {
 		var txErr error
 		created, txErr = qtx.CreateUser(ctx, sqlcgen.CreateUserParams{
 			ID:           userID,
@@ -229,80 +238,73 @@ func (s *Service) UpdateUser(ctx context.Context, actorID uuid.UUID, targetID uu
 	var updated sqlcgen.User
 	var shouldRevoke bool
 
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return AdminUserDTO{}, apperr.Internal(err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	qtx := s.q.WithTx(tx)
-	target, err := qtx.GetUserByID(ctx, targetID)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return AdminUserDTO{}, apperr.NotFound(map[string]any{"resource": "user"})
-		}
-		return AdminUserDTO{}, apperr.Internal(err)
-	}
-
-	newRole := target.Role
-	if in.Role != nil {
-		newRole = strings.TrimSpace(*in.Role)
-		if !isValidAccountRole(newRole) {
-			return AdminUserDTO{}, apperr.Validation(map[string]any{"field": "role"})
-		}
-	}
-
-	newStatus := target.Status
-	if in.Status != nil {
-		newStatus = strings.TrimSpace(*in.Status)
-		if !isValidAccountStatus(newStatus) {
-			return AdminUserDTO{}, apperr.Validation(map[string]any{"field": "status"})
-		}
-	}
-
-	demotingOrDisablingAdmin := target.Role == contracts.RoleAdmin &&
-		target.Status == contracts.StatusActive &&
-		(newRole != contracts.RoleAdmin || newStatus != contracts.StatusActive)
-
-	if actorID == targetID && (newRole != contracts.RoleAdmin || newStatus != contracts.StatusActive) {
-		return AdminUserDTO{}, apperr.Conflict(apperr.ErrCannotDemoteLastAdmin, nil)
-	}
-
-	if demotingOrDisablingAdmin {
-		activeAdmins, err := qtx.LockActiveAdmins(ctx)
+	if err := s.q.RunInTx(ctx, func(qtx Repository) error {
+		target, err := qtx.GetUserByID(ctx, targetID)
 		if err != nil {
-			return AdminUserDTO{}, apperr.Internal(err)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return apperr.NotFound(map[string]any{"resource": "user"})
+			}
+			return apperr.Internal(err)
 		}
-		if len(activeAdmins) <= 1 {
-			return AdminUserDTO{}, apperr.Conflict(apperr.ErrCannotDemoteLastAdmin, nil)
+
+		newRole := target.Role
+		if in.Role != nil {
+			newRole = strings.TrimSpace(*in.Role)
+			if !isValidAccountRole(newRole) {
+				return apperr.Validation(map[string]any{"field": "role"})
+			}
 		}
-	}
 
-	now := s.clk.Now()
-	updated, err = qtx.UpdateUserRoleAndStatus(ctx, sqlcgen.UpdateUserRoleAndStatusParams{
-		ID:        targetID,
-		Role:      newRole,
-		Status:    newStatus,
-		UpdatedAt: now,
-	})
-	if err != nil {
-		return AdminUserDTO{}, apperr.Internal(err)
-	}
+		newStatus := target.Status
+		if in.Status != nil {
+			newStatus = strings.TrimSpace(*in.Status)
+			if !isValidAccountStatus(newStatus) {
+				return apperr.Validation(map[string]any{"field": "status"})
+			}
+		}
 
-	if err := recordAuditLog(ctx, qtx, actorID, "user.updated", targetID.String(), map[string]any{
-		"prevRole":   target.Role,
-		"role":       newRole,
-		"prevStatus": target.Status,
-		"status":     newStatus,
-	}, now); err != nil {
-		return AdminUserDTO{}, apperr.Internal(err)
-	}
+		demotingOrDisablingAdmin := target.Role == contracts.RoleAdmin &&
+			target.Status == contracts.StatusActive &&
+			(newRole != contracts.RoleAdmin || newStatus != contracts.StatusActive)
 
-	if err := tx.Commit(ctx); err != nil {
-		return AdminUserDTO{}, apperr.Internal(err)
-	}
+		if actorID == targetID && (newRole != contracts.RoleAdmin || newStatus != contracts.StatusActive) {
+			return apperr.Conflict(apperr.ErrCannotDemoteLastAdmin, nil)
+		}
 
-	shouldRevoke = newStatus != contracts.StatusActive || newRole != target.Role
+		if demotingOrDisablingAdmin {
+			activeAdmins, err := qtx.LockActiveAdmins(ctx)
+			if err != nil {
+				return apperr.Internal(err)
+			}
+			if len(activeAdmins) <= 1 {
+				return apperr.Conflict(apperr.ErrCannotDemoteLastAdmin, nil)
+			}
+		}
+
+		now := s.clk.Now()
+		updated, err = qtx.UpdateUserRoleAndStatus(ctx, sqlcgen.UpdateUserRoleAndStatusParams{
+			ID:        targetID,
+			Role:      newRole,
+			Status:    newStatus,
+			UpdatedAt: now,
+		})
+		if err != nil {
+			return apperr.Internal(err)
+		}
+
+		if err := recordAuditLog(ctx, qtx, actorID, "user.updated", targetID.String(), map[string]any{
+			"prevRole":   target.Role,
+			"role":       newRole,
+			"prevStatus": target.Status,
+			"status":     newStatus,
+		}, now); err != nil {
+			return apperr.Internal(err)
+		}
+		shouldRevoke = newStatus != contracts.StatusActive || newRole != target.Role
+		return nil
+	}); err != nil {
+		return AdminUserDTO{}, err
+	}
 	if shouldRevoke && s.sessionRevoker != nil {
 		if err := s.sessionRevoker.RevokeUserSessions(ctx, targetID); err != nil {
 			return AdminUserDTO{}, err
@@ -331,7 +333,7 @@ func (s *Service) ResetUserPassword(ctx context.Context, actorID uuid.UUID, targ
 	}
 
 	now := s.clk.Now()
-	if err := s.runInAuditTx(ctx, actorID, "user.password_reset", targetID.String(), map[string]any{"targetUserId": targetID.String()}, func(qtx *sqlcgen.Queries) error {
+	if err := s.runInAuditTx(ctx, actorID, "user.password_reset", targetID.String(), map[string]any{"targetUserId": targetID.String()}, func(qtx Repository) error {
 		if _, err := qtx.GetUserByID(ctx, targetID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.NotFound(map[string]any{"resource": "user"})
@@ -356,7 +358,7 @@ func (s *Service) ResetUserPassword(ctx context.Context, actorID uuid.UUID, targ
 
 // RevokeUserSessions revokes all active tokens for targetID and records an audit entry.
 func (s *Service) RevokeUserSessions(ctx context.Context, actorID uuid.UUID, targetID uuid.UUID) error {
-	if err := s.runInAuditTx(ctx, actorID, "user.sessions_revoked", targetID.String(), map[string]any{"targetUserId": targetID.String()}, func(qtx *sqlcgen.Queries) error {
+	if err := s.runInAuditTx(ctx, actorID, "user.sessions_revoked", targetID.String(), map[string]any{"targetUserId": targetID.String()}, func(qtx Repository) error {
 		if _, err := qtx.GetUserByID(ctx, targetID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.NotFound(map[string]any{"resource": "user"})
@@ -402,7 +404,7 @@ func (s *Service) CreateCategory(ctx context.Context, actorID uuid.UUID, in Crea
 	catID := uuid.New()
 	var created sqlcgen.QuizCategory
 
-	if err := s.runInAuditTx(ctx, actorID, "category.created", catID.String(), map[string]any{"slug": slug, "name": name}, func(qtx *sqlcgen.Queries) error {
+	if err := s.runInAuditTx(ctx, actorID, "category.created", catID.String(), map[string]any{"slug": slug, "name": name}, func(qtx Repository) error {
 		var txErr error
 		created, txErr = qtx.CreateCategory(ctx, sqlcgen.CreateCategoryParams{
 			ID:          catID,
@@ -427,7 +429,7 @@ func (s *Service) UpdateCategory(ctx context.Context, actorID uuid.UUID, catID u
 	now := s.clk.Now()
 	var updated sqlcgen.QuizCategory
 
-	if err := s.runInAuditTx(ctx, actorID, "category.updated", catID.String(), in, func(qtx *sqlcgen.Queries) error {
+	if err := s.runInAuditTx(ctx, actorID, "category.updated", catID.String(), in, func(qtx Repository) error {
 		existing, err := qtx.GetCategoryByID(ctx, catID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -486,7 +488,7 @@ func (s *Service) UpdateCategory(ctx context.Context, actorID uuid.UUID, catID u
 
 // DeleteCategory removes an unused quiz category and logs the action, rejecting deletion when quizzes reference it.
 func (s *Service) DeleteCategory(ctx context.Context, actorID uuid.UUID, catID uuid.UUID) error {
-	return s.runInAuditTx(ctx, actorID, "category.deleted", catID.String(), map[string]any{"categoryId": catID.String()}, func(qtx *sqlcgen.Queries) error {
+	return s.runInAuditTx(ctx, actorID, "category.deleted", catID.String(), map[string]any{"categoryId": catID.String()}, func(qtx Repository) error {
 		if _, err := qtx.GetCategoryByID(ctx, catID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return apperr.NotFound(map[string]any{"resource": "category"})
@@ -545,30 +547,22 @@ func (s *Service) runInAuditTx(
 	action string,
 	targetID string,
 	payload any,
-	fn func(qtx *sqlcgen.Queries) error,
+	fn func(qtx Repository) error,
 ) error {
-	tx, err := s.pool.Begin(ctx)
-	if err != nil {
-		return apperr.Internal(err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	qtx := s.q.WithTx(tx)
-	if err := fn(qtx); err != nil {
-		return err
-	}
-	if err := recordAuditLog(ctx, qtx, actorID, action, targetID, payload, s.clk.Now()); err != nil {
-		return apperr.Internal(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return apperr.Internal(err)
-	}
-	return nil
+	return s.q.RunInTx(ctx, func(qtx Repository) error {
+		if err := fn(qtx); err != nil {
+			return err
+		}
+		if err := recordAuditLog(ctx, qtx, actorID, action, targetID, payload, s.clk.Now()); err != nil {
+			return apperr.Internal(err)
+		}
+		return nil
+	})
 }
 
 func recordAuditLog(
 	ctx context.Context,
-	q *sqlcgen.Queries,
+	q Repository,
 	actorID uuid.UUID,
 	action string,
 	targetID string,

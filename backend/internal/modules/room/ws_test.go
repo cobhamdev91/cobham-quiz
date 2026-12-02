@@ -13,10 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 
-	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/game"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
-	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/system"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
 	platformredis "github.com/cobhamdev91/cobham-quiz/backend/internal/platform/redis"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
@@ -90,7 +88,7 @@ func TestWSHubTeamIsolationAndRedisPubSubFanout(t *testing.T) {
 		Event:        room.EventTeamSignal,
 		RoomID:       roomID,
 		ServerTime:   time.Now().UTC(),
-		Payload:      map[string]any{"signal": "Chắc chắn"},
+		Payload:      map[string]any{"signal": contracts.TeamSignalSure},
 		TargetTeamID: &teamRedID,
 	})
 
@@ -221,14 +219,14 @@ func TestKickMemberAndDowngrade_AsyncRedisPubSubDoesNotBlockDowngrade(t *testing
 	defer func() { _ = rdb.Close() }()
 
 	_, repo, sys, _, _, _, quizID, host := newTestRoomEnvWithHub(t)
-	loader := &memQuizLoader{quizzes: map[uuid.UUID]game.QuizSource{
+	loader := &memQuizLoader{quizzes: map[uuid.UUID]contracts.QuizSource{
 		quizID: {
 			ID:         quizID,
 			OwnerID:    &host.UserID,
 			Title:      "Room WS Quiz",
 			Visibility: "public",
 			Status:     "published",
-			Questions: []game.QuizQuestionSource{{
+			Questions: []contracts.QuizQuestionSource{{
 				ID:           uuid.New(),
 				TopicTitle:   "H",
 				Type:         contracts.QuestionTypeSingleChoice,
@@ -241,7 +239,7 @@ func TestKickMemberAndDowngrade_AsyncRedisPubSubDoesNotBlockDowngrade(t *testing
 	hub := room.NewWSHub(nil)
 	// Deliberately do NOT start StartPubSubLoop so Publish is asynchronous / delayed across Redis.
 	broker := room.NewRealtimeBroker(rdb, hub, nil)
-	sys.net = system.NetworkInfo{
+	sys.net = contracts.NetworkInfo{
 		NetworkMode:   config.NetworkModeHybrid,
 		JoinBaseURL:   "https://quiz.cobham.dev",
 		WANEnabled:    true,

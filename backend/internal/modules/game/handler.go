@@ -1,9 +1,7 @@
 package game
 
 import (
-	"io"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -23,7 +21,6 @@ const (
 // Handler exposes HTTP REST endpoints for Game Modes, Solo Sessions, Progress Flagging, and History.
 type Handler struct {
 	svc              *Service
-	cookieSecure     bool
 	cookieSecureMode string
 }
 
@@ -40,7 +37,6 @@ func NewHandler(svc *Service, cookieSecure bool) *Handler {
 func NewHandlerWithCookieMode(svc *Service, cookieSecureMode string) *Handler {
 	return &Handler{
 		svc:              svc,
-		cookieSecure:     cookieSecureMode == httpx.CookieSecureTrue,
 		cookieSecureMode: cookieSecureMode,
 	}
 }
@@ -169,14 +165,9 @@ func (h *Handler) NextOrSkip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req nextRequest
-	if r.Body != nil && r.ContentLength != 0 {
-		if err := httpx.DecodeJSON(r, &req); err != nil {
-			// Treat truly empty EOF body gracefully while rejecting malformed JSON.
-			if !strings.Contains(err.Error(), io.EOF.Error()) {
-				httpx.WriteError(w, err)
-				return
-			}
-		}
+	if err := httpx.DecodeJSONOptional(r, &req); err != nil {
+		httpx.WriteError(w, err)
+		return
 	}
 	snap, err := h.svc.NextOrSkip(r.Context(), optionalPrincipal(r), sessionID, extractPlayerToken(r), req.Skip)
 	if err != nil {
@@ -249,25 +240,12 @@ func (h *Handler) ListHistory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
+	limit, offset, err := httpx.ParsePaginationQuery(r, 20, 100)
+	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
 	q := r.URL.Query()
-	limit := 20
-	if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
-		v, err := strconv.Atoi(raw)
-		if err != nil || v <= 0 {
-			httpx.WriteError(w, apperr.Validation(map[string]any{"field": "limit", "reason": "invalid_integer"}))
-			return
-		}
-		limit = v
-	}
-	offset := 0
-	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
-		v, err := strconv.Atoi(raw)
-		if err != nil || v < 0 {
-			httpx.WriteError(w, apperr.Validation(map[string]any{"field": "offset", "reason": "invalid_integer"}))
-			return
-		}
-		offset = v
-	}
 
 	res, err := h.svc.ListHistory(r.Context(), caller, GameHistoryFilter{
 		Mode:   q.Get("mode"),
@@ -350,12 +328,13 @@ func extractPlayerToken(r *http.Request) string {
 }
 
 func parseUUIDParam(w http.ResponseWriter, r *http.Request, param, field string) (uuid.UUID, bool) {
-	raw := strings.TrimSpace(chi.URLParam(r, param))
-	parsed, err := uuid.Parse(raw)
+	parsed, err := httpx.ParseUUIDParam(r, param, field)
 	if err != nil || parsed == uuid.Nil {
-		httpx.WriteError(w, apperr.Validation(map[string]any{"field": field, "reason": "invalid_uuid"}))
+		if err == nil {
+			err = apperr.Validation(map[string]any{"field": field, "reason": "invalid_uuid"})
+		}
+		httpx.WriteError(w, err)
 		return uuid.Nil, false
 	}
 	return parsed, true
 }
-

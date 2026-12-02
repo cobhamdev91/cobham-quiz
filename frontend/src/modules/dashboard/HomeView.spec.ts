@@ -14,16 +14,21 @@ function createTestRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: HomeView },
+      { path: '/explore', name: 'explore', component: { template: '<div>Explore</div>' } },
+      { path: '/join', name: 'join', component: { template: '<div>Join</div>' } },
+      { path: '/quizzes/:id', name: 'quiz-detail', component: { template: '<div>Detail</div>' } },
       { path: '/play/:quizId', name: 'play-setup', component: { template: '<div>Play</div>' } },
       { path: '/quizzes/new', name: 'quiz-new', component: { template: '<div>New</div>' } },
       { path: '/quizzes/:id/edit', name: 'quiz-edit', component: { template: '<div>Edit</div>' } },
       { path: '/guest', name: 'guest', component: { template: '<div>Guest</div>' } },
+      { path: '/rooms', name: 'room-directory', component: { template: '<div>Rooms</div>' } },
+      { path: '/rooms/:code', name: 'room', component: { template: '<div>Room</div>' } },
       { path: '/admin', name: 'admin', component: { template: '<div>Admin</div>' } },
     ],
   })
 }
 
-describe('HomeView', () => {
+describe('HomeView Cyber Arcade Hub', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -65,9 +70,9 @@ describe('HomeView', () => {
         categoryName: 'Học tập',
         ownerId: 'u-1',
         ownerUsername: 'creator1',
-        title: 'Bộ đề GBA mẫu',
+        title: 'Bộ đề Cyber mẫu',
         description: 'Kiểm tra hiển thị thẻ bộ đề',
-        tags: ['gba'],
+        tags: ['cyber'],
         visibility: 'public' as const,
         status: 'published' as const,
         allowClone: true,
@@ -87,7 +92,7 @@ describe('HomeView', () => {
     })
   })
 
-  it('renders RPG hero dialog, LAN panel, search input without extra selects, and Duplicate/Edit card actions only', async () => {
+  it('renders Cyber hero dialog, primary CTAs, LAN indicator, categories, 4 modes, and QuizCard actions without Delete', async () => {
     const router = createTestRouter()
     await router.push('/')
     await router.isReady()
@@ -97,21 +102,18 @@ describe('HomeView', () => {
     })
     await flushPromises()
 
-    expect(wrapper.find('.gba-dialog').exists()).toBe(true)
+    expect(wrapper.find('.cb-dialog').exists()).toBe(true)
     expect(wrapper.text()).toContain('http://192.168.1.252')
-    expect(wrapper.find('input[type="search"]').exists()).toBe(true)
-    expect(wrapper.find('select').exists()).toBe(false)
+    expect(wrapper.find('a[href="/explore"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/join"]').exists()).toBe(true)
+    expect(wrapper.find('a[href="/quizzes/new"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="modes-showcase"]').exists()).toBe(true)
 
-    const card = wrapper.get('article')
+    const card = wrapper.get('[data-testid="quiz-card-quiz-1"]')
     expect(card.text()).toContain(t('home.playSoloBtn'))
     expect(card.text()).toContain(t('home.duplicateQuizBtn'))
     expect(card.text()).toContain(t('home.editQuizBtn'))
     expect(card.text()).not.toContain(t('builder.deleteQuizBtn'))
-
-    const heroCreateBtn = wrapper.find('a[href="/quizzes/new"]')
-    expect(heroCreateBtn.classes()).toContain('gba-btn')
-    expect(heroCreateBtn.classes()).not.toContain('gba-btn-compact')
-    expect(card.get('a[href="/quizzes/quiz-1/edit"]').classes()).toContain('gba-btn-compact')
   })
 
   it('enforces can_play_public_solo for signed-in accounts independently from allowAnonymousSolo', async () => {
@@ -133,12 +135,12 @@ describe('HomeView', () => {
     const wrapper = mount(HomeView, { global: { plugins: [router] } })
     await flushPromises()
 
-    const card = wrapper.get('article')
+    const card = wrapper.get('[data-testid="quiz-card-quiz-1"]')
     expect(card.find('a[href="/play/quiz-1"]').exists()).toBe(false)
-    expect(card.text()).toContain(t('game.setup.soloDisabledNotice'))
+    expect(wrapper.text()).toContain(t('game.setup.soloDisabledNotice'))
   })
 
-  it('shows anonymous solo disabled notice when allowAnonymousSolo is false for anonymous or guest callers', async () => {
+  it('shows anonymous solo disabled notice when allowAnonymousSolo is false for anonymous callers', async () => {
     const authStore = useAuthStore()
     const systemStore = useSystemStore()
     systemStore.capabilities.allowAnonymousSolo = false
@@ -152,50 +154,8 @@ describe('HomeView', () => {
     const wrapper = mount(HomeView, { global: { plugins: [router] } })
     await flushPromises()
 
-    const card = wrapper.get('article')
+    const card = wrapper.get('[data-testid="quiz-card-quiz-1"]')
     expect(card.find('a[href="/play/quiz-1"]').exists()).toBe(false)
-    expect(card.text()).toContain(t('home.anonymousSoloDisabled'))
-  })
-
-  it('switches between Discover and Mine tabs using .gba-tab-active and triggers chiptune select SFX', async () => {
-    const oscStarts = vi.fn()
-    class MockAudioContext {
-      state: AudioContextState = 'running'
-      currentTime = 0
-      destination = {} as AudioDestinationNode
-      resume = vi.fn().mockResolvedValue(undefined)
-      createOscillator() {
-        return {
-          type: 'square' as OscillatorType,
-          frequency: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
-          connect: vi.fn(),
-          start: oscStarts,
-          stop: vi.fn(),
-        }
-      }
-      createGain() {
-        return {
-          gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
-          connect: vi.fn(),
-        }
-      }
-    }
-    vi.stubGlobal('AudioContext', MockAudioContext)
-
-    const router = createTestRouter()
-    await router.push('/')
-    await router.isReady()
-
-    const wrapper = mount(HomeView, {
-      global: { plugins: [router] },
-    })
-    await flushPromises()
-
-    const mineTab = wrapper.findAll('button[role="tab"]').find((b) => b.text().includes(t('home.tabMine')))
-    expect(mineTab).toBeDefined()
-    await mineTab!.trigger('click')
-
-    expect(mineTab!.classes()).toContain('gba-tab-active')
-    expect(oscStarts).toHaveBeenCalled()
+    expect(wrapper.text()).toContain(t('home.anonymousSoloDisabled'))
   })
 })

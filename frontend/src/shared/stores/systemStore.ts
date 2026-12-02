@@ -1,14 +1,15 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { apiClient, formatErrorMessage } from '@/shared/api/client'
+import { apiClient } from '@/shared/api/client'
+import { runSafe } from '@/shared/stores/storeHelpers'
 import {
+  createDefaultAccessPolicy,
+  mapAccessPolicyFromWire,
   type AccessPolicy,
   type AccessPolicyWire,
   type CategoryItem,
   type NetworkInfo,
-  createDefaultAccessPolicy,
-  mapAccessPolicyFromWire,
-} from '@/shared/types/api'
+} from '@/shared/types/index'
 
 /**
  * Pinia store managing platform-wide capabilities, LAN/Public network discovery, and public categories.
@@ -20,6 +21,8 @@ export const useSystemStore = defineStore('system', () => {
   const loaded = ref(false)
   const loading = ref(false)
   const errorMessage = ref<string | null>(null)
+
+  let inFlightBootstrap: Promise<void> | null = null
 
   /**
    * Loads live registration and capability flags from GET /api/v1/system/capabilities.
@@ -57,19 +60,28 @@ export const useSystemStore = defineStore('system', () => {
   }
 
   /**
-   * Hydrates capabilities, network info, and public categories in parallel.
+   * Hydrates capabilities, network info, and public categories using single-flight deduplication.
    */
-  async function bootstrap(): Promise<void> {
-    loading.value = true
-    errorMessage.value = null
-    try {
-      await Promise.all([fetchCapabilities(), fetchNetworkInfo(), fetchCategories()])
-      loaded.value = true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-    } finally {
-      loading.value = false
+  async function bootstrap(force = false): Promise<void> {
+    if (loaded.value && !force) {
+      return
     }
+    if (inFlightBootstrap) {
+      return inFlightBootstrap
+    }
+    inFlightBootstrap = (async () => {
+      try {
+        const ok = await runSafe({ loading, errorMessage }, async () => {
+          await Promise.all([fetchCapabilities(), fetchNetworkInfo(), fetchCategories()])
+        })
+        if (ok) {
+          loaded.value = true
+        }
+      } finally {
+        inFlightBootstrap = null
+      }
+    })()
+    return inFlightBootstrap
   }
 
   return {
@@ -86,4 +98,3 @@ export const useSystemStore = defineStore('system', () => {
     bootstrap,
   }
 })
-

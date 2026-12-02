@@ -21,18 +21,8 @@ type RolePermissions = contracts.RolePermissions
 // NetAddrProvider returns local host IP addresses for LAN URL auto-detection.
 type NetAddrProvider func() ([]net.IP, error)
 
-// NetworkInfo describes how players and QR codes should construct join URLs.
-type NetworkInfo struct {
-	NetworkMode             string `json:"networkMode"`
-	JoinBaseURL             string `json:"joinBaseUrl"`
-	NeedsHostIPConfirmation bool   `json:"needsHostIpConfirmation"`
-	HostIP                  string `json:"hostIp,omitempty"`
-	Port                    int    `json:"port,omitempty"`
-	WANEnabled              bool   `json:"wanEnabled"`
-	ClientIsPrivateLAN      bool   `json:"clientIsPrivateLan"`
-	LANBaseURL              string `json:"lanBaseUrl,omitempty"`
-	PublicBaseURL           string `json:"publicBaseUrl,omitempty"`
-}
+// NetworkInfo aliases the shared runtime network exposure contract.
+type NetworkInfo = contracts.NetworkInfo
 
 // CategoryDTO represents an active quiz category exposed to public clients.
 type CategoryDTO struct {

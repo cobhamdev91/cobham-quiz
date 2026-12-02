@@ -1,0 +1,397 @@
+/* Cobham Quiz — 16-Bit Cyber Arcade Grid (Option A · cobham-toolkit-OD palette) */
+
+:root {
+  color-scheme: dark;
+  --cb-px-bg-deep: #080d17;
+  --cb-px-bg-panel: #0e1626;
+  --cb-px-bg-header: #132038;
+  --cb-px-bg-card: #111c30;
+  --cb-px-bg-hover: #172742;
+  --cb-px-bg-active: #1a2d4d;
+  --cb-px-bg-muted: #0b1220;
+  --cb-px-border-steel: #33507a;
+  --cb-px-border-hi: #5b82b8;
+  --cb-px-steel-hi: #5b82b8;
+  --cb-px-border-lo: #04070e;
+
+  --cb-px-emerald: #34f59a;
+  --cb-px-emerald-border: #22c55e;
+  --cb-px-emerald-bg: #0d3a2c;
+  --cb-px-cyan: #38bdf8;
+  --cb-px-cyan-border: #0284c7;
+  --cb-px-cyan-bg: #0b2d3f;
+  --cb-px-amber: #fbbf24;
+  --cb-px-amber-border: #d97706;
+  --cb-px-amber-bg: #352309;
+  --cb-px-orange: #f97316;
+  --cb-px-crimson: #fda4af;
+  --cb-px-crimson-border: #e11d48;
+  --cb-px-crimson-bg: #2b1521;
+
+  --cb-px-text: #e6f0ff;
+  --cb-px-muted: #8fa8cc;
+  --cb-px-dim: #5d779e;
+  --cb-px-font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace;
+}
+
+/* 8px cyan cyber grid surface */
+.cb-bg-grid {
+  background-color: var(--cb-px-bg-deep);
+  background-image:
+    linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+.cb-hud {
+  font-family: var(--cb-px-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bevel panels & cards (0px corners, 2px steel + crisp dark drop) */
+.cb-panel {
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-panel);
+  color: var(--cb-px-text);
+  box-shadow:
+    inset 0 2px 0 var(--cb-px-border-hi),
+    inset 0 -2px 0 #09101d,
+    0 0 0 2px var(--cb-px-border-lo),
+    4px 4px 0 var(--cb-px-border-lo);
+}
+
+.cb-panel-muted {
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-deep);
+  color: var(--cb-px-text);
+  box-shadow: inset 2px 2px 0 var(--cb-px-border-lo);
+}
+
+.cb-card {
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-card);
+  color: var(--cb-px-text);
+  box-shadow:
+    inset 0 1px 0 rgba(91, 130, 184, 0.35),
+    0 0 0 1px var(--cb-px-border-lo),
+    3px 3px 0 var(--cb-px-border-lo);
+  transition: transform 0.08s steps(2, end), border-color 0.08s ease, background-color 0.08s ease;
+}
+
+.cb-card:hover {
+  border-color: var(--cb-px-cyan);
+  background-color: var(--cb-px-bg-hover);
+}
+
+.cb-dialog {
+  border: 2px solid var(--cb-px-border-hi);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-panel);
+  color: var(--cb-px-text);
+  box-shadow:
+    inset 0 2px 0 rgba(56, 189, 248, 0.45),
+    inset 0 -2px 0 #09101d,
+    0 0 0 2px var(--cb-px-border-lo),
+    8px 8px 0 rgba(4, 7, 14, 0.92);
+}
+
+/* Tactile arcade bevel buttons */
+.cb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+  user-select: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    2px 2px 0 var(--cb-px-border-lo);
+  transition: transform 0.06s steps(2, end), filter 0.1s ease, background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.cb-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.cb-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+.cb-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+}
+
+.cb-btn-primary {
+  background-color: var(--cb-px-emerald-bg);
+  border-color: var(--cb-px-emerald-border);
+  color: var(--cb-px-emerald);
+}
+
+.cb-btn-cyan {
+  background-color: var(--cb-px-cyan-bg);
+  border-color: var(--cb-px-cyan-border);
+  color: var(--cb-px-cyan);
+}
+
+.cb-btn-amber {
+  background-color: var(--cb-px-amber-bg);
+  border-color: var(--cb-px-amber-border);
+  color: var(--cb-px-amber);
+}
+
+.cb-btn-danger {
+  background-color: var(--cb-px-crimson-bg);
+  border-color: var(--cb-px-crimson-border);
+  color: var(--cb-px-crimson);
+}
+
+.cb-btn-secondary {
+  background-color: var(--cb-px-bg-header);
+  border-color: var(--cb-px-border-steel);
+  color: var(--cb-px-text);
+}
+
+.cb-btn-ghost {
+  background-color: transparent;
+  border-color: var(--cb-px-border-steel);
+  color: var(--cb-px-muted);
+  box-shadow: none;
+}
+
+.cb-btn-ghost:hover:not(:disabled) {
+  background-color: var(--cb-px-bg-hover);
+  color: var(--cb-px-text);
+  border-color: var(--cb-px-border-hi);
+}
+
+/* Form controls */
+.cb-input,
+.cb-select,
+.cb-textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-deep);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--cb-px-text);
+  box-shadow: inset 2px 2px 0 var(--cb-px-border-lo);
+}
+
+.cb-input::placeholder,
+.cb-textarea::placeholder {
+  color: var(--cb-px-dim);
+}
+
+.cb-input:focus,
+.cb-select:focus,
+.cb-textarea:focus {
+  outline: 2px solid rgba(56, 189, 248, 0.35);
+  outline-offset: 0;
+  border-color: var(--cb-px-cyan);
+}
+
+/* Badges */
+.cb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1.5px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  padding: 0.15rem 0.5rem;
+  font-family: var(--cb-px-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.cb-badge-emerald {
+  border-color: var(--cb-px-emerald-border);
+  background-color: var(--cb-px-emerald-bg);
+  color: var(--cb-px-emerald);
+}
+
+.cb-badge-cyan {
+  border-color: var(--cb-px-cyan-border);
+  background-color: var(--cb-px-cyan-bg);
+  color: var(--cb-px-cyan);
+}
+
+.cb-badge-amber {
+  border-color: var(--cb-px-amber-border);
+  background-color: var(--cb-px-amber-bg);
+  color: var(--cb-px-amber);
+}
+
+.cb-badge-crimson {
+  border-color: var(--cb-px-crimson-border);
+  background-color: var(--cb-px-crimson-bg);
+  color: var(--cb-px-crimson);
+}
+
+.cb-badge-neutral {
+  border-color: var(--cb-px-border-steel);
+  background-color: var(--cb-px-bg-header);
+  color: var(--cb-px-muted);
+}
+
+/* Tabs */
+.cb-tab {
+  min-height: 2.5rem;
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-deep);
+  padding: 0.45rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--cb-px-muted);
+  cursor: pointer;
+  transition: background-color 0.08s ease, color 0.08s ease, border-color 0.08s ease;
+}
+
+.cb-tab:hover {
+  background-color: var(--cb-px-bg-hover);
+  color: var(--cb-px-text);
+}
+
+.cb-tab-active {
+  border-color: var(--cb-px-cyan);
+  background-color: var(--cb-px-cyan-bg);
+  color: var(--cb-px-cyan);
+  box-shadow: inset 0 2px 0 var(--cb-px-cyan), 2px 2px 0 var(--cb-px-border-lo);
+}
+
+.cb-tab-inactive {
+  border-color: var(--cb-px-border-steel);
+  background-color: var(--cb-px-bg-deep);
+  color: var(--cb-px-muted);
+}
+
+/* Progress track & stepped fill */
+.cb-progress-track {
+  height: 14px;
+  width: 100%;
+  border: 2px solid var(--cb-px-border-steel);
+  border-radius: 0;
+  background-color: var(--cb-px-bg-deep);
+  overflow: hidden;
+  box-shadow: inset 2px 2px 0 var(--cb-px-border-lo);
+}
+
+.cb-progress-fill {
+  height: 100%;
+  background-color: var(--cb-px-emerald);
+  transition: width 150ms linear, background-color 150ms ease;
+}
+
+.cb-progress-fill-warn {
+  background-color: var(--cb-px-amber);
+}
+
+.cb-progress-fill-danger {
+  background-color: var(--cb-px-crimson-border);
+}
+
+/* Alerts */
+.cb-alert-error {
+  border: 2px solid var(--cb-px-crimson-border);
+  border-radius: 0;
+  background-color: var(--cb-px-crimson-bg);
+  color: var(--cb-px-crimson);
+  box-shadow: 3px 3px 0 var(--cb-px-border-lo);
+}
+
+.cb-alert-warn {
+  border: 2px solid var(--cb-px-amber-border);
+  border-radius: 0;
+  background-color: var(--cb-px-amber-bg);
+  color: var(--cb-px-amber);
+  box-shadow: 3px 3px 0 var(--cb-px-border-lo);
+}
+
+.cb-alert-success {
+  border: 2px solid var(--cb-px-emerald-border);
+  border-radius: 0;
+  background-color: var(--cb-px-emerald-bg);
+  color: var(--cb-px-emerald);
+  box-shadow: 3px 3px 0 var(--cb-px-border-lo);
+}
+
+/* QR scan-safe high contrast palette */
+.cb-qr-bg {
+  fill: #ffffff;
+}
+
+.cb-qr-fg {
+  fill: #080d17;
+}
+
+/* Blink animation for arcade selection cursor */
+@keyframes cb-cursor-step {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0.3;
+  }
+}
+
+.cb-cursor-blink {
+  animation: cb-cursor-step 0.85s steps(1, end) infinite;
+}
+
+/* Accessible focus ring across keyboard navigation */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cb-px-cyan);
+  outline-offset: 2px;
+}
+
+/* Dark arcade scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--cb-px-bg-deep);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--cb-px-border-steel);
+  border: 1px solid var(--cb-px-border-lo);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cb-px-cyan);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+

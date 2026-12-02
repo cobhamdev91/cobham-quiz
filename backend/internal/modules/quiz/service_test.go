@@ -70,9 +70,9 @@ func assertQuizAppErr(t *testing.T, err error, code string, status int) {
 
 func sampleSingleChoiceInput(topicID *uuid.UUID, stem string) quiz.QuestionInput {
 	return quiz.QuestionInput{
-		TopicID: topicID,
-		Type:    contracts.QuestionTypeSingleChoice,
-		Content: json.RawMessage(`{"text":"` + stem + `","options":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}`),
+		TopicID:      topicID,
+		Type:         contracts.QuestionTypeSingleChoice,
+		Content:      json.RawMessage(`{"text":"` + stem + `","options":[{"id":"a","text":"A"},{"id":"b","text":"B"}]}`),
 		AnswerSchema: json.RawMessage(`{"correctOptionId":"a"}`),
 		Settings: contracts.QuestionSettings{
 			Difficulty: "medium",

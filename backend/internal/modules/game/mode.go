@@ -577,4 +577,3 @@ func (survivalModeHandler) SessionDuration(SessionRules) time.Duration {
 func (survivalModeHandler) RequiresTotalDenominator() bool {
 	return false
 }
-

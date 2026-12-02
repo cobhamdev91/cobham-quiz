@@ -183,8 +183,10 @@ describe('QuizBuilderView', () => {
     await router.isReady()
 
     const wrapper = mount(QuizBuilderView, {
+      attachTo: document.body,
       global: {
         plugins: [router],
+        stubs: { Teleport: { template: '<div><slot /></div>' } },
       },
     })
     await flushPromises()
@@ -232,10 +234,18 @@ describe('QuizBuilderView', () => {
     await flushPromises()
     expect(publishCalled).toBe(true)
 
+    // Step 8: Delete uses CyberConfirmModal (never window.confirm)
+    const confirmSpy = vi.spyOn(window, 'confirm')
+    await wrapper.find('[data-test="delete-quiz-btn"]').trigger('click')
+    expect(confirmSpy).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="confirm-modal-submit"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="confirm-modal-cancel"]').trigger('click')
+
     // Navigating back to /quizzes/new resets title instead of retaining previous quiz metadata.
     await router.push('/quizzes/new')
     await flushPromises()
     expect((wrapper.find('[data-test="quiz-title-input"]').element as HTMLInputElement).value).toBe('')
+    wrapper.unmount()
   })
 
   it('catches API failures cleanly in alert banner without unhandled rejection', async () => {

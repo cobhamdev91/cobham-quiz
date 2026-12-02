@@ -41,7 +41,7 @@ export const viMessages: Record<string, string> = {
 
   // Brand & navigation
   'app.name': 'Cobham Quiz',
-  'app.tagline': 'Create · Play · Compete · Collaborate',
+  'app.tagline': 'Tạo đề · Tự luyện · Thi đấu · Phòng LAN',
   'nav.home': 'Trang chủ',
   'nav.rooms': 'Phòng chơi',
   'nav.history': 'Lịch sử chơi',
@@ -605,10 +605,6 @@ export const viMessages: Record<string, string> = {
   'room.arena.teamDraftsTitle': 'Thảo luận nội bộ đội',
   'room.arena.lockTeamBtn': 'Đội trưởng: Chốt đáp án chung!',
   'room.arena.signalLabel': 'Tín hiệu nhanh:',
-  'room.arena.signals.sure': 'Chắc chắn',
-  'room.arena.signals.unsure': 'Phân vân',
-  'room.arena.signals.wait': 'Chờ chút',
-  'room.arena.signals.agree': 'Đồng ý',
   'room.arena.eliminatedShort': '(LOẠI)',
   'room.arena.leaderboardTitle': 'Bảng xếp hạng trực tiếp',
   'room.arena.teamLeaderboardTitle': 'Bảng điểm các đội',
@@ -624,6 +620,138 @@ export const viMessages: Record<string, string> = {
   'room.result.playAgainInRoom': 'Chơi lại trong phòng này',
   'room.result.backToDirectory': 'Danh sách phòng',
   'room.result.hostLabel': 'Bạn là chủ phòng trình chiếu trong trận này.',
+
+  // Wave 1 Cyber Arcade Grid navigation, layouts, modals, and screens
+  'nav.section.discover': 'KHÁM PHÁ',
+  'nav.section.workspace': 'KHÔNG GIAN',
+  'nav.section.admin': 'HỆ THỐNG',
+  'nav.explore': 'Khám phá bộ đề',
+  'nav.exploreShort': 'Khám phá',
+  'nav.join': 'Vào phòng nhanh',
+  'nav.library': 'Thư viện của tôi',
+  'nav.createQuiz': 'Tạo bộ đề mới',
+  'nav.quickJoinPlaceholder': 'MÃ PHÒNG',
+  'nav.quickJoinSubmit': 'Vào',
+  'nav.openMenu': 'Mở menu điều hướng',
+  'nav.closeMenu': 'Đóng menu điều hướng',
+  'nav.lanBadge': 'Mạng LAN: {url}',
+
+  'common.close': 'Đóng',
+  'common.cancel': 'Hủy',
+  'common.confirm': 'Xác nhận',
+  'common.copy': 'Sao chép',
+  'common.copied': 'Đã sao chép!',
+  'common.backHome': 'Về trang chủ',
+  'common.loading': 'Đang tải dữ liệu...',
+
+  'home.cyberHeroTitle': 'Đấu trường trắc nghiệm realtime 16-Bit',
+  'home.cyberHeroSubtitle': 'Khám phá kho đề thi cộng đồng, soạn câu hỏi 6 định dạng hoặc mở phòng LAN thi đấu tức thì.',
+  'home.heroExploreCta': 'Khám phá bộ đề',
+  'home.heroJoinCta': 'Vào phòng bằng mã',
+  'home.heroCreateCta': 'Tạo bộ đề ngay',
+  'home.featuredTitle': 'Bộ đề nổi bật',
+  'home.categoriesSectionTitle': 'Danh mục phổ biến',
+  'home.modesTitle': '4 Chế độ thi đấu',
+  'home.modes.classicDesc': 'Ôn luyện tuần tự từng câu, chấm điểm ngay và tính chuỗi streak.',
+  'home.modes.practiceDesc': 'Chọn lọc câu từng sai hoặc đánh dấu để củng cố kiến thức.',
+  'home.modes.timeAttackDesc': 'Đua tốc độ dưới đồng hồ đếm ngược tổng toàn bài.',
+  'home.modes.survivalDesc': 'Trả lời sai mất mạng — thử thách bản lĩnh sống sót.',
+
+  'explore.title': 'Khám phá kho bộ đề',
+  'explore.subtitle': 'Lọc theo danh mục, tìm kiếm theo từ khóa và vào luyện tập hoặc tạo phòng ngay.',
+  'explore.searchPlaceholder': 'Tìm tên bộ đề, môn học hoặc thẻ...',
+  'explore.allCategories': 'Tất cả danh mục',
+  'explore.sortLabel': 'Sắp xếp',
+  'explore.sortNewest': 'Mới nhất',
+  'explore.sortQuestions': 'Nhiều câu hỏi nhất',
+  'explore.sortAlpha': 'Theo tên (A-Z)',
+  'explore.viewGrid': 'Lưới',
+  'explore.viewList': 'Danh sách',
+  'explore.emptyTitle': 'Không tìm thấy bộ đề phù hợp',
+  'explore.emptyDesc': 'Hãy thử từ khóa khác hoặc bỏ bớt bộ lọc danh mục.',
+
+  'quizDetail.backExplore': 'Quay lại Khám phá',
+  'quizDetail.questionsCount': '{count} câu hỏi',
+  'quizDetail.topicsCount': '{count} chủ đề',
+  'quizDetail.authorLabel': 'Tác giả: {name}',
+  'quizDetail.visibilityLabel': 'Hiển thị: {visibility}',
+  'quizDetail.playSoloCta': 'Chơi Solo ngay',
+  'quizDetail.createRoomCta': 'Mở phòng đấu',
+  'quizDetail.duplicateCta': 'Nhân bản về kho',
+  'quizDetail.editCta': 'Mở trình soạn thảo',
+  'quizDetail.previewHeading': 'Xem trước danh sách câu hỏi',
+  'quizDetail.noQuestions': 'Bộ đề này chưa có câu hỏi công khai.',
+  'quizDetail.guestSoloBlocked': 'Phiên Khách hiện bị khóa theo phòng thi — hãy đăng nhập hoặc rời phòng để tự luyện.',
+
+  'library.title': 'Thư viện bộ đề của tôi',
+  'library.subtitle': 'Quản lý bản nháp, bộ đề đã xuất bản và mở nhanh trình soạn thảo 3 cột.',
+  'library.tabAll': 'Tất cả',
+  'library.tabPublished': 'Đã xuất bản',
+  'library.tabDraft': 'Bản nháp',
+  'library.tabArchived': 'Lưu trữ',
+  'library.deleteTitle': 'Xóa bộ đề này?',
+  'library.deleteMessage': 'Bộ đề "{title}" sẽ bị xóa khỏi kho của bạn. Thao tác này không thể hoàn tác.',
+  'library.emptyTitle': 'Kho đề của bạn đang trống',
+  'library.emptyDesc': 'Hãy tạo bộ đề đầu tiên hoặc nhập tệp JSON sẵn có để bắt đầu.',
+
+  'join.title': 'Tham gia phòng thi đấu',
+  'join.subtitle': 'Nhập mã phòng 6 ký tự từ màn hình chủ phòng để vào thẳng sảnh chờ.',
+  'join.codeLabel': 'Mã phòng (6 ký tự)',
+  'join.codePlaceholder': 'VD: AB12CD',
+  'join.submitBtn': 'Mở phòng ngay',
+  'join.openDirectoryBtn': 'Xem danh sách phòng đang mở',
+  'join.codeRequired': 'Vui lòng nhập mã phòng hợp lệ (tối thiểu 4 ký tự).',
+
+  'history.tabSolo': 'Lịch sử tự luyện (Solo)',
+  'history.tabRooms': 'Lịch sử phòng đấu (Multiplayer)',
+  'history.roomEmptyTitle': 'Chưa có trận phòng đấu nào',
+  'history.roomEmptySubtitle': 'Tham gia hoặc tạo phòng chơi realtime để lưu bảng thành tích tại đây.',
+  'history.roomCodeCol': 'Phòng {code}',
+  'history.rankCol': 'Hạng #{rank}/{total}',
+
+  'notFound.code': 'HTTP 404',
+  'notFound.title': 'Không tìm thấy trang yêu cầu',
+  'notFound.subtitle': 'Liên kết bạn mở không tồn tại hoặc đã bị thay đổi.',
+
+  'builder.deleteQuestionTitle': 'Xóa câu hỏi này?',
+  'builder.deleteQuestionMessage': 'Câu hỏi sẽ bị xóa vĩnh viễn khỏi bộ đề. Bạn chắc chắn muốn tiếp tục?',
+  'builder.exitLabel': 'Thoát Studio',
+
+  'room.arena.signals.signal_sure': 'Chắc chắn',
+  'room.arena.signals.signal_unsure': 'Phân vân',
+  'room.arena.signals.signal_wait': 'Chờ chút',
+  'room.arena.signals.signal_agree': 'Đồng ý',
+  'room.teams.presets.team_red': 'Đội Đỏ',
+  'room.teams.presets.team_blue': 'Đội Xanh',
+  'room.teams.presets.team_yellow': 'Đội Vàng',
+  'room.teams.presets.team_green': 'Đội Lục',
+  'room.lobby.confirmKickTitle': 'Mời thành viên ra khỏi phòng?',
+  'room.lobby.confirmKickMessage': 'Thành viên "{name}" sẽ bị ngắt kết nối khỏi phòng chơi.',
+  'room.lobby.copyJoinUrlSuccess': 'Đã sao chép liên kết phòng!',
+  'room.lobby.copyJoinUrlFail': 'Không thể tự động sao chép, vui lòng copy thủ công từ khung liên kết.',
+}
+
+/**
+ * Checks whether key resolves to an explicit localized template in viMessages.
+ */
+export function hasTranslation(key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(viMessages, key)
+}
+
+/**
+ * Translates preset canonical team keys (`team_red`..`team_green`) while preserving custom user-created names.
+ */
+export function translateTeamName(rawName: string): string {
+  const key = `room.teams.presets.${rawName}`
+  return hasTranslation(key) ? viMessages[key]! : rawName
+}
+
+/**
+ * Translates canonical WebSocket teammate quick signals (`signal_sure`, etc.) cleanly.
+ */
+export function translateTeamSignal(rawSignal: string): string {
+  const key = `room.arena.signals.${rawSignal}`
+  return hasTranslation(key) ? viMessages[key]! : rawSignal
 }
 
 /**

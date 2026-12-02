@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -12,8 +13,10 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/quizplay"
 )
 
 // PostgresRepository implements durable transactional session persistence using pgxpool.Pool.
@@ -29,101 +32,6 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 type queryExecutor interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
-}
-
-// LoadQuizSource reads quiz header, ordered active questions with topic titles, and user progress flags.
-func (r *PostgresRepository) LoadQuizSource(ctx context.Context, quizID uuid.UUID, userID *uuid.UUID) (QuizSource, error) {
-	var src QuizSource
-	err := r.pool.QueryRow(ctx, `
-		SELECT id, owner_id, title, visibility, status
-		FROM quizzes
-		WHERE id = $1
-	`, quizID).Scan(&src.ID, &src.OwnerID, &src.Title, &src.Visibility, &src.Status)
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return QuizSource{}, apperr.NotFound(map[string]any{"resource": "quiz"})
-		}
-		return QuizSource{}, apperr.Internal(err)
-	}
-
-	rows, err := r.pool.Query(ctx, `
-		SELECT
-			q.id,
-			q.topic_id,
-			COALESCE(t.title, ''),
-			q.type,
-			q.content,
-			q.answer_schema,
-			q.settings,
-			q.explanation,
-			q.order_index
-		FROM questions q
-		LEFT JOIN quiz_topics t ON t.id = q.topic_id
-		WHERE q.quiz_id = $1 AND q.deleted_at IS NULL
-		ORDER BY q.order_index ASC, q.created_at ASC
-	`, quizID)
-	if err != nil {
-		return QuizSource{}, apperr.Internal(err)
-	}
-	defer rows.Close()
-
-	questions := make([]QuizQuestionSource, 0, 16)
-	for rows.Next() {
-		var (
-			item        QuizQuestionSource
-			settingsRaw []byte
-		)
-		if err := rows.Scan(
-			&item.ID,
-			&item.TopicID,
-			&item.TopicTitle,
-			&item.Type,
-			&item.Content,
-			&item.AnswerSchema,
-			&settingsRaw,
-			&item.Explanation,
-			&item.OrderIndex,
-		); err != nil {
-			return QuizSource{}, apperr.Internal(err)
-		}
-		item.Settings = decodeQuestionSettings(settingsRaw)
-		questions = append(questions, item)
-	}
-	if err := rows.Err(); err != nil {
-		return QuizSource{}, apperr.Internal(err)
-	}
-	src.Questions = questions
-
-	if userID != nil {
-		pRows, err := r.pool.Query(ctx, `
-			SELECT uqp.question_id, uqp.status, uqp.is_flagged
-			FROM user_question_progress uqp
-			JOIN questions q ON q.id = uqp.question_id AND q.deleted_at IS NULL
-			WHERE uqp.user_id = $1 AND q.quiz_id = $2
-		`, *userID, quizID)
-		if err != nil {
-			return QuizSource{}, apperr.Internal(err)
-		}
-		defer pRows.Close()
-
-		progress := make(map[uuid.UUID]QuestionProgressEntry)
-		for pRows.Next() {
-			var (
-				qID   uuid.UUID
-				entry QuestionProgressEntry
-			)
-			if err := pRows.Scan(&qID, &entry.Status, &entry.IsFlagged); err != nil {
-				return QuizSource{}, apperr.Internal(err)
-			}
-			progress[qID] = entry
-		}
-		if err := pRows.Err(); err != nil {
-			return QuizSource{}, apperr.Internal(err)
-		}
-		src.Progress = progress
-	}
-
-	return src, nil
 }
 
 // CreateSession inserts game_sessions, session_players, and batched session_questions inside one transaction.
@@ -467,12 +375,14 @@ func (r *PostgresRepository) ListHistory(ctx context.Context, userID uuid.UUID, 
 		}
 		if len(summaryRaw) > 0 {
 			var sum GameResultSummary
-			if json.Unmarshal(summaryRaw, &sum) == nil {
+			if err := json.Unmarshal(summaryRaw, &sum); err != nil {
+				slog.Warn("decode game history summary failed", "session_id", item.SessionID.String(), "error", err)
+			} else {
 				item.AccuracyPercent = sum.AccuracyPercent
 				item.Rank = sum.Rank
 			}
 		} else if item.AnsweredCount > 0 {
-			item.AccuracyPercent = roundAccuracy(float64(item.CorrectCount), item.AnsweredCount)
+			item.AccuracyPercent = quizplay.RoundAccuracy(float64(item.CorrectCount), item.AnsweredCount)
 		}
 		items = append(items, item)
 	}
@@ -682,7 +592,9 @@ func loadSessionFromExecutor(ctx context.Context, q queryExecutor, sessionID uui
 			return HotSessionState{}, apperr.Internal(err)
 		}
 		if len(breakdownRaw) > 0 {
-			_ = json.Unmarshal(breakdownRaw, &ans.ScoreBreakdown)
+			if err := json.Unmarshal(breakdownRaw, &ans.ScoreBreakdown); err != nil {
+				return HotSessionState{}, apperr.Internal(fmt.Errorf("decode score_breakdown: %w", err))
+			}
 		}
 		state.Answers = append(state.Answers, ans)
 	}
@@ -694,9 +606,12 @@ func loadSessionFromExecutor(ctx context.Context, q queryExecutor, sessionID uui
 }
 
 func decodeQuestionSettings(raw []byte) contracts.QuestionSettings {
-	var settings contracts.QuestionSettings
+	settings := question.DefaultSettings()
 	if len(raw) > 0 {
-		_ = json.Unmarshal(raw, &settings)
+		if err := json.Unmarshal(raw, &settings); err != nil {
+			slog.Warn("decode session question settings failed; using defaults", "error", err)
+			return question.DefaultSettings()
+		}
 	}
 	return settings
 }
@@ -812,4 +727,3 @@ func persistProgressBatch(ctx context.Context, tx pgx.Tx, items []ProgressMutati
 	}
 	return nil
 }
-

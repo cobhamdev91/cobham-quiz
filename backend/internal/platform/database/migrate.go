@@ -55,4 +55,3 @@ func RunMigrations(databaseURL string, direction string) error {
 	}
 	return nil
 }
-

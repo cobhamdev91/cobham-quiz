@@ -9,12 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/game"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/room"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/seed"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database"
 	platformredis "github.com/cobhamdev91/cobham-quiz/backend/internal/platform/redis"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/testdb"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 )
 
 func TestPostgresRepositoryCreateMutateConsensusAndHistory(t *testing.T) {
@@ -84,7 +84,7 @@ func TestPostgresRepositoryCreateMutateConsensusAndHistory(t *testing.T) {
 	teamRed := room.RoomTeamRecord{
 		ID:              teamRedID,
 		RoomID:          roomID,
-		Name:            "Đội Đỏ",
+		Name:            contracts.TeamPresetRed,
 		Color:           "#DC2626",
 		OrderIndex:      0,
 		CaptainMemberID: &hostMemberID,
@@ -133,7 +133,7 @@ func TestPostgresRepositoryCreateMutateConsensusAndHistory(t *testing.T) {
 			CreatedAt:      now,
 		}
 		st.Session = sess
-		sq := game.SessionQuestionSnapshot{
+		sq := contracts.SessionQuestionSnapshot{
 			ID:            qID,
 			SessionID:     sessionID,
 			OrderIndex:    0,
@@ -169,7 +169,7 @@ func TestPostgresRepositoryCreateMutateConsensusAndHistory(t *testing.T) {
 		return &room.RoomMutationPlan{
 			UpdateRoom:           true,
 			CreateSession:        sess,
-			SessionQuestions:     []game.SessionQuestionSnapshot{sq},
+			SessionQuestions:     []contracts.SessionQuestionSnapshot{sq},
 			UpsertSessionPlayers: []room.RoomSessionPlayerRecord{sp},
 			UpsertAnswers:        []room.RoomAnswerRecord{ans},
 		}, nil

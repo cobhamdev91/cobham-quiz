@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory } from 'vue-router'
-import { createAppRouter } from './index'
+import { createAppRouter, resolveNavigationGuard } from './index'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 
-describe('app router guards', () => {
+describe('app router guards and sitemap routes', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.restoreAllMocks()
@@ -77,7 +77,7 @@ describe('app router guards', () => {
     expect(router.currentRoute.value.name).toBe('admin')
   })
 
-  it('blocks player without can_create_quiz from /quizzes/new', async () => {
+  it('blocks player without can_create_quiz from /quizzes/new and /library', async () => {
     const systemStore = useSystemStore()
     systemStore.loaded = true
 
@@ -100,9 +100,13 @@ describe('app router guards', () => {
 
     expect(router.currentRoute.value.name).toBe('home')
     expect(router.currentRoute.value.query.error).toBe('forbidden')
+
+    await router.push('/library')
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(router.currentRoute.value.query.error).toBe('forbidden')
   })
 
-  it('allows creator with can_create_quiz to access /quizzes/new', async () => {
+  it('allows creator with can_create_quiz to access /quizzes/new and /library with expected layout metas', async () => {
     const systemStore = useSystemStore()
     systemStore.loaded = true
 
@@ -122,8 +126,63 @@ describe('app router guards', () => {
     const router = createAppRouter(createMemoryHistory())
     await router.push('/quizzes/new')
     await router.isReady()
-
     expect(router.currentRoute.value.name).toBe('quiz-new')
+    expect(router.currentRoute.value.meta.layout).toBe('builder')
+
+    await router.push('/library')
+    expect(router.currentRoute.value.name).toBe('library')
+    expect(router.currentRoute.value.meta.layout).toBe('dashboard')
+  })
+
+  it('resolves /explore, /quizzes/:id, /join, and /:pathMatch(.*)* not-found catch-all cleanly', async () => {
+    const systemStore = useSystemStore()
+    systemStore.loaded = true
+    const authStore = useAuthStore()
+    authStore.initialized = true
+
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/explore')
+    await router.isReady()
+    expect(router.currentRoute.value.name).toBe('explore')
+    expect(router.currentRoute.value.meta.layout).toBe('public')
+
+    await router.push('/quizzes/q-abc')
+    expect(router.currentRoute.value.name).toBe('quiz-detail')
+    expect(router.currentRoute.value.meta.layout).toBe('public')
+
+    await router.push('/join')
+    expect(router.currentRoute.value.name).toBe('join')
+    expect(router.currentRoute.value.meta.layout).toBe('public')
+
+    await router.push('/missing/unknown/route')
+    expect(router.currentRoute.value.name).toBe('not-found')
+    expect(router.currentRoute.value.meta.layout).toBe('error')
+  })
+
+  it('allows guest callers onto guestOnly /login and /register while redirecting signed-in non-guest users to home', () => {
+    const authStore = useAuthStore()
+    authStore.accessToken = 'guest-jwt'
+    authStore.user = {
+      id: 'g-1',
+      role: 'guest',
+      isGuest: true,
+      guestName: 'Khách',
+      capabilities: {},
+    }
+
+    expect(resolveNavigationGuard({ guestOnly: true }, '/login', authStore)).toBe(true)
+    expect(resolveNavigationGuard({ guestOnly: true }, '/register', authStore)).toBe(true)
+
+    authStore.user = {
+      id: 'u-1',
+      email: 'player@cobham.local',
+      username: 'player1',
+      role: 'player',
+      status: 'active',
+      isGuest: false,
+      capabilities: {},
+    }
+    expect(resolveNavigationGuard({ guestOnly: true }, '/login', authStore)).toEqual({ name: 'home' })
   })
 })
-

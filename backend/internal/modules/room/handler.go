@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -25,6 +24,7 @@ const (
 
 // AccessTokenAuthenticator verifies raw Bearer JWT tokens supplied over WebSocket subprotocols or headers.
 type AccessTokenAuthenticator interface {
+	// AuthenticateAccessToken validates rawToken and returns the resolved Principal.
 	AuthenticateAccessToken(ctx context.Context, rawToken string) (contracts.Principal, error)
 }
 
@@ -38,8 +38,8 @@ type Handler struct {
 	hub              *WSHub
 	tokenAuth        AccessTokenAuthenticator
 	checkOrigin      OriginCheckFunc
-	cookieSecure     bool
 	cookieSecureMode string
+	baseCtx          context.Context
 	upgrader         websocket.Upgrader
 }
 
@@ -68,14 +68,30 @@ func NewHandlerWithCookieMode(
 	checkOrigin OriginCheckFunc,
 	cookieSecureMode string,
 ) *Handler {
+	return NewHandlerWithContext(context.Background(), svc, broker, hub, tokenAuth, checkOrigin, cookieSecureMode)
+}
+
+// NewHandlerWithContext constructs a multiplayer room Handler binding long-lived WebSocket pumps to baseCtx for graceful shutdown.
+func NewHandlerWithContext(
+	baseCtx context.Context,
+	svc *Service,
+	broker *RealtimeBroker,
+	hub *WSHub,
+	tokenAuth AccessTokenAuthenticator,
+	checkOrigin OriginCheckFunc,
+	cookieSecureMode string,
+) *Handler {
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
 	h := &Handler{
 		svc:              svc,
 		broker:           broker,
 		hub:              hub,
 		tokenAuth:        tokenAuth,
 		checkOrigin:      checkOrigin,
-		cookieSecure:     cookieSecureMode == httpx.CookieSecureTrue,
 		cookieSecureMode: cookieSecureMode,
+		baseCtx:          baseCtx,
 	}
 	h.upgrader = websocket.Upgrader{
 		ReadBufferSize:  4096,
@@ -138,19 +154,13 @@ func (h *Handler) ListModes(w http.ResponseWriter, _ *http.Request) {
 
 // ListOpenRooms handles GET /rooms.
 func (h *Handler) ListOpenRooms(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	limit, err := parseOptionalIntParam(q.Get("limit"), "limit")
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	offset, err := parseOptionalIntParam(q.Get("offset"), "offset")
+	limit, offset, err := httpx.ParsePaginationQuery(r, 20, 50)
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
 	}
 	res, err := h.svc.ListOpenRooms(r.Context(), optionalPrincipal(r), RoomDirectoryFilter{
-		Status: q.Get("status"),
+		Status: r.URL.Query().Get("status"),
 		Limit:  limit,
 		Offset: offset,
 	})
@@ -168,9 +178,8 @@ func (h *Handler) CreateRoom(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
+	caller, ok := requirePrincipal(w, r)
 	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
 	res, err := h.svc.CreateRoom(r.Context(), &caller, input)
@@ -214,7 +223,7 @@ func (h *Handler) GetRoom(w http.ResponseWriter, r *http.Request) {
 
 // UpdateRoom handles PATCH /rooms/{id}.
 func (h *Handler) UpdateRoom(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -223,9 +232,8 @@ func (h *Handler) UpdateRoom(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
+	caller, ok := requirePrincipal(w, r)
 	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
 	snap, err := h.svc.UpdateRoom(r.Context(), &caller, roomID, input)
@@ -238,7 +246,7 @@ func (h *Handler) UpdateRoom(w http.ResponseWriter, r *http.Request) {
 
 // LockRoom handles POST /rooms/{id}/lock.
 func (h *Handler) LockRoom(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -247,9 +255,8 @@ func (h *Handler) LockRoom(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, err)
 		return
 	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
+	caller, ok := requirePrincipal(w, r)
 	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
 	snap, err := h.svc.LockRoom(r.Context(), &caller, roomID, input)
@@ -262,7 +269,7 @@ func (h *Handler) LockRoom(w http.ResponseWriter, r *http.Request) {
 
 // KickMember handles POST /rooms/{id}/kick.
 func (h *Handler) KickMember(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -277,9 +284,8 @@ func (h *Handler) KickMember(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, apperr.Validation(map[string]any{"field": "memberId"}))
 		return
 	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
+	caller, ok := requirePrincipal(w, r)
 	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
 	snap, err := h.svc.KickMember(r.Context(), &caller, roomID, body.MemberID)
@@ -292,7 +298,7 @@ func (h *Handler) KickMember(w http.ResponseWriter, r *http.Request) {
 
 // LeaveRoom handles POST /rooms/{id}/leave.
 func (h *Handler) LeaveRoom(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -305,7 +311,7 @@ func (h *Handler) LeaveRoom(w http.ResponseWriter, r *http.Request) {
 
 // ManageTeams handles POST /rooms/{id}/teams.
 func (h *Handler) ManageTeams(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -324,92 +330,43 @@ func (h *Handler) ManageTeams(w http.ResponseWriter, r *http.Request) {
 
 // StartMatch handles POST /rooms/{id}/start.
 func (h *Handler) StartMatch(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
-	if !ok {
-		return
-	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
-	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
-		return
-	}
-	snap, err := h.svc.StartMatch(r.Context(), &caller, roomID, extractRoomMemberToken(r))
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, snap)
+	h.handleHostAction(w, r, h.svc.StartMatch)
 }
 
 // RevealQuestion handles POST /rooms/{id}/reveal.
 func (h *Handler) RevealQuestion(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
-	if !ok {
-		return
-	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
-	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
-		return
-	}
-	snap, err := h.svc.RevealQuestion(r.Context(), &caller, roomID, extractRoomMemberToken(r))
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, snap)
+	h.handleHostAction(w, r, h.svc.RevealQuestion)
 }
 
 // NextQuestion handles POST /rooms/{id}/next.
 func (h *Handler) NextQuestion(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
-	if !ok {
-		return
-	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
-	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
-		return
-	}
-	snap, err := h.svc.NextQuestion(r.Context(), &caller, roomID, extractRoomMemberToken(r))
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, snap)
+	h.handleHostAction(w, r, h.svc.NextQuestion)
 }
 
 // FinishMatch handles POST /rooms/{id}/finish.
 func (h *Handler) FinishMatch(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
-	if !ok {
-		return
-	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
-	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
-		return
-	}
-	snap, err := h.svc.FinishMatch(r.Context(), &caller, roomID, extractRoomMemberToken(r))
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	httpx.WriteJSON(w, http.StatusOK, snap)
+	h.handleHostAction(w, r, h.svc.FinishMatch)
 }
 
 // ResetRoom handles POST /rooms/{id}/reset.
 func (h *Handler) ResetRoom(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	h.handleHostAction(w, r, h.svc.ResetRoom)
+}
+
+func (h *Handler) handleHostAction(
+	w http.ResponseWriter,
+	r *http.Request,
+	fn func(context.Context, *contracts.Principal, uuid.UUID, string) (PublicRoomSnapshot, error),
+) {
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
-	caller, ok := contracts.PrincipalFromContext(r.Context())
+	caller, ok := requirePrincipal(w, r)
 	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	snap, err := h.svc.ResetRoom(r.Context(), &caller, roomID, extractRoomMemberToken(r))
+	snap, err := fn(r.Context(), &caller, roomID, extractRoomMemberToken(r))
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -419,7 +376,7 @@ func (h *Handler) ResetRoom(w http.ResponseWriter, r *http.Request) {
 
 // SubmitAnswer handles POST /rooms/{id}/answers.
 func (h *Handler) SubmitAnswer(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -438,7 +395,7 @@ func (h *Handler) SubmitAnswer(w http.ResponseWriter, r *http.Request) {
 
 // SubmitTeamDraft handles POST /rooms/{id}/team-draft.
 func (h *Handler) SubmitTeamDraft(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -457,7 +414,7 @@ func (h *Handler) SubmitTeamDraft(w http.ResponseWriter, r *http.Request) {
 
 // LockTeamAnswer handles POST /rooms/{id}/team-lock.
 func (h *Handler) LockTeamAnswer(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -476,7 +433,7 @@ func (h *Handler) LockTeamAnswer(w http.ResponseWriter, r *http.Request) {
 
 // GetResult handles GET /rooms/{id}/result.
 func (h *Handler) GetResult(w http.ResponseWriter, r *http.Request) {
-	roomID, ok := parseUUIDParam(w, r, "id", "roomId")
+	roomID, ok := parseRoomIDParam(w, r)
 	if !ok {
 		return
 	}
@@ -499,24 +456,17 @@ func (h *Handler) GetResult(w http.ResponseWriter, r *http.Request) {
 
 // ListRoomHistory handles GET /rooms/history.
 func (h *Handler) ListRoomHistory(w http.ResponseWriter, r *http.Request) {
-	caller, ok := contracts.PrincipalFromContext(r.Context())
+	caller, ok := requirePrincipal(w, r)
 	if !ok {
-		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
 		return
 	}
-	q := r.URL.Query()
-	limit, err := parseOptionalIntParam(q.Get("limit"), "limit")
-	if err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	offset, err := parseOptionalIntParam(q.Get("offset"), "offset")
+	limit, offset, err := httpx.ParsePaginationQuery(r, 20, 50)
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
 	}
 	res, err := h.svc.ListRoomHistory(r.Context(), &caller, RoomHistoryFilter{
-		Mode:   q.Get("mode"),
+		Mode:   r.URL.Query().Get("mode"),
 		Limit:  limit,
 		Offset: offset,
 	})
@@ -525,18 +475,6 @@ func (h *Handler) ListRoomHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, res)
-}
-
-func parseOptionalIntParam(raw, field string) (int, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return 0, nil
-	}
-	val, err := strconv.Atoi(trimmed)
-	if err != nil {
-		return 0, apperr.Validation(map[string]any{"field": field})
-	}
-	return val, nil
 }
 
 // ServeWS upgrades authenticated HTTP clients onto GET /ws?roomId=<uuid>.
@@ -555,6 +493,10 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 	caller, memberToken := h.extractWSAuth(r)
 	state, err := h.svc.loadRoomStateFast(r.Context(), roomID)
 	if err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
+	if err := ensureGuestRoomScope(caller, state.Room); err != nil {
 		httpx.WriteError(w, err)
 		return
 	}
@@ -594,7 +536,10 @@ func (h *Handler) ServeWS(w http.ResponseWriter, r *http.Request) {
 	// Immediately deliver authoritative resync snapshot and publish updated online presence to peers.
 	h.svc.syncAndBroadcastState(r.Context(), state, nil)
 
-	wsCtx := context.Background()
+	wsCtx := h.baseCtx
+	if wsCtx == nil {
+		wsCtx = context.Background()
+	}
 	if netInfo, ok := httpx.NetInfoFromContext(r.Context()); ok {
 		wsCtx = httpx.ContextWithNetInfo(wsCtx, netInfo)
 	}
@@ -764,6 +709,15 @@ func optionalPrincipal(r *http.Request) *contracts.Principal {
 	return nil
 }
 
+func requirePrincipal(w http.ResponseWriter, r *http.Request) (contracts.Principal, bool) {
+	caller, ok := contracts.PrincipalFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, apperr.Unauthorized(apperr.ErrUnauthorized))
+		return contracts.Principal{}, false
+	}
+	return caller, true
+}
+
 func extractRoomMemberToken(r *http.Request) string {
 	if tok := strings.TrimSpace(r.Header.Get(roomTokenHeaderName)); tok != "" {
 		return tok
@@ -774,11 +728,14 @@ func extractRoomMemberToken(r *http.Request) string {
 	return ""
 }
 
-func parseUUIDParam(w http.ResponseWriter, r *http.Request, param, field string) (uuid.UUID, bool) {
-	raw := strings.TrimSpace(chi.URLParam(r, param))
-	parsed, err := uuid.Parse(raw)
-	if err != nil || parsed == uuid.Nil {
-		httpx.WriteError(w, apperr.Validation(map[string]any{"field": field, "reason": "invalid_uuid"}))
+func parseRoomIDParam(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	parsed, err := httpx.ParseUUIDParam(r, "id", "roomId")
+	if err != nil {
+		httpx.WriteError(w, err)
+		return uuid.Nil, false
+	}
+	if parsed == uuid.Nil {
+		httpx.WriteError(w, apperr.Validation(map[string]any{"field": "roomId", "reason": "invalid_uuid"}))
 		return uuid.Nil, false
 	}
 	return parsed, true

@@ -5,11 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database/sqlcgen"
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/clock"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	"github.com/cobhamdev91/cobham-quiz/backend/seeds"
 )
@@ -55,7 +55,15 @@ type tttdqtSeedBank struct {
 
 // Run idempotently seeds default quiz categories, default access_policy, and the FTS702047 TTTDQT quiz bank.
 func Run(ctx context.Context, q *sqlcgen.Queries) (Report, error) {
-	now := time.Now().UTC()
+	return RunWithClock(ctx, q, clock.RealClock{})
+}
+
+// RunWithClock idempotently seeds default categories, access_policy, and the FTS702047 quiz bank using clk.
+func RunWithClock(ctx context.Context, q *sqlcgen.Queries, clk clock.Clock) (Report, error) {
+	if clk == nil {
+		clk = clock.RealClock{}
+	}
+	now := clk.Now().UTC()
 
 	var categories []categorySeedItem
 	if err := json.Unmarshal(seeds.CategoriesJSON, &categories); err != nil {

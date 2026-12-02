@@ -96,9 +96,9 @@ func NewRuntimeWithStorage(
 	}
 
 	q := database.NewQueries(pool)
-	limiter := ratelimit.NewMemoryLimiter(clk, cfg.NetworkMode)
+	limiter := ratelimit.NewMemoryLimiterWithConfig(clk, cfg.NetworkMode, cfg.ResolvedRateLimit())
 
-	sysSvc := system.NewService(cfg, q, pool, rdb, nil)
+	sysSvc := system.NewServiceWithLogger(cfg, q, pool, rdb, nil, log)
 	sysHandler := system.NewHandler(sysSvc)
 
 	authSvc := auth.NewService(cfg, clk, q, rdb, sysSvc)
@@ -112,27 +112,32 @@ func NewRuntimeWithStorage(
 	quizSvc := quiz.NewService(pool, q, qEngine, clk)
 	quizHandler := quiz.NewHandler(quizSvc)
 
-	mediaSvc := media.NewService(q, store, cfg.MinIOBucket)
+	mediaSvc := media.NewServiceWithLogger(q, store, cfg.MinIOBucket, log)
 	mediaHandler := media.NewHandler(mediaSvc)
 
+	quizReader := quiz.NewQuizSourceReader(pool, q)
 	gameRepo := game.NewPostgresRepository(pool)
-	gameCache := game.NewRedisHotStateCache(rdb)
-	gameSvc := game.NewService(
+	gameCache := game.NewRedisHotStateCacheWithOptions(rdb, cfg.GameRuntime.HotStateTTL, log)
+	gameSvc := game.NewServiceWithQuizReader(
 		gameRepo,
+		quizReader,
 		gameCache,
 		game.NewDefaultModeRegistry(),
 		game.NewDefaultScoringPipeline(),
 		qEngine,
 		sysSvc,
 		clk,
+		log,
 	)
 	gameHandler := game.NewHandlerWithCookieMode(gameSvc, resolveCookieSecureMode(cfg))
 
 	roomRepo := room.NewPostgresRepository(pool)
+	roleReader := auth.NewUserRoleReader(q)
 	wsHub := room.NewWSHub(log)
 	roomBroker := room.NewRealtimeBroker(rdb, wsHub, log)
-	roomSvc := room.NewService(roomRepo, gameRepo, qEngine, sysSvc, roomBroker, wsHub, clk)
-	roomHandler := room.NewHandlerWithCookieMode(
+	roomSvc := room.NewServiceWithDeps(roomRepo, quizReader, roleReader, qEngine, sysSvc, roomBroker, wsHub, clk, log)
+	roomHandler := room.NewHandlerWithContext(
+		ctx,
 		roomSvc,
 		roomBroker,
 		wsHub,
@@ -143,15 +148,22 @@ func NewRuntimeWithStorage(
 
 	if startRoomLoops {
 		roomBroker.StartPubSubLoop(ctx)
+		roomBroker.StartEvictionLoop(ctx)
+		tickInterval := cfg.RoomRuntime.DeadlineTickInterval
+		if tickInterval <= 0 {
+			tickInterval = config.DefaultRoomRuntimeConfig().DeadlineTickInterval
+		}
 		go func() {
-			ticker := time.NewTicker(500 * time.Millisecond)
+			ticker := time.NewTicker(tickInterval)
 			defer ticker.Stop()
 			for {
 				select {
 				case <-ctx.Done():
 					return
 				case <-ticker.C:
-					_ = roomSvc.TickDeadlines(ctx)
+					if err := roomSvc.TickDeadlines(ctx); err != nil {
+						log.Warn("room deadline tick failed", "error", err)
+					}
 				}
 			}
 		}()
@@ -214,7 +226,7 @@ func main() {
 		}
 		defer pool.Close()
 
-		report, err := seed.Run(ctx, database.NewQueries(pool))
+		report, err := seed.RunWithClock(ctx, database.NewQueries(pool), clock.RealClock{})
 		if err != nil {
 			log.Error("seed failed", "error", err)
 			os.Exit(1)
@@ -226,16 +238,20 @@ func main() {
 			"questions", report.QuestionsCount,
 		)
 	case "bootstrap-admin":
+		if err := config.ValidateBootstrapPassword(cfg.NetworkMode, cfg.BootstrapAdminPassword); err != nil {
+			log.Error("bootstrap-admin password check failed", "error", err)
+			os.Exit(1)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+		pool, err := database.NewPoolWithConfig(ctx, cfg.DatabaseURL, cfg.ResolvedDatabase())
 		if err != nil {
 			log.Error("connect database failed", "error", err)
 			os.Exit(1)
 		}
 		defer pool.Close()
 
-		if err := auth.EnsureBootstrapAdmin(ctx, database.NewQueries(pool), cfg.BootstrapAdminEmail, cfg.BootstrapAdminUsername, cfg.BootstrapAdminPassword); err != nil {
+		if err := auth.EnsureBootstrapAdminWithClock(ctx, database.NewQueries(pool), cfg.BootstrapAdminEmail, cfg.BootstrapAdminUsername, cfg.BootstrapAdminPassword, clock.RealClock{}); err != nil {
 			log.Error("bootstrap-admin failed", "error", err)
 			os.Exit(1)
 		}
@@ -252,7 +268,7 @@ func runServe(cfg config.Config, log *slog.Logger) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
-	pool, err := database.NewPool(ctx, cfg.DatabaseURL)
+	pool, err := database.NewPoolWithConfig(ctx, cfg.DatabaseURL, cfg.ResolvedDatabase())
 	if err != nil {
 		log.Error("connect database failed", "error", err)
 		os.Exit(1)
@@ -275,12 +291,13 @@ func runServe(cfg config.Config, log *slog.Logger) {
 	sigCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	httpCfg := cfg.ResolvedHTTP()
 	router, _ := NewRuntimeWithStorage(sigCtx, cfg, log, pool, rdb, clock.RealClock{}, store, true)
 	srv := &http.Server{
 		Addr:              cfg.ServerAddr,
 		Handler:           router,
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       120 * time.Second,
+		ReadHeaderTimeout: httpCfg.ReadHeaderTimeout,
+		IdleTimeout:       httpCfg.IdleTimeout,
 	}
 
 	errCh := make(chan error, 1)
@@ -297,7 +314,7 @@ func runServe(cfg config.Config, log *slog.Logger) {
 		os.Exit(1)
 	case <-sigCtx.Done():
 		log.Info("shutting down http server")
-		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
+		shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), httpCfg.ShutdownTimeout)
 		defer cancelShutdown()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			log.Error("graceful shutdown failed", "error", err)
@@ -357,7 +374,14 @@ func isOriginAllowed(origin string, cfg config.Config) bool {
 	if err != nil {
 		return false
 	}
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return false
+	}
 	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return false
+	}
 	if host == "localhost" || host == "127.0.0.1" || host == "::1" || strings.HasSuffix(host, ".local") {
 		return true
 	}
@@ -379,7 +403,10 @@ func rateLimitMiddleware(limiter ratelimit.Limiter, cfg config.Config, authSvc *
 				bucket = "auth"
 			}
 			ip := resolveClientIP(r, cfg)
-			subjectKey := authSvc.VerifiedSubjectFromAuthHeader(r.Header.Get("Authorization"))
+			var subjectKey string
+			if authSvc != nil {
+				subjectKey = authSvc.VerifiedSubjectFromAuthHeader(r.Header.Get("Authorization"))
+			}
 			allowed, err := limiter.Allow(r.Context(), subjectKey, ip, bucket)
 			if err != nil {
 				httpx.WriteError(w, apperr.Internal(err))

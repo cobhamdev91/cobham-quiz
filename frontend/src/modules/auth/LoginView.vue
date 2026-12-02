@@ -32,96 +32,97 @@ async function handleSubmit(): Promise<void> {
 </script>
 
 <template>
-  <section class="mx-auto max-w-md px-4 py-10 sm:py-14">
-    <div class="gba-dialog p-6 sm:p-8">
-      <div class="mb-6 flex items-center gap-3">
-        <div
-          class="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-[#1E293B] bg-[#2563EB] text-white shadow-[2px_2px_0_#1E293B]"
-        >
-          <PixelIcon name="controller" size="md" />
-        </div>
-        <div>
-          <h1 class="font-pixel text-2xl font-bold tracking-[0.02em] text-[#1E293B]">
-            {{ t('auth.loginTitle') }}
-          </h1>
-          <p class="text-sm text-[#475569]">{{ t('auth.loginSubtitle') }}</p>
-        </div>
+  <section class="cb-dialog p-6 sm:p-7">
+    <div class="mb-6 flex items-center gap-3 border-b-2 border-[var(--cb-px-border-steel)] pb-4">
+      <div class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)]">
+        <PixelIcon name="controller" size="md" />
       </div>
-
-      <div
-        v-if="authStore.errorMessage"
-        role="alert"
-        class="gba-alert-error mb-5 flex items-start gap-2.5 p-3.5 text-sm font-medium"
-      >
-        <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" :stroke-width="2.25" aria-hidden="true" />
-        <span>{{ authStore.errorMessage }}</span>
-      </div>
-
-      <form class="space-y-4" @submit.prevent="handleSubmit">
-        <div>
-          <label for="login-identifier" class="mb-1.5 block text-sm font-semibold text-[#1E293B]">
-            {{ t('auth.identifierLabel') }}
-          </label>
-          <input
-            id="login-identifier"
-            v-model="identifier"
-            name="identifier"
-            type="text"
-            autocomplete="username"
-            required
-            :placeholder="t('auth.identifierPlaceholder')"
-            class="gba-input"
-          />
-        </div>
-
-        <div>
-          <label for="login-password" class="mb-1.5 block text-sm font-semibold text-[#1E293B]">
-            {{ t('auth.passwordLabel') }}
-          </label>
-          <input
-            id="login-password"
-            v-model="password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            required
-            :placeholder="t('auth.passwordPlaceholder')"
-            class="gba-input"
-          />
-        </div>
-
-        <button
-          type="submit"
-          :disabled="authStore.loading"
-          class="gba-btn gba-btn-primary w-full text-lg"
-        >
-          {{ authStore.loading ? t('auth.loginLoading') : t('auth.loginSubmit') }}
-        </button>
-      </form>
-
-      <div class="mt-6 space-y-3 border-t-2 border-[#E7DEC0] pt-5 text-sm">
-        <p v-if="systemStore.capabilities.registrationMode !== 'closed'" class="flex items-center justify-between gap-2 text-[#475569]">
-          <span>{{ t('auth.noAccount') }}</span>
-          <RouterLink
-            to="/register"
-            class="inline-flex min-h-11 items-center gap-1.5 font-semibold text-[#1D4ED8] underline decoration-2 underline-offset-4 hover:text-[#1E3A8A]"
-            @click="playNav"
-          >
-            <UserPlus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
-            <span>{{ t('auth.goRegister') }}</span>
-          </RouterLink>
+      <div class="min-w-0">
+        <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-px-text)]">
+          {{ t('auth.loginTitle') }}
+        </h1>
+        <p class="mt-0.5 text-xs leading-relaxed text-[var(--cb-px-muted)]">
+          {{ t('auth.loginSubtitle') }}
         </p>
+      </div>
+    </div>
 
+    <div
+      v-if="authStore.errorMessage"
+      role="alert"
+      class="cb-alert-error mb-5 flex items-start gap-2.5 p-3.5 text-sm font-medium"
+    >
+      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-crimson)]" :stroke-width="2.25" aria-hidden="true" />
+      <span>{{ authStore.errorMessage }}</span>
+    </div>
+
+    <form class="space-y-4" @submit.prevent="handleSubmit">
+      <div>
+        <label for="login-identifier" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--cb-px-muted)]">
+          {{ t('auth.identifierLabel') }}
+        </label>
+        <input
+          id="login-identifier"
+          v-model="identifier"
+          name="identifier"
+          type="text"
+          autocomplete="username"
+          required
+          :placeholder="t('auth.identifierPlaceholder')"
+          class="cb-input"
+        />
+      </div>
+
+      <div>
+        <label for="login-password" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--cb-px-muted)]">
+          {{ t('auth.passwordLabel') }}
+        </label>
+        <input
+          id="login-password"
+          v-model="password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+          :placeholder="t('auth.passwordPlaceholder')"
+          class="cb-input"
+        />
+      </div>
+
+      <button
+        type="submit"
+        :disabled="authStore.loading"
+        class="cb-btn cb-btn-primary min-h-11 w-full text-sm font-extrabold"
+      >
+        {{ authStore.loading ? t('auth.loginLoading') : t('auth.loginSubmit') }}
+      </button>
+    </form>
+
+    <div class="mt-6 space-y-3 border-t-2 border-[var(--cb-px-border-steel)] pt-4 text-xs">
+      <p
+        v-if="systemStore.capabilities.registrationMode !== 'closed'"
+        class="flex items-center justify-between gap-2 text-[var(--cb-px-muted)]"
+      >
+        <span>{{ t('auth.noAccount') }}</span>
         <RouterLink
-          v-if="systemStore.capabilities.allowGuestJoin"
-          to="/guest"
-          class="gba-btn gba-btn-secondary w-full"
+          to="/register"
+          class="inline-flex min-h-10 items-center gap-1.5 font-bold text-[var(--cb-px-cyan)] hover:underline"
           @click="playNav"
         >
-          <Users class="h-4 w-4 text-[#D97706]" :stroke-width="2.25" aria-hidden="true" />
-          <span>{{ t('auth.orGuest') }}</span>
+          <UserPlus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+          <span>{{ t('auth.goRegister') }}</span>
         </RouterLink>
-      </div>
+      </p>
+
+      <RouterLink
+        v-if="systemStore.capabilities.allowGuestJoin"
+        to="/guest"
+        class="cb-btn cb-btn-secondary min-h-11 w-full"
+        @click="playNav"
+      >
+        <Users class="h-4 w-4 text-[var(--cb-px-amber)]" :stroke-width="2.25" aria-hidden="true" />
+        <span>{{ t('auth.orGuest') }}</span>
+      </RouterLink>
     </div>
   </section>
 </template>

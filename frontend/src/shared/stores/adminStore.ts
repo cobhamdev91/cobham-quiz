@@ -1,9 +1,13 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { apiClient, formatErrorMessage } from '@/shared/api/client'
+import { apiClient } from '@/shared/api/client'
+import { runSafe } from '@/shared/stores/storeHelpers'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
 import {
+  createDefaultAccessPolicy,
+  mapAccessPolicyFromWire,
+  mapAccessPolicyToWire,
   type AccessPolicy,
   type AccessPolicyWire,
   type AccountRole,
@@ -11,10 +15,7 @@ import {
   type AdminUserItem,
   type AuditLogItem,
   type CategoryItem,
-  createDefaultAccessPolicy,
-  mapAccessPolicyFromWire,
-  mapAccessPolicyToWire,
-} from '@/shared/types/api'
+} from '@/shared/types/index'
 
 /**
  * Query filters supported by GET /api/v1/admin/users.
@@ -62,9 +63,13 @@ export const useAdminStore = defineStore('admin', () => {
   const auditLogs = ref<AuditLogItem[]>([])
   const loading = ref(false)
   const savingPolicy = ref(false)
+  const mutating = ref(false)
   const errorMessage = ref<string | null>(null)
   const successMessage = ref<string | null>(null)
 
+  /**
+   * Resets transient success and error alert banners.
+   */
   function clearFeedback(): void {
     errorMessage.value = null
     successMessage.value = null
@@ -74,24 +79,19 @@ export const useAdminStore = defineStore('admin', () => {
    * Loads current AccessPolicy settings from GET /api/v1/admin/settings.
    */
   async function loadSettings(): Promise<void> {
-    errorMessage.value = null
-    try {
+    await runSafe({ loading, errorMessage }, async () => {
       const res = await apiClient.get<{ access_policy: AccessPolicyWire }>('/admin/settings')
       const mapped = mapAccessPolicyFromWire(res.access_policy)
       policy.value = mapped
       systemStore.setCapabilities(mapped)
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-    }
+    })
   }
 
   /**
    * Saves updated AccessPolicy via PATCH /api/v1/admin/settings/access-policy and refreshes systemStore.
    */
   async function savePolicy(nextPolicy: AccessPolicy): Promise<boolean> {
-    savingPolicy.value = true
-    clearFeedback()
-    try {
+    const ok = await runSafe({ loading: savingPolicy, errorMessage, successMessage }, async () => {
       const res = await apiClient.patch<{ access_policy: AccessPolicyWire }>(
         '/admin/settings/access-policy',
         mapAccessPolicyToWire(nextPolicy),
@@ -99,23 +99,18 @@ export const useAdminStore = defineStore('admin', () => {
       const mapped = mapAccessPolicyFromWire(res.access_policy)
       policy.value = mapped
       systemStore.setCapabilities(mapped)
+    })
+    if (ok) {
       successMessage.value = t('admin.policy.saved')
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    } finally {
-      savingPolicy.value = false
     }
+    return ok
   }
 
   /**
    * Queries filtered user accounts from GET /api/v1/admin/users.
    */
   async function fetchUsers(filter: AdminUserFilter = {}): Promise<void> {
-    loading.value = true
-    errorMessage.value = null
-    try {
+    await runSafe({ loading, errorMessage }, async () => {
       const params = new URLSearchParams()
       if (filter.search?.trim()) params.set('search', filter.search.trim())
       if (filter.role) params.set('role', filter.role)
@@ -127,29 +122,20 @@ export const useAdminStore = defineStore('admin', () => {
       const res = await apiClient.get<{ users: AdminUserItem[]; total: number }>(path)
       users.value = res.users ?? []
       usersTotal.value = res.total ?? users.value.length
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-    } finally {
-      loading.value = false
-    }
+    })
   }
 
   /**
    * Creates an account manually via POST /api/v1/admin/users.
    */
   async function createUser(input: AdminCreateUserPayload): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       const res = await apiClient.post<{ user: AdminUserItem }>('/admin/users', input)
       if (res.user) {
         users.value = [res.user, ...users.value]
         usersTotal.value += 1
       }
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
@@ -159,75 +145,52 @@ export const useAdminStore = defineStore('admin', () => {
     id: string,
     patch: { role?: AccountRole; status?: AccountStatus },
   ): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       const res = await apiClient.patch<{ user: AdminUserItem }>(`/admin/users/${id}`, patch)
       if (res.user) {
         users.value = users.value.map((u) => (u.id === id ? { ...u, ...res.user } : u))
       }
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
    * Resets a user's password via POST /api/v1/admin/users/:id/reset-password.
    */
   async function resetUserPassword(id: string, password: string): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       await apiClient.post(`/admin/users/${id}/reset-password`, { password })
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
    * Revokes active refresh/access sessions via DELETE /api/v1/admin/users/:id/sessions.
    */
   async function revokeUserSessions(id: string): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       await apiClient.delete(`/admin/users/${id}/sessions`)
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
    * Loads all categories (including retired) from GET /api/v1/admin/categories.
    */
   async function fetchCategories(): Promise<void> {
-    errorMessage.value = null
-    try {
+    await runSafe({ loading, errorMessage }, async () => {
       const res = await apiClient.get<{ categories: CategoryItem[] }>('/admin/categories')
       categories.value = res.categories ?? []
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-    }
+    })
   }
 
   /**
    * Creates a category via POST /api/v1/admin/categories.
    */
   async function createCategory(input: AdminCreateCategoryPayload): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       const res = await apiClient.post<{ category: CategoryItem }>('/admin/categories', input)
       if (res.category) {
         categories.value = [...categories.value, res.category]
       }
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
@@ -237,47 +200,34 @@ export const useAdminStore = defineStore('admin', () => {
     id: string,
     patch: Partial<AdminCreateCategoryPayload>,
   ): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       const res = await apiClient.patch<{ category: CategoryItem }>(`/admin/categories/${id}`, patch)
       if (res.category) {
         categories.value = categories.value.map((c) => (c.id === id ? res.category : c))
       }
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
    * Deletes an unused category via DELETE /api/v1/admin/categories/:id.
    */
   async function deleteCategory(id: string): Promise<boolean> {
-    clearFeedback()
-    try {
+    return runSafe({ loading: mutating, errorMessage, successMessage }, async () => {
       await apiClient.delete(`/admin/categories/${id}`)
       categories.value = categories.value.filter((c) => c.id !== id)
-      return true
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-      return false
-    }
+    })
   }
 
   /**
    * Fetches latest admin audit events from GET /api/v1/admin/audit-logs.
    */
   async function fetchAuditLogs(limit = 50, offset = 0): Promise<void> {
-    errorMessage.value = null
-    try {
+    await runSafe({ loading, errorMessage }, async () => {
       const res = await apiClient.get<{ logs: AuditLogItem[] }>(
         `/admin/audit-logs?limit=${limit}&offset=${offset}`,
       )
       auditLogs.value = res.logs ?? []
-    } catch (err) {
-      errorMessage.value = formatErrorMessage(err)
-    }
+    })
   }
 
   return {
@@ -288,6 +238,7 @@ export const useAdminStore = defineStore('admin', () => {
     auditLogs,
     loading,
     savingPolicy,
+    mutating,
     errorMessage,
     successMessage,
     clearFeedback,
@@ -305,4 +256,3 @@ export const useAdminStore = defineStore('admin', () => {
     fetchAuditLogs,
   }
 })
-

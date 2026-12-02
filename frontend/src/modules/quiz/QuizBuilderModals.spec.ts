@@ -7,7 +7,7 @@ import { useAuthStore } from '@/shared/stores/authStore'
 import { __resetRetroSfxForTests } from '@/shared/audio/useRetroSfx'
 import type { EditorQuestionItem } from '@/shared/types/api'
 
-describe('QuizBuilder modals', () => {
+describe('QuizBuilder CyberModals', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -72,7 +72,9 @@ describe('QuizBuilder modals', () => {
     const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
 
     const wrapper = mount(QuizImportExportModal, {
+      attachTo: document.body,
       props: { open: true, quizId: 'quiz-99', quizTitle: 'Bộ đề xuất' },
+      global: { stubs: { Teleport: { template: '<div><slot /></div>' } } },
     })
 
     await wrapper.find('[data-test="import-json-textarea"]').setValue(
@@ -93,6 +95,7 @@ describe('QuizBuilder modals', () => {
     expect(exportRequested).toBe(true)
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1)
     expect(revokeObjectUrlSpy).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
   })
 
   it('evaluates preview submission via server and renders feedback banner', async () => {
@@ -146,7 +149,9 @@ describe('QuizBuilder modals', () => {
     ]
 
     const wrapper = mount(QuizPreviewModal, {
+      attachTo: document.body,
       props: { open: true, quizId: 'quiz-99', questions },
+      global: { stubs: { Teleport: { template: '<div><slot /></div>' } } },
     })
 
     await wrapper.findAll('button[role="radio"]')[0]!.trigger('click')
@@ -159,9 +164,10 @@ describe('QuizBuilder modals', () => {
     })
     expect(wrapper.find('[data-test="question-feedback"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('Giải thích chi tiết từ máy chủ.')
+    wrapper.unmount()
   })
 
-  it('renders RPG progress HUD across questions and triggers success/error SFX on evaluation', async () => {
+  it('renders Cyber progress HUD inside CyberModal dialog and triggers success/error SFX on evaluation', async () => {
     const authStore = useAuthStore()
     authStore.accessToken = 'creator-jwt'
 
@@ -248,10 +254,12 @@ describe('QuizBuilder modals', () => {
     ]
 
     const wrapper = mount(QuizPreviewModal, {
+      attachTo: document.body,
       props: { open: true, quizId: 'quiz-99', questions },
+      global: { stubs: { Teleport: { template: '<div><slot /></div>' } } },
     })
 
-    expect(wrapper.find('.gba-dialog').exists()).toBe(true)
+    expect(wrapper.find('.cb-dialog').exists()).toBe(true)
     const track = wrapper.get('[role="progressbar"]')
     expect(track.attributes('aria-valuemin')).toBe('0')
     expect(track.attributes('aria-valuemax')).toBe('100')
@@ -276,6 +284,6 @@ describe('QuizBuilder modals', () => {
     await wrapper.find('[data-test="preview-check-btn"]').trigger('click')
     await flushPromises()
     expect(toneTypes).toContain('square')
+    wrapper.unmount()
   })
 })
-

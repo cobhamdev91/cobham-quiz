@@ -12,18 +12,25 @@ function createTestRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'home', component: { template: '<div>Home</div>' } },
-      { path: '/login', name: 'login', component: { template: '<div>Login</div>' } },
-      { path: '/register', name: 'register', component: { template: '<div>Register</div>' } },
-      { path: '/guest', name: 'guest', component: { template: '<div>Guest</div>' } },
-      { path: '/history', name: 'game-history', component: { template: '<div>History</div>' } },
-      { path: '/rooms', name: 'room-directory', component: { template: '<div>Rooms</div>' } },
-      { path: '/admin', name: 'admin', component: { template: '<div>Admin</div>' } },
+      { path: '/', name: 'home', component: { template: '<div data-testid="view-home">Home</div>' }, meta: { layout: 'public' } },
+      { path: '/explore', name: 'explore', component: { template: '<div>Explore</div>' }, meta: { layout: 'public' } },
+      { path: '/join', name: 'join', component: { template: '<div>Join</div>' }, meta: { layout: 'public' } },
+      { path: '/library', name: 'library', component: { template: '<div>Library</div>' }, meta: { layout: 'dashboard' } },
+      { path: '/login', name: 'login', component: { template: '<div data-testid="view-login">Login</div>' }, meta: { layout: 'auth' } },
+      { path: '/register', name: 'register', component: { template: '<div>Register</div>' }, meta: { layout: 'auth' } },
+      { path: '/guest', name: 'guest', component: { template: '<div>Guest</div>' }, meta: { layout: 'auth' } },
+      { path: '/history', name: 'game-history', component: { template: '<div>History</div>' }, meta: { layout: 'dashboard' } },
+      { path: '/rooms', name: 'room-directory', component: { template: '<div>Rooms</div>' }, meta: { layout: 'public' } },
+      { path: '/rooms/:code', name: 'room', component: { template: '<div data-testid="view-room">Room</div>' }, meta: { layout: 'gameplay' } },
+      { path: '/sessions/:id', name: 'game-session', component: { template: '<div data-testid="view-session">Session</div>' }, meta: { layout: 'gameplay' } },
+      { path: '/quizzes/new', name: 'quiz-new', component: { template: '<div data-testid="view-builder">Builder</div>' }, meta: { layout: 'builder' } },
+      { path: '/admin', name: 'admin', component: { template: '<div>Admin</div>' }, meta: { layout: 'admin' } },
+      { path: '/:pathMatch(.*)*', name: 'not-found', component: { template: '<div data-testid="view-not-found">404</div>' }, meta: { layout: 'error' } },
     ],
   })
 }
 
-describe('App', () => {
+describe('App 5-layout dispatch and Cyber Arcade shells', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -37,7 +44,7 @@ describe('App', () => {
     authStore.initialized = true
   })
 
-  it('renders skip-to-main link, brand header, and default-enabled SFX toggle', async () => {
+  it('renders AppShell with skip-to-main link, Cyber Rail sidebar nav, Quick-Join input, and default-enabled SFX toggle', async () => {
     const router = createTestRouter()
     await router.push('/')
     await router.isReady()
@@ -48,11 +55,18 @@ describe('App', () => {
 
     const skipLink = wrapper.get('a[href="#main-content"]')
     expect(skipLink.text()).toContain(t('nav.skipToMain'))
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="quick-join-input"]').exists()).toBe(true)
     expect(wrapper.text()).toContain(t('app.name'))
 
     const sfxBtn = wrapper.get('[data-testid="sfx-toggle"]')
     expect(sfxBtn.attributes('aria-pressed')).toBe('true')
     expect(sfxBtn.attributes('aria-label')).toBe(t('nav.soundOn'))
+
+    await wrapper.get('[data-testid="quick-join-input"]').setValue('ab12cd')
+    await wrapper.get('[data-testid="quick-join-submit"]').trigger('submit')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(router.currentRoute.value.fullPath).toBe('/rooms/AB12CD')
   })
 
   it('toggles SFX mute state, updates aria-label/icon, and persists localStorage without Web Audio errors', async () => {
@@ -82,7 +96,7 @@ describe('App', () => {
     expect(sfxBtn.attributes('data-sfx-state')).toBe('active')
   })
 
-  it('renders authenticated player role badge and triggers logout redirect cleanly', async () => {
+  it('renders authenticated creator role badge and triggers logout redirect cleanly', async () => {
     const authStore = useAuthStore()
     authStore.accessToken = 'test-jwt'
     authStore.user = {
@@ -92,7 +106,7 @@ describe('App', () => {
       role: 'creator',
       status: 'active',
       isGuest: false,
-      capabilities: {},
+      capabilities: { can_create_quiz: true },
     }
     vi.spyOn(authStore, 'logout').mockResolvedValue(undefined)
 
@@ -111,5 +125,73 @@ describe('App', () => {
     expect(logoutBtn).toBeDefined()
     await logoutBtn!.trigger('click')
     expect(authStore.logout).toHaveBeenCalledTimes(1)
+  })
+
+  it('dispatches fullscreen GameplayShell without AppShell sidebar for gameplay routes', async () => {
+    const router = createTestRouter()
+    await router.push('/sessions/sess-1')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.find('[data-testid="gameplay-shell"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="mobile-bottom-nav"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="view-session"]').exists()).toBe(true)
+  })
+
+  it('dispatches centered AuthShell without AppShell sidebar for auth routes', async () => {
+    const router = createTestRouter()
+    await router.push('/login')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.find('[data-testid="auth-shell"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="view-login"]').exists()).toBe(true)
+  })
+
+  it('hides empty Workspace section heading from room-locked guest callers in AppShell', async () => {
+    const authStore = useAuthStore()
+    authStore.accessToken = 'guest-jwt'
+    authStore.user = {
+      id: 'g-1',
+      role: 'guest',
+      isGuest: true,
+      roomCode: 'AB12CD',
+      guestName: 'Khách',
+      capabilities: {},
+    }
+
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain(t('nav.section.workspace'))
+  })
+
+  it('dispatches minimal ErrorShell without sidebar or bottom nav for error/not-found routes', async () => {
+    const router = createTestRouter()
+    await router.push('/no-such-route')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(wrapper.find('[data-testid="error-shell"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="mobile-bottom-nav"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="view-not-found"]').exists()).toBe(true)
   })
 })

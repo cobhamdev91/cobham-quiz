@@ -9,8 +9,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/modules/question"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database/sqlcgen"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/shared/contracts"
 	apperr "github.com/cobhamdev91/cobham-quiz/backend/internal/shared/errors"
@@ -167,107 +167,99 @@ func (s *Service) ImportJSON(ctx context.Context, actor contracts.Principal, raw
 		normalizedQuestions = append(normalizedQuestions, nq)
 	}
 
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return EditorQuizDetail{}, apperr.Internal(err)
-	}
-	defer func() {
-		_ = tx.Rollback(ctx)
-	}()
-
-	qtx := s.q.WithTx(tx)
-	now := s.clock.Now().UTC()
-	ownerID := actor.UserID
 	newQuizID := uuid.New()
+	if err := s.q.WithTx(ctx, func(qtx Repository) error {
+		now := s.clock.Now().UTC()
+		ownerID := actor.UserID
 
-	if _, err := s.insertQuizWithUniqueSlug(ctx, tx, qtx, sqlcgen.CreateQuizParams{
-		ID:           newQuizID,
-		OwnerID:      &ownerID,
-		CategoryID:   cat.ID,
-		Slug:         slugify(title),
-		Title:        title,
-		Description:  strings.TrimSpace(env.Description),
-		Tags:         encodeTags(tags),
-		Visibility:   visibility,
-		AllowClone:   allowClone,
-		DefaultRules: rulesBytes,
-		Status:       StatusDraft,
-		CreatedAt:    now,
-		UpdatedAt:    now,
-	}); err != nil {
-		return EditorQuizDetail{}, err
-	}
-
-	topicIDs := make([]uuid.UUID, 0, len(topics))
-	topicByTitle := make(map[string]uuid.UUID, len(topics))
-	for i, pt := range topics {
-		tid := uuid.New()
-		if _, err := qtx.CreateQuizTopic(ctx, sqlcgen.CreateQuizTopicParams{
-			ID:          tid,
-			QuizID:      newQuizID,
-			OrderIndex:  int32(i),
-			Title:       pt.Title,
-			Description: pt.Description,
-			CreatedAt:   now,
-		}); err != nil {
-			return EditorQuizDetail{}, apperr.Internal(err)
-		}
-		topicIDs = append(topicIDs, tid)
-		topicByTitle[pt.Title] = tid
-	}
-
-	for idx, nq := range normalizedQuestions {
-		var resolvedTopicID *uuid.UUID
-		if nq.TopicIndex != nil {
-			ti := *nq.TopicIndex
-			if ti < 0 || ti >= len(topicIDs) {
-				return EditorQuizDetail{}, apperr.Validation(map[string]any{"field": "questions.topicIndex", "reason": "out_of_range", "index": idx})
-			}
-			tid := topicIDs[ti]
-			resolvedTopicID = &tid
-		} else if nq.TopicTitle != "" {
-			tid, exists := topicByTitle[nq.TopicTitle]
-			if !exists {
-				tid = uuid.New()
-				if _, err := qtx.CreateQuizTopic(ctx, sqlcgen.CreateQuizTopicParams{
-					ID:         tid,
-					QuizID:     newQuizID,
-					OrderIndex: int32(len(topicIDs)),
-					Title:      nq.TopicTitle,
-					CreatedAt:  now,
-				}); err != nil {
-					return EditorQuizDetail{}, apperr.Internal(err)
-				}
-				topicIDs = append(topicIDs, tid)
-				topicByTitle[nq.TopicTitle] = tid
-			}
-			tCopy := tid
-			resolvedTopicID = &tCopy
-		}
-
-		settingsBytes, err := json.Marshal(normalizeQuestionSettings(nq.Settings))
-		if err != nil {
-			return EditorQuizDetail{}, apperr.Internal(err)
-		}
-		if _, err := qtx.CreateQuestion(ctx, sqlcgen.CreateQuestionParams{
-			ID:           uuid.New(),
-			QuizID:       newQuizID,
-			TopicID:      resolvedTopicID,
-			Type:         nq.Type,
-			Content:      nq.Content,
-			AnswerSchema: nq.AnswerSchema,
-			Settings:     settingsBytes,
-			Explanation:  nq.Explanation,
-			OrderIndex:   int32(idx),
+		if _, err := qtx.CreateQuizWithUniqueSlug(ctx, sqlcgen.CreateQuizParams{
+			ID:           newQuizID,
+			OwnerID:      &ownerID,
+			CategoryID:   cat.ID,
+			Slug:         slugify(title),
+			Title:        title,
+			Description:  strings.TrimSpace(env.Description),
+			Tags:         encodeTags(tags),
+			Visibility:   visibility,
+			AllowClone:   allowClone,
+			DefaultRules: rulesBytes,
+			Status:       StatusDraft,
 			CreatedAt:    now,
 			UpdatedAt:    now,
 		}); err != nil {
-			return EditorQuizDetail{}, apperr.Internal(err)
+			return err
 		}
-	}
 
-	if err := tx.Commit(ctx); err != nil {
-		return EditorQuizDetail{}, apperr.Internal(err)
+		topicIDs := make([]uuid.UUID, 0, len(topics))
+		topicByTitle := make(map[string]uuid.UUID, len(topics))
+		for i, pt := range topics {
+			tid := uuid.New()
+			if _, err := qtx.CreateQuizTopic(ctx, sqlcgen.CreateQuizTopicParams{
+				ID:          tid,
+				QuizID:      newQuizID,
+				OrderIndex:  int32(i),
+				Title:       pt.Title,
+				Description: pt.Description,
+				CreatedAt:   now,
+			}); err != nil {
+				return apperr.Internal(err)
+			}
+			topicIDs = append(topicIDs, tid)
+			topicByTitle[pt.Title] = tid
+		}
+
+		for idx, nq := range normalizedQuestions {
+			var resolvedTopicID *uuid.UUID
+			if nq.TopicIndex != nil {
+				ti := *nq.TopicIndex
+				if ti < 0 || ti >= len(topicIDs) {
+					return apperr.Validation(map[string]any{"field": "questions.topicIndex", "reason": "out_of_range", "index": idx})
+				}
+				tid := topicIDs[ti]
+				resolvedTopicID = &tid
+			} else if nq.TopicTitle != "" {
+				tid, exists := topicByTitle[nq.TopicTitle]
+				if !exists {
+					tid = uuid.New()
+					if _, err := qtx.CreateQuizTopic(ctx, sqlcgen.CreateQuizTopicParams{
+						ID:         tid,
+						QuizID:     newQuizID,
+						OrderIndex: int32(len(topicIDs)),
+						Title:      nq.TopicTitle,
+						CreatedAt:  now,
+					}); err != nil {
+						return apperr.Internal(err)
+					}
+					topicIDs = append(topicIDs, tid)
+					topicByTitle[nq.TopicTitle] = tid
+				}
+				tCopy := tid
+				resolvedTopicID = &tCopy
+			}
+
+			settingsBytes, err := json.Marshal(normalizeQuestionSettings(nq.Settings))
+			if err != nil {
+				return apperr.Internal(err)
+			}
+			if _, err := qtx.CreateQuestion(ctx, sqlcgen.CreateQuestionParams{
+				ID:           uuid.New(),
+				QuizID:       newQuizID,
+				TopicID:      resolvedTopicID,
+				Type:         nq.Type,
+				Content:      nq.Content,
+				AnswerSchema: nq.AnswerSchema,
+				Settings:     settingsBytes,
+				Explanation:  nq.Explanation,
+				OrderIndex:   int32(idx),
+				CreatedAt:    now,
+				UpdatedAt:    now,
+			}); err != nil {
+				return apperr.Internal(err)
+			}
+		}
+		return nil
+	}); err != nil {
+		return EditorQuizDetail{}, err
 	}
 	return s.GetQuizForEditor(ctx, actor, newQuizID)
 }
@@ -382,13 +374,19 @@ func parseImportQuestion(raw json.RawMessage, idx int, legacyTopicIDToIdx map[st
 		correctID = opts[*legacy.CorrectIndex].ID
 	}
 
-	contentBytes, _ := json.Marshal(map[string]any{
+	contentBytes, err := json.Marshal(map[string]any{
 		"text":    legacy.Question,
 		"options": opts,
 	})
-	answerBytes, _ := json.Marshal(map[string]any{
+	if err != nil {
+		return normalizedImportQuestion{}, apperr.Internal(err)
+	}
+	answerBytes, err := json.Marshal(map[string]any{
 		"correctOptionId": correctID,
 	})
+	if err != nil {
+		return normalizedImportQuestion{}, apperr.Internal(err)
+	}
 
 	var tIdx *int
 	if tidKey := cleanJSONScalar(legacy.TopicID); tidKey != "" {
@@ -402,7 +400,7 @@ func parseImportQuestion(raw json.RawMessage, idx int, legacyTopicIDToIdx map[st
 		Type:         contracts.QuestionTypeSingleChoice,
 		Content:      contentBytes,
 		AnswerSchema: answerBytes,
-		Settings:     contracts.QuestionSettings{Difficulty: "medium", BasePoints: 100, TimeLimit: 30},
+		Settings:     question.DefaultSettings(),
 		Explanation:  strings.TrimSpace(legacy.Explanation),
 	}, nil
 }

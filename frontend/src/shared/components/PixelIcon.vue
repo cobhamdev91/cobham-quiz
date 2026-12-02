@@ -2,6 +2,9 @@
 import { computed } from 'vue'
 import { PIXEL_ICON_SPRITES, type PixelIconName } from './pixelIcons'
 
+/**
+ * Discrete pixel sprite display dimensions (`16px`, `24px`, or `32px`).
+ */
 export type PixelIconSize = 'sm' | 'md' | 'lg'
 
 const SIZE_MAP: Record<PixelIconSize, number> = {
@@ -12,7 +15,7 @@ const SIZE_MAP: Record<PixelIconSize, number> = {
 
 const props = withDefaults(
   defineProps<{
-    /** Sprite identifier within the 16x16 GBA pixel icon catalog. */
+    /** Sprite identifier within the 16x16 Cyber Arcade pixel icon catalog. */
     name: PixelIconName
     /** Integer size preset mapped strictly to 16, 24, or 32px for crisp edges. */
     size?: PixelIconSize

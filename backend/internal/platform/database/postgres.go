@@ -4,23 +4,41 @@ package database
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/config"
 	"github.com/cobhamdev91/cobham-quiz/backend/internal/platform/database/sqlcgen"
 )
 
-// NewPool creates and verifies a PostgreSQL pgxpool connection pool.
+// NewPool creates and verifies a PostgreSQL pgxpool connection pool using default sizing.
 func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+	return NewPoolWithConfig(ctx, databaseURL, config.DefaultDatabaseConfig())
+}
+
+// NewPoolWithConfig creates and verifies a PostgreSQL pgxpool connection pool tuned by poolCfg.
+func NewPoolWithConfig(ctx context.Context, databaseURL string, poolCfg config.DatabaseConfig) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database url: %w", err)
 	}
-	cfg.MaxConns = 25
-	cfg.MinConns = 2
-	cfg.MaxConnLifetime = 30 * time.Minute
-	cfg.MaxConnIdleTime = 5 * time.Minute
+	defaults := config.DefaultDatabaseConfig()
+	if poolCfg.MaxConns > 0 {
+		defaults.MaxConns = poolCfg.MaxConns
+	}
+	if poolCfg.MinConns > 0 {
+		defaults.MinConns = poolCfg.MinConns
+	}
+	if poolCfg.MaxConnLifetime > 0 {
+		defaults.MaxConnLifetime = poolCfg.MaxConnLifetime
+	}
+	if poolCfg.MaxConnIdleTime > 0 {
+		defaults.MaxConnIdleTime = poolCfg.MaxConnIdleTime
+	}
+	cfg.MaxConns = defaults.MaxConns
+	cfg.MinConns = defaults.MinConns
+	cfg.MaxConnLifetime = defaults.MaxConnLifetime
+	cfg.MaxConnIdleTime = defaults.MaxConnIdleTime
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -37,4 +55,3 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 func NewQueries(db sqlcgen.DBTX) *sqlcgen.Queries {
 	return sqlcgen.New(db)
 }
-

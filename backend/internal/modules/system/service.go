@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"strings"
 	"time"
@@ -29,25 +30,49 @@ type DBPinger interface {
 	Ping(ctx context.Context) error
 }
 
+// Repository defines read queries for platform settings and public quiz categories.
+type Repository interface {
+	// GetSystemSetting fetches a system_settings JSONB entry by key.
+	GetSystemSetting(ctx context.Context, key string) (sqlcgen.SystemSetting, error)
+	// ListActiveCategories returns ordered public quiz categories.
+	ListActiveCategories(ctx context.Context) ([]sqlcgen.QuizCategory, error)
+}
+
 // Service implements system health, policy caching, network discovery, and public catalog reads.
 type Service struct {
 	cfg          config.Config
-	q            *sqlcgen.Queries
+	q            Repository
 	db           DBPinger
 	rdb          *goredis.Client
 	addrProvider NetAddrProvider
+	log          *slog.Logger
 }
 
 // NewService constructs a system Service with optional Redis caching and custom interface enumeration.
 func NewService(
 	cfg config.Config,
-	q *sqlcgen.Queries,
+	q Repository,
 	db DBPinger,
 	rdb *goredis.Client,
 	addrProvider NetAddrProvider,
 ) *Service {
+	return NewServiceWithLogger(cfg, q, db, rdb, addrProvider, nil)
+}
+
+// NewServiceWithLogger constructs a system Service with an explicit structured logger.
+func NewServiceWithLogger(
+	cfg config.Config,
+	q Repository,
+	db DBPinger,
+	rdb *goredis.Client,
+	addrProvider NetAddrProvider,
+	log *slog.Logger,
+) *Service {
 	if addrProvider == nil {
 		addrProvider = defaultNetAddrProvider
+	}
+	if log == nil {
+		log = slog.Default()
 	}
 	return &Service{
 		cfg:          cfg,
@@ -55,17 +80,23 @@ func NewService(
 		db:           db,
 		rdb:          rdb,
 		addrProvider: addrProvider,
+		log:          log,
 	}
 }
 
 // Capabilities loads the live AccessPolicy from Redis cache or PostgreSQL fallback.
 func (s *Service) Capabilities(ctx context.Context) (AccessPolicy, error) {
 	if s.rdb != nil {
-		if raw, err := s.rdb.Get(ctx, policyCacheKey).Bytes(); err == nil && len(raw) > 0 {
+		raw, err := s.rdb.Get(ctx, policyCacheKey).Bytes()
+		if err == nil && len(raw) > 0 {
 			var cached AccessPolicy
 			if jsonErr := json.Unmarshal(raw, &cached); jsonErr == nil {
 				return cached, nil
+			} else {
+				s.log.Warn("system policy cache decode failed", "error", jsonErr)
 			}
+		} else if err != nil && !errors.Is(err, goredis.Nil) {
+			s.log.Warn("system policy cache read failed", "error", err)
 		}
 	}
 
@@ -88,7 +119,9 @@ func (s *Service) Capabilities(ctx context.Context) (AccessPolicy, error) {
 
 	if s.rdb != nil {
 		if encoded, err := json.Marshal(policy); err == nil {
-			_ = s.rdb.Set(ctx, policyCacheKey, encoded, policyCacheTTL).Err()
+			if setErr := s.rdb.Set(ctx, policyCacheKey, encoded, policyCacheTTL).Err(); setErr != nil {
+				s.log.Warn("system policy cache write failed", "error", setErr)
+			}
 		}
 	}
 	return policy, nil

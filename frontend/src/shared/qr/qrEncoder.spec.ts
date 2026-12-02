@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { encodeQrMatrix, encodeQrSvg } from './qrEncoder'
+import { encodeQrMatrix } from './qrEncoder'
 
 describe('pure TS ISO/IEC 18004 QR encoder', () => {
   it('encodes LAN join URLs with deterministic matrix dimensions and corner finder signatures', () => {
@@ -25,15 +25,14 @@ describe('pure TS ISO/IEC 18004 QR encoder', () => {
     expect(modules[(size - 8) * size + 8]).toBe(1)
   })
 
-  it('produces valid crispEdges SVG markup across Version 1 to multi-block URLs', () => {
-    const shortSvg = encodeQrSvg('HI')
-    expect(shortSvg).toContain('viewBox="0 0 29 29"')
-    expect(shortSvg).toContain('shape-rendering="crispEdges"')
-    expect(shortSvg).toContain('<path fill="#1E293B"')
+  it('produces valid binary square matrices across Version 1 to multi-block URLs', () => {
+    const shortMatrix = encodeQrMatrix('HI')
+    expect(shortMatrix.size).toBe(21)
+    expect(shortMatrix.modules.length).toBe(21 * 21)
 
-    const longSvg = encodeQrSvg('https://quiz.cobham.local/rooms/ABCDEF?invite=long-room-session-parameter-1234567890')
-    expect(longSvg).toContain('<svg ')
-    expect(longSvg.endsWith('</svg>')).toBe(true)
+    const longMatrix = encodeQrMatrix('https://quiz.cobham.local/rooms/ABCDEF?invite=long-room-session-parameter-1234567890')
+    expect(longMatrix.size).toBeGreaterThan(21)
+    expect(longMatrix.modules.every((m) => m === 0 || m === 1)).toBe(true)
   })
 
   it('preserves final byte cleanly at ISO Version 1-9 exact capacity boundaries (14, 26, 42 bytes)', () => {

@@ -4,12 +4,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import QuestionEditorForm from './QuestionEditorForm.vue'
 import type { EditorQuestionItem } from '@/shared/types/api'
 
-describe('QuestionEditorForm', () => {
+describe('QuestionEditorForm and decomposed editors', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
   })
 
-  it('uses accessible dark crimson contrast and responsive flex-wrap / min-w-0 on choice rows', () => {
+  it('uses .cb-input / .cb-btn-danger classes and flex-wrap / min-w-0 on choice rows', () => {
     const choiceQuestion: EditorQuestionItem = {
       id: 'q-choice',
       quizId: 'quiz-1',
@@ -34,28 +34,33 @@ describe('QuestionEditorForm', () => {
       props: { question: choiceQuestion, topics: [], saving: false },
     })
 
-    const optionInputs = wrapper.findAll('input[type="text"].gba-input')
+    const optionInputs = wrapper.findAll('input[type="text"].cb-input')
     expect(optionInputs.length).toBeGreaterThanOrEqual(3)
     expect(optionInputs[0]!.classes()).toContain('min-w-0')
     expect(optionInputs[0]!.element.parentElement?.className).toContain('flex-wrap')
 
     const removeBtn = wrapper.findAll('button').find((b) => b.text().trim() === 'Xóa')
     expect(removeBtn).toBeDefined()
-    expect(removeBtn!.classes()).not.toContain('text-[#DC2626]')
-    expect(removeBtn!.classes()).toContain('text-[#991B1B]')
+    expect(removeBtn!.classes()).toContain('cb-btn-danger')
   })
 
-  it('applies min-w-0 to matching flex-1 inputs and selects', () => {
+  it('deletes matching rows safely while preserving >= 1 item and retains non-incompatible fields across type switches', async () => {
     const matchingQuestion: EditorQuestionItem = {
       id: 'q-match',
       quizId: 'quiz-1',
       type: 'matching',
       content: {
         text: 'Ghép cặp',
-        leftItems: [{ id: 'l1', text: 'Trái 1' }],
-        rightItems: [{ id: 'r1', text: 'Phải 1' }],
+        leftItems: [
+          { id: 'l1', text: 'Trái 1' },
+          { id: 'l2', text: 'Trái 2' },
+        ],
+        rightItems: [
+          { id: 'r1', text: 'Phải 1' },
+          { id: 'r2', text: 'Phải 2' },
+        ],
       },
-      answerSchema: { pairs: { l1: 'r1' } },
+      answerSchema: { pairs: { l1: 'r1', l2: 'r2' } },
       settings: { difficulty: 'easy', basePoints: 100, timeLimit: 30, partialCredit: false },
       explanation: '',
       orderIndex: 0,
@@ -67,12 +72,24 @@ describe('QuestionEditorForm', () => {
       props: { question: matchingQuestion, topics: [], saving: false },
     })
 
-    const flexInputs = wrapper.findAll('.gba-input.flex-1')
-    const flexSelects = wrapper.findAll('.gba-select.flex-1')
+    const flexInputs = wrapper.findAll('.cb-input.flex-1')
+    const flexSelects = wrapper.findAll('.cb-select.flex-1')
     expect(flexInputs.length).toBeGreaterThan(0)
     expect(flexSelects.length).toBeGreaterThan(0)
     for (const el of [...flexInputs, ...flexSelects]) {
       expect(el.classes()).toContain('min-w-0')
     }
+
+    // Delete second left matching row and check cleanup
+    await wrapper.get('[data-test="remove-left-item-l2"]').trigger('click')
+    expect(wrapper.find('[data-test="remove-left-item-l2"]').exists()).toBe(false)
+    // Minimum 1 item cannot be deleted
+    const lastLeftDelete = wrapper.get('[data-test="remove-left-item-l1"]')
+    expect((lastLeftDelete.element as HTMLButtonElement).disabled).toBe(true)
+
+    // Switch type away and back -> preserves matching rows without data loss
+    await wrapper.get('[data-test="question-type-select"]').setValue('true_false')
+    await wrapper.get('[data-test="question-type-select"]').setValue('matching')
+    expect(wrapper.find('[data-test="remove-left-item-l1"]').exists()).toBe(true)
   })
 })

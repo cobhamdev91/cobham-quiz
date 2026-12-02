@@ -402,31 +402,3 @@ export function encodeQrMatrix(text: string): { size: number; modules: Uint8Arra
   void bestMask
   return { size: spec.size, modules: bestGrid }
 }
-
-/**
- * Encodes text into a crisp offline SVG string with 4-module quiet zone and GBA ink foreground (`#1E293B`).
- */
-export function encodeQrSvg(text: string, quietZone = 4): string {
-  const { size, modules } = encodeQrMatrix(text)
-  const total = size + quietZone * 2
-  const parts: string[] = []
-  for (let r = 0; r < size; r++) {
-    let runStart = -1
-    for (let c = 0; c <= size; c++) {
-      const dark = c < size && modules[r * size + c] === 1
-      if (dark && runStart === -1) {
-        runStart = c
-      } else if (!dark && runStart !== -1) {
-        const len = c - runStart
-        parts.push(`M${runStart + quietZone},${r + quietZone}h${len}v1h-${len}z`)
-        runStart = -1
-      }
-    }
-  }
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" role="img" aria-label="QR Code">`,
-    `<rect width="${total}" height="${total}" fill="#FFFFFF"/>`,
-    `<path fill="#1E293B" d="${parts.join('')}"/>`,
-    '</svg>',
-  ].join('')
-}

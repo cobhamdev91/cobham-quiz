@@ -1,7 +1,13 @@
 import type { RoomWSEnvelope } from '@/shared/types/api'
 
+/**
+ * Realtime WebSocket transport lifecycle state for room playback clients.
+ */
 export type SocketConnectionState = 'disconnected' | 'connecting' | 'connected'
 
+/**
+ * Configuration callbacks and token getters accepted by `RoomWebSocketClient`.
+ */
 export interface RoomSocketOptions {
   roomId: string
   accessToken?: string | null

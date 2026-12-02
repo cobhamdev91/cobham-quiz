@@ -3,7 +3,10 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Globe, KeyRound, Lock, RefreshCw, Users, Wifi } from 'lucide-vue-next'
 import PixelIcon from '@/shared/components/PixelIcon.vue'
+import CyberEmptyState from '@/shared/components/CyberEmptyState.vue'
+import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
+import { buildRoomPath } from '@/shared/constants/routes'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useRoomStore } from '@/shared/stores/roomStore'
 import { t } from '@/shared/i18n/vi'
@@ -47,7 +50,7 @@ async function handleJoin(codeOverride?: string): Promise<void> {
       passcode: joinPasscode.value.trim() || undefined,
     })
     playSuccess()
-    await router.push(`/rooms/${res.room.room.code}`)
+    await router.push(buildRoomPath(res.room.room.code))
   } catch {
     playError()
     joinError.value = roomStore.errorMessage
@@ -58,44 +61,44 @@ async function handleJoin(codeOverride?: string): Promise<void> {
 </script>
 
 <template>
-  <section class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-    <div class="gba-dialog p-6">
+  <section class="space-y-6">
+    <header class="cb-dialog p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3.5">
           <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center border-[3px] border-[#1E293B] bg-[#2563EB] text-white shadow-[2px_2px_0_#1E293B]"
+            class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-header)] shadow-[2px_2px_0_var(--cb-px-border-lo)]"
           >
             <PixelIcon name="controller" size="md" />
           </span>
           <div>
-            <h1 class="font-pixel text-3xl font-extrabold tracking-[0.02em] text-[#1E293B]">
+            <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-3xl">
               {{ t('room.directory.title') }}
             </h1>
-            <p class="text-sm text-[#475569]">{{ t('room.directory.subtitle') }}</p>
+            <p class="mt-0.5 text-sm text-[var(--cb-px-muted)]">{{ t('room.directory.subtitle') }}</p>
           </div>
         </div>
 
-        <button type="button" class="gba-btn gba-btn-secondary" @click="playNav(); refreshDirectory()">
+        <button type="button" class="cb-btn cb-btn-secondary min-h-11" @click="playNav(); refreshDirectory()">
           <RefreshCw class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('room.directory.refreshBtn') }}</span>
         </button>
       </div>
-    </div>
+    </header>
 
     <div class="grid gap-6 lg:grid-cols-3">
-      <div class="gba-panel h-fit p-5 lg:col-span-1">
-        <h2 class="mb-4 flex items-center gap-2 font-pixel text-2xl font-bold text-[#1E293B]">
-          <KeyRound class="h-5 w-5 text-[#2563EB]" :stroke-width="2.25" aria-hidden="true" />
+      <div class="cb-panel h-fit p-5 lg:col-span-1">
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-[var(--cb-px-text)]">
+          <KeyRound class="h-5 w-5 text-[var(--cb-px-amber)]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('room.directory.joinCardTitle') }}</span>
         </h2>
 
-        <div v-if="joinError" role="alert" class="gba-alert-error mb-4 p-3 text-sm font-medium">
+        <div v-if="joinError" role="alert" class="cb-alert-error mb-4 p-3 text-sm font-medium">
           {{ joinError }}
         </div>
 
         <form class="space-y-3.5" @submit.prevent="handleJoin()">
           <div>
-            <label for="dir-code" class="mb-1 block text-xs font-bold text-[#1E293B]">
+            <label for="dir-code" class="mb-1 block text-xs font-bold text-[var(--cb-px-text)]">
               {{ t('room.directory.codeLabel') }}
             </label>
             <input
@@ -105,12 +108,12 @@ async function handleJoin(codeOverride?: string): Promise<void> {
               required
               maxlength="10"
               :placeholder="t('room.directory.codePlaceholder')"
-              class="gba-input font-pixel text-xl uppercase tracking-[0.12em] placeholder:font-sans placeholder:text-sm placeholder:normal-case placeholder:tracking-normal"
+              class="cb-input cb-hud text-lg font-extrabold uppercase tracking-widest placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:normal-case placeholder:tracking-normal"
             />
           </div>
 
           <div>
-            <label for="dir-nick" class="mb-1 block text-xs font-bold text-[#1E293B]">
+            <label for="dir-nick" class="mb-1 block text-xs font-bold text-[var(--cb-px-text)]">
               {{ t('room.directory.nicknameLabel') }}
             </label>
             <input
@@ -120,12 +123,12 @@ async function handleJoin(codeOverride?: string): Promise<void> {
               maxlength="50"
               :required="!authStore.isAuthenticated || authStore.isGuest"
               :placeholder="t('room.directory.nicknamePlaceholder')"
-              class="gba-input"
+              class="cb-input"
             />
           </div>
 
           <div>
-            <label for="dir-pass" class="mb-1 block text-xs font-bold text-[#1E293B]">
+            <label for="dir-pass" class="mb-1 block text-xs font-bold text-[var(--cb-px-text)]">
               {{ t('room.directory.passcodeLabel') }}
             </label>
             <input
@@ -134,11 +137,11 @@ async function handleJoin(codeOverride?: string): Promise<void> {
               type="password"
               maxlength="32"
               :placeholder="t('room.directory.passcodePlaceholder')"
-              class="gba-input"
+              class="cb-input"
             />
           </div>
 
-          <button type="submit" :disabled="joinBusy" class="gba-btn gba-btn-gold w-full">
+          <button type="submit" :disabled="joinBusy" class="cb-btn cb-btn-amber min-h-11 w-full">
             {{ joinBusy ? t('auth.guestLoading') : t('room.directory.joinSubmit') }}
           </button>
         </form>
@@ -150,8 +153,8 @@ async function handleJoin(codeOverride?: string): Promise<void> {
             v-for="tab in (['all', 'waiting', 'playing'] as const)"
             :key="tab"
             type="button"
-            class="gba-tab"
-            :class="statusFilter === tab ? 'gba-tab-active' : 'gba-tab-inactive'"
+            class="cb-tab min-h-10"
+            :class="statusFilter === tab ? 'cb-tab-active' : 'cb-tab-inactive'"
             @click="selectFilter(tab)"
           >
             {{
@@ -164,43 +167,44 @@ async function handleJoin(codeOverride?: string): Promise<void> {
           </button>
         </div>
 
-        <div
-          v-if="!roomStore.loading && roomStore.directory.items.length === 0"
-          class="border-[3px] border-dashed border-[#1E293B] bg-[#FFFDF5] p-8 text-center text-sm text-[#475569]"
-        >
-          {{ t('room.directory.empty') }}
-        </div>
+        <CyberSkeleton v-if="roomStore.loading && roomStore.directory.items.length === 0" :rows="4" />
+
+        <CyberEmptyState
+          v-else-if="roomStore.directory.items.length === 0"
+          :title="t('room.directory.empty')"
+          icon="controller"
+        />
 
         <div v-else class="grid gap-4 sm:grid-cols-2">
           <article
             v-for="item in roomStore.directory.items"
             :key="item.id"
-            class="gba-panel flex flex-col justify-between p-4"
+            class="cb-card flex flex-col justify-between p-4"
           >
             <div class="space-y-2.5">
               <div class="flex items-center justify-between gap-2">
-                <span class="border-2 border-[#1E293B] bg-[#FEF9E7] px-2.5 py-0.5 font-pixel text-lg font-extrabold tracking-[0.08em] text-[#1E293B]">
+                <span class="cb-panel-muted cb-hud px-2.5 py-0.5 text-base font-extrabold tracking-widest text-[var(--cb-px-cyan)]">
                   {{ item.code }}
                 </span>
                 <span
-                  class="gba-badge"
-                  :class="item.status === 'waiting' ? 'gba-badge-emerald' : 'gba-badge-gold'"
+                  class="cb-badge"
+                  :class="item.status === 'waiting' ? 'cb-badge-emerald' : 'cb-badge-amber'"
                 >
                   {{ t(`room.status.${item.status}`) }}
                 </span>
               </div>
 
               <div>
-                <h3 class="font-sans text-base font-bold text-[#1E293B]">{{ item.quizTitle }}</h3>
-                <p class="mt-0.5 text-xs text-[#475569]">
+                <h3 class="text-base font-extrabold text-[var(--cb-px-text)]">{{ item.quizTitle }}</h3>
+                <p class="mt-0.5 text-xs text-[var(--cb-px-muted)]">
                   {{ t('room.directory.hostName', { name: item.hostName }) }} · {{ t(`room.mode.${item.mode}`) }}
                 </p>
               </div>
 
               <div class="flex flex-wrap items-center gap-1.5">
                 <span
-                  class="gba-badge"
-                  :class="item.networkMode === 'public' ? 'gba-badge-gold' : 'gba-badge-emerald'"
+                  class="cb-badge"
+                  :class="item.networkMode === 'public' ? 'cb-badge-amber' : 'cb-badge-emerald'"
                 >
                   <Globe v-if="item.networkMode === 'public'" class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
                   <Wifi v-else class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
@@ -212,24 +216,24 @@ async function handleJoin(codeOverride?: string): Promise<void> {
                     }}
                   </span>
                 </span>
-                <span class="gba-badge gba-badge-neutral">
+                <span class="cb-badge cb-badge-neutral cb-hud">
                   <Users class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ t('room.directory.playersCount', { count: item.memberCount, max: item.maxPlayers }) }}</span>
                 </span>
-                <span v-if="item.hasPasscode" class="gba-badge gba-badge-gold">
+                <span v-if="item.hasPasscode" class="cb-badge cb-badge-amber">
                   <Lock class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
                   <span>{{ t('room.directory.passcodeProtected') }}</span>
                 </span>
-                <span v-if="item.allowLateJoin" class="gba-badge bg-[#DBEAFE] text-[#1E3A8A]">
+                <span v-if="item.allowLateJoin" class="cb-badge cb-badge-cyan">
                   {{ t('room.directory.lateJoinAllowed') }}
                 </span>
               </div>
             </div>
 
-            <div class="mt-4 border-t-2 border-[#E7DEC0] pt-3">
+            <div class="mt-4 border-t-2 border-[var(--cb-px-border-steel)] pt-3">
               <button
                 type="button"
-                class="gba-btn gba-btn-primary w-full"
+                class="cb-btn cb-btn-primary min-h-11 w-full"
                 @click="item.hasPasscode ? (joinCode = item.code) : handleJoin(item.code)"
               >
                 {{ t('room.directory.joinSubmit') }}
