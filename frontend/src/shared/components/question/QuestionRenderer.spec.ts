@@ -87,12 +87,12 @@ describe('blankTokens utility and QuestionRenderer', () => {
     await trueBtn.trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual({ value: true })
 
-    await wrapper.setProps({ modelValue: { value: true } })
-    expect(wrapper.get('[data-test="tf-true"] svg:not([data-pixel-cursor])').classes()).toContain(
+    const trueSelected = mount(QuestionRenderer, { props: { question: q, modelValue: { value: true } } })
+    expect(trueSelected.get('[data-test="tf-true"] svg:not([data-pixel-cursor])').classes()).toContain(
       'text-[var(--cb-primary-solid-fg)]',
     )
-    await wrapper.setProps({ modelValue: { value: false } })
-    expect(wrapper.get('[data-test="tf-false"] svg:not([data-pixel-cursor])').classes()).toContain(
+    const falseSelected = mount(QuestionRenderer, { props: { question: q, modelValue: { value: false } } })
+    expect(falseSelected.get('[data-test="tf-false"] svg:not([data-pixel-cursor])').classes()).toContain(
       'text-[var(--cb-danger-solid-fg)]',
     )
   })
