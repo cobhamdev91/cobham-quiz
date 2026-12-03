@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
+import { Badge, Button, Card, Input, Modal } from '@cobham/ui-vue'
 import { KeyRound, Plus, Search, ShieldOff, UserCheck, UserX } from 'lucide-vue-next'
-import CyberModal from '@/shared/components/CyberModal.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
 import type { AccountRole, AccountStatus, AdminUserItem } from '@/shared/types/index'
@@ -94,27 +94,27 @@ async function handleResetPassword(userId: string): Promise<void> {
 <template>
   <div class="cb-panel space-y-5 p-5 sm:p-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-lg font-extrabold text-[var(--cb-px-text)]">{{ t('admin.users.heading') }}</h2>
-      <button
+      <h2 class="text-lg font-extrabold text-[var(--cb-text)]">{{ t('admin.users.heading') }}</h2>
+      <Button
         data-testid="open-create-user"
-        type="button"
-        class="cb-btn cb-btn-primary min-h-10 text-xs"
+        variant="primary"
+        class="min-h-10 text-xs"
         @click="showCreateModal = true; playNav()"
       >
         <Plus class="h-4 w-4" aria-hidden="true" />
         <span>{{ t('admin.users.createBtn') }}</span>
-      </button>
+      </Button>
     </div>
 
     <form class="grid gap-3 sm:grid-cols-4" @submit.prevent="reloadUsers">
       <div class="relative sm:col-span-2">
-        <Search class="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--cb-px-muted)]" aria-hidden="true" />
-        <input
+        <Search class="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[var(--cb-muted)]" aria-hidden="true" />
+        <Input
           v-model="search"
           data-testid="user-search"
           type="search"
           :placeholder="t('admin.users.searchPlaceholder')"
-          class="cb-input pl-9"
+          class="pl-9"
         />
       </div>
 
@@ -145,7 +145,7 @@ async function handleResetPassword(userId: string): Promise<void> {
 
     <div
       v-if="adminStore.users.length === 0"
-      class="cb-panel-muted p-6 text-center text-sm font-medium text-[var(--cb-px-muted)]"
+      class="cb-panel-recessed p-6 text-center text-sm font-medium text-[var(--cb-muted)]"
     >
       {{ t('admin.users.empty') }}
     </div>
@@ -153,22 +153,18 @@ async function handleResetPassword(userId: string): Promise<void> {
     <template v-else>
       <!-- Mobile Cards (<md) -->
       <div class="space-y-3 md:hidden">
-        <article v-for="user in adminStore.users" :key="`card-${user.id}`" class="cb-card space-y-3 p-4">
+        <Card v-for="user in adminStore.users" :key="`card-${user.id}`" flush class="space-y-3 p-4">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
-              <p class="truncate text-sm font-extrabold text-[var(--cb-px-text)]">{{ user.username }}</p>
-              <p class="truncate text-xs text-[var(--cb-px-muted)]">{{ user.email }}</p>
+              <p class="truncate text-sm font-extrabold text-[var(--cb-text)]">{{ user.username }}</p>
+              <p class="truncate text-xs text-[var(--cb-muted)]">{{ user.email }}</p>
             </div>
-            <span
-              class="cb-badge shrink-0"
-              :class="{
-                'cb-badge-emerald': user.status === 'active',
-                'cb-badge-amber': user.status === 'pending',
-                'cb-badge-crimson': user.status === 'disabled',
-              }"
+            <Badge
+              :variant="user.status === 'active' ? 'primary' : user.status === 'pending' ? 'warn' : 'danger'"
+              class="shrink-0"
             >
               {{ t(`admin.users.status.${user.status}`) }}
-            </span>
+            </Badge>
           </div>
 
           <div class="flex items-center justify-between gap-2">
@@ -182,46 +178,49 @@ async function handleResetPassword(userId: string): Promise<void> {
               <option value="creator">{{ t('nav.role.creator') }}</option>
               <option value="admin">{{ t('nav.role.admin') }}</option>
             </select>
-            <span class="cb-hud text-xs text-[var(--cb-px-muted)]">
+            <span class="cb-mono text-xs text-[var(--cb-muted)]">
               {{ user.quizzesOwned }} / {{ user.sessionsPlayed }}
             </span>
           </div>
 
           <div class="flex flex-wrap gap-2">
-            <button
+            <Button
               v-if="user.status === 'pending'"
-              type="button"
-              class="cb-btn cb-btn-primary min-h-9 px-3 text-xs"
+              variant="primary"
+              size="xs"
+              class="min-h-9 px-3 text-xs"
               @click="handleApprove(user)"
             >
               {{ t('admin.users.approve') }}
-            </button>
-            <button type="button" class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs" @click="handleToggleStatus(user)">
+            </Button>
+            <Button variant="secondary" size="xs" class="min-h-9 px-3 text-xs" @click="handleToggleStatus(user)">
               {{ user.status === 'disabled' ? t('admin.users.enable') : t('admin.users.disable') }}
-            </button>
-            <button
+            </Button>
+            <Button
               :data-testid="`mobile-revoke-${user.id}`"
-              type="button"
-              class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs"
+              variant="ghost"
+              size="xs"
+              class="min-h-9 px-3 text-xs"
               @click="adminStore.revokeUserSessions(user.id)"
             >
               <ShieldOff class="h-3.5 w-3.5" aria-hidden="true" />
               <span>{{ t('admin.users.revokeSessions') }}</span>
-            </button>
-            <button
+            </Button>
+            <Button
               :data-testid="`mobile-reset-${user.id}`"
-              type="button"
-              class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs"
+              variant="ghost"
+              size="xs"
+              class="min-h-9 px-3 text-xs"
               @click="resetTargetId = resetTargetId === user.id ? null : user.id; playNav()"
             >
               <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
               <span>{{ t('admin.users.resetPassword') }}</span>
-            </button>
+            </Button>
           </div>
 
           <form
             v-if="resetTargetId === user.id"
-            class="cb-panel-muted mt-2 flex flex-wrap items-center gap-2 p-2"
+            class="cb-panel-recessed mt-2 flex flex-wrap items-center gap-2 p-2"
             @submit.prevent="handleResetPassword(user.id)"
           >
             <input
@@ -232,17 +231,17 @@ async function handleResetPassword(userId: string): Promise<void> {
               :placeholder="t('admin.users.resetPrompt')"
               class="cb-input min-w-0 flex-1 text-xs"
             />
-            <button type="submit" class="cb-btn cb-btn-primary min-h-9 px-3 text-xs">
+            <Button type="submit" variant="primary" size="xs" class="min-h-9 px-3 text-xs">
               {{ t('admin.policy.save') }}
-            </button>
+            </Button>
           </form>
-        </article>
+        </Card>
       </div>
 
       <!-- Desktop Governance Table (>=md) -->
-      <div class="hidden max-h-[540px] overflow-auto border-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] md:block">
+      <div class="cb-scroll hidden max-h-[540px] overflow-auto border-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-deep)] md:block">
         <table class="w-full border-collapse text-left text-sm">
-          <thead class="sticky top-0 z-10 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-header)] text-xs uppercase text-[var(--cb-px-muted)]">
+          <thead class="sticky top-0 z-10 border-b-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-header)] text-xs uppercase text-[var(--cb-muted)]">
             <tr>
               <th class="px-4 py-3">{{ t('admin.users.colUser') }}</th>
               <th class="px-4 py-3">{{ t('admin.users.colRole') }}</th>
@@ -251,11 +250,11 @@ async function handleResetPassword(userId: string): Promise<void> {
               <th class="px-4 py-3">{{ t('admin.users.colActions') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--cb-px-border-steel)]">
+          <tbody class="divide-y divide-[var(--cb-border-steel)]">
             <tr v-for="user in adminStore.users" :key="user.id">
               <td class="px-4 py-3">
-                <div class="font-bold text-[var(--cb-px-text)]">{{ user.username }}</div>
-                <div class="text-xs text-[var(--cb-px-muted)]">{{ user.email }}</div>
+                <div class="font-bold text-[var(--cb-text)]">{{ user.username }}</div>
+                <div class="text-xs text-[var(--cb-muted)]">{{ user.email }}</div>
               </td>
               <td class="px-4 py-3">
                 <select
@@ -270,64 +269,63 @@ async function handleResetPassword(userId: string): Promise<void> {
                 </select>
               </td>
               <td class="px-4 py-3">
-                <span
-                  class="cb-badge"
-                  :class="{
-                    'cb-badge-emerald': user.status === 'active',
-                    'cb-badge-amber': user.status === 'pending',
-                    'cb-badge-crimson': user.status === 'disabled',
-                  }"
+                <Badge
+                  :variant="user.status === 'active' ? 'primary' : user.status === 'pending' ? 'warn' : 'danger'"
                 >
                   {{ t(`admin.users.status.${user.status}`) }}
-                </span>
+                </Badge>
               </td>
-              <td class="cb-hud px-4 py-3 text-xs font-semibold text-[var(--cb-px-muted)]">
+              <td class="cb-mono px-4 py-3 text-xs font-semibold text-[var(--cb-muted)]">
                 {{ user.quizzesOwned }} / {{ user.sessionsPlayed }}
               </td>
               <td class="px-4 py-3">
                 <div class="flex flex-wrap items-center gap-2">
-                  <button
+                  <Button
                     v-if="user.status === 'pending'"
-                    type="button"
-                    class="cb-btn cb-btn-primary min-h-9 px-3 text-xs"
+                    variant="primary"
+                    size="xs"
+                    class="min-h-9 px-3 text-xs"
                     @click="handleApprove(user)"
                   >
                     <UserCheck class="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{{ t('admin.users.approve') }}</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     :data-testid="`toggle-status-${user.id}`"
-                    type="button"
-                    class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs"
+                    variant="secondary"
+                    size="xs"
+                    class="min-h-9 px-3 text-xs"
                     @click="handleToggleStatus(user)"
                   >
-                    <UserX class="h-3.5 w-3.5 text-[var(--cb-px-crimson)]" aria-hidden="true" />
+                    <UserX class="h-3.5 w-3.5 text-[var(--cb-danger-fg)]" aria-hidden="true" />
                     <span>{{ user.status === 'disabled' ? t('admin.users.enable') : t('admin.users.disable') }}</span>
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
-                    class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs"
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    class="min-h-9 px-3 text-xs"
                     @click="adminStore.revokeUserSessions(user.id)"
                   >
                     <ShieldOff class="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{{ t('admin.users.revokeSessions') }}</span>
-                  </button>
+                  </Button>
 
-                  <button
-                    type="button"
-                    class="cb-btn cb-btn-ghost min-h-9 px-3 text-xs"
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    class="min-h-9 px-3 text-xs"
                     @click="resetTargetId = resetTargetId === user.id ? null : user.id; playNav()"
                   >
                     <KeyRound class="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{{ t('admin.users.resetPassword') }}</span>
-                  </button>
+                  </Button>
                 </div>
 
                 <form
                   v-if="resetTargetId === user.id"
-                  class="cb-panel-muted mt-2 flex flex-wrap items-center gap-2 p-2"
+                  class="cb-panel-recessed mt-2 flex flex-wrap items-center gap-2 p-2"
                   @submit.prevent="handleResetPassword(user.id)"
                 >
                   <input
@@ -338,9 +336,9 @@ async function handleResetPassword(userId: string): Promise<void> {
                     :placeholder="t('admin.users.resetPrompt')"
                     class="cb-input min-w-0 flex-1 text-xs"
                   />
-                  <button type="submit" class="cb-btn cb-btn-primary min-h-9 px-3 text-xs">
+                  <Button type="submit" variant="primary" size="xs" class="min-h-9 px-3 text-xs">
                     {{ t('admin.policy.save') }}
-                  </button>
+                  </Button>
                 </form>
               </td>
             </tr>
@@ -349,60 +347,56 @@ async function handleResetPassword(userId: string): Promise<void> {
       </div>
     </template>
 
-    <CyberModal
+    <Modal
       :open="showCreateModal"
       :title="t('admin.users.createTitle')"
-      :close-label="t('admin.common.dismiss')"
-      max-width="sm"
+      size="sm"
       @update:open="showCreateModal = $event"
     >
       <form data-testid="create-user-form" class="space-y-3.5" @submit.prevent="handleCreateUser">
         <div>
-          <label for="create-email" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="create-email" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('auth.emailLabel') }}
           </label>
-          <input
+          <Input
             id="create-email"
             v-model="createForm.email"
             data-testid="create-user-email"
             type="email"
             required
-            class="cb-input"
           />
         </div>
 
         <div>
-          <label for="create-username" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="create-username" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('auth.usernameLabel') }}
           </label>
-          <input
+          <Input
             id="create-username"
             v-model="createForm.username"
             data-testid="create-user-username"
             type="text"
             required
-            class="cb-input"
           />
         </div>
 
         <div>
-          <label for="create-password" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="create-password" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('auth.passwordLabel') }}
           </label>
-          <input
+          <Input
             id="create-password"
             v-model="createForm.password"
             data-testid="create-user-password"
             type="password"
             minlength="8"
             required
-            class="cb-input"
           />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="create-role" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="create-role" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('admin.users.colRole') }}
             </label>
             <select id="create-role" v-model="createForm.role" class="cb-select">
@@ -412,7 +406,7 @@ async function handleResetPassword(userId: string): Promise<void> {
             </select>
           </div>
           <div>
-            <label for="create-status" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="create-status" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('admin.users.colStatus') }}
             </label>
             <select id="create-status" v-model="createForm.status" class="cb-select">
@@ -423,15 +417,15 @@ async function handleResetPassword(userId: string): Promise<void> {
           </div>
         </div>
 
-        <div class="flex justify-end gap-2 border-t-2 border-[var(--cb-px-border-steel)] pt-4">
-          <button type="button" class="cb-btn cb-btn-ghost min-h-10 text-xs" @click="showCreateModal = false">
+        <div class="flex justify-end gap-2 border-t-2 border-[var(--cb-border-steel)] pt-4">
+          <Button variant="ghost" class="min-h-10 text-xs" @click="showCreateModal = false">
             {{ t('admin.users.cancel') }}
-          </button>
-          <button type="submit" class="cb-btn cb-btn-primary min-h-10 px-4 text-xs">
+          </Button>
+          <Button type="submit" variant="primary" class="min-h-10 px-4 text-xs">
             {{ t('admin.users.submitCreate') }}
-          </button>
+          </Button>
         </div>
       </form>
-    </CyberModal>
+    </Modal>
   </div>
 </template>

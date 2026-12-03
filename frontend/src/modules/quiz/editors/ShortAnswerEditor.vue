@@ -19,9 +19,9 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="cb-panel-muted space-y-3 p-4">
+  <div class="cb-panel-recessed space-y-3 p-4">
     <div>
-      <label for="sa-placeholder" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+      <label for="sa-placeholder" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
         {{ t('builder.questionPlaceholderLabel') }}
       </label>
       <input
@@ -34,7 +34,7 @@ const emit = defineEmits<{
     </div>
 
     <div>
-      <label for="sa-accepted" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+      <label for="sa-accepted" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
         {{ t('builder.acceptedAnswersLabel') }}
       </label>
       <textarea
@@ -46,12 +46,12 @@ const emit = defineEmits<{
       />
     </div>
 
-    <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-[var(--cb-px-text)]">
+    <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-[var(--cb-text)]">
       <label class="flex min-h-10 items-center gap-2">
         <input
           type="checkbox"
           :checked="caseSensitive"
-          class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+          class="h-4 w-4 accent-[var(--cb-info-solid)]"
           @change="emit('update:caseSensitive', ($event.target as HTMLInputElement).checked)"
         />
         <span>{{ t('builder.caseSensitiveLabel') }}</span>
@@ -60,7 +60,7 @@ const emit = defineEmits<{
         <input
           type="checkbox"
           :checked="trimWhitespace"
-          class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+          class="h-4 w-4 accent-[var(--cb-info-solid)]"
           @change="emit('update:trimWhitespace', ($event.target as HTMLInputElement).checked)"
         />
         <span>{{ t('builder.trimWhitespaceLabel') }}</span>

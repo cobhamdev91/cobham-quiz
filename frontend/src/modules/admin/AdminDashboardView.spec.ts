@@ -367,14 +367,14 @@ describe('AdminDashboardView', () => {
 
     await wrapper.get('[data-testid="open-create-user"]').trigger('click')
     expect(wrapper.find('[role="dialog"].cb-dialog').exists()).toBe(true)
-    await wrapper.find('[data-testid="modal-close"]').trigger('click')
+    await wrapper.find('button[aria-label="Đóng"]').trigger('click')
 
     const resetBtn = wrapper.findAll('button').find((b) => b.text().includes(t('admin.users.resetPassword')))
     expect(resetBtn).toBeDefined()
     await resetBtn!.trigger('click')
 
     expect(wrapper.findAll('[role="dialog"]')).toHaveLength(0)
-    expect(wrapper.find('td form.cb-panel-muted').exists()).toBe(true)
+    expect(wrapper.find('td form.cb-panel-recessed').exists()).toBe(true)
     wrapper.unmount()
   })
 })

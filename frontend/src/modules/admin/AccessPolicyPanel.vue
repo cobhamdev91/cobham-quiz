@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
-import { CheckCircle2, Save } from 'lucide-vue-next'
+import { Alert, Button } from '@cobham/ui-vue'
+import { Save } from 'lucide-vue-next'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
@@ -57,19 +58,14 @@ async function handleSave(): Promise<void> {
 <template>
   <form data-testid="access-policy-form" class="cb-panel space-y-6 p-5 sm:p-6" @submit.prevent="handleSave">
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <h2 class="text-lg font-extrabold text-[var(--cb-px-text)]">{{ t('admin.policy.heading') }}</h2>
-      <div
-        v-if="adminStore.successMessage"
-        role="status"
-        class="cb-alert-success inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"
-      >
-        <CheckCircle2 class="h-4 w-4 text-[var(--cb-px-emerald)]" aria-hidden="true" />
-        <span>{{ adminStore.successMessage }}</span>
-      </div>
+      <h2 class="text-lg font-extrabold text-[var(--cb-text)]">{{ t('admin.policy.heading') }}</h2>
+      <Alert v-if="adminStore.successMessage" tone="success" class="text-xs font-bold">
+        {{ adminStore.successMessage }}
+      </Alert>
     </div>
 
-    <fieldset class="cb-panel-muted space-y-3 p-4">
-      <legend class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+    <fieldset class="cb-panel-recessed space-y-3 p-4">
+      <legend class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-info-fg)]">
         {{ t('admin.policy.registrationMode') }}
       </legend>
       <div class="grid gap-3 sm:grid-cols-3">
@@ -79,7 +75,7 @@ async function handleSave(): Promise<void> {
             type="radio"
             name="registrationMode"
             value="open"
-            class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+            class="h-4 w-4 accent-[var(--cb-info-solid)]"
           />
           <span>{{ t('admin.policy.modeOpen') }}</span>
         </label>
@@ -89,7 +85,7 @@ async function handleSave(): Promise<void> {
             type="radio"
             name="registrationMode"
             value="approval"
-            class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+            class="h-4 w-4 accent-[var(--cb-info-solid)]"
           />
           <span>{{ t('admin.policy.modeApproval') }}</span>
         </label>
@@ -99,7 +95,7 @@ async function handleSave(): Promise<void> {
             type="radio"
             name="registrationMode"
             value="closed"
-            class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+            class="h-4 w-4 accent-[var(--cb-info-solid)]"
           />
           <span>{{ t('admin.policy.modeClosed') }}</span>
         </label>
@@ -108,7 +104,7 @@ async function handleSave(): Promise<void> {
 
     <div class="grid gap-4 sm:grid-cols-3">
       <div>
-        <label for="policy-default-role" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-muted)]">
+        <label for="policy-default-role" class="mb-1.5 block text-xs font-bold text-[var(--cb-muted)]">
           {{ t('admin.policy.defaultRole') }}
         </label>
         <select id="policy-default-role" v-model="draft.defaultRegisteredRole" name="defaultRegisteredRole" class="cb-select">
@@ -118,7 +114,7 @@ async function handleSave(): Promise<void> {
       </div>
 
       <label class="cb-card flex min-h-11 cursor-pointer items-center gap-3 px-3.5 py-2.5 text-sm font-semibold sm:mt-6">
-        <input v-model="draft.allowGuestJoin" name="allowGuestJoin" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+        <input v-model="draft.allowGuestJoin" name="allowGuestJoin" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
         <span>{{ t('admin.policy.allowGuestJoin') }}</span>
       </label>
 
@@ -127,7 +123,7 @@ async function handleSave(): Promise<void> {
           v-model="draft.allowAnonymousSolo"
           name="allowAnonymousSolo"
           type="checkbox"
-          class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+          class="h-4 w-4 accent-[var(--cb-info-solid)]"
         />
         <span>{{ t('admin.policy.allowAnonymousSolo') }}</span>
       </label>
@@ -135,22 +131,22 @@ async function handleSave(): Promise<void> {
 
     <div class="space-y-1.5">
       <label class="cb-card flex min-h-11 cursor-pointer items-center gap-3 px-3.5 py-2.5 text-sm font-semibold">
-        <input v-model="draft.allowWanRooms" name="allowWanRooms" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+        <input v-model="draft.allowWanRooms" name="allowWanRooms" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
         <span>{{ t('admin.policy.allowWanRooms') }}</span>
       </label>
       <p
         v-if="systemStore.networkInfo && !systemStore.networkInfo.wanEnabled"
-        class="text-xs font-medium text-[var(--cb-px-amber)]"
+        class="text-xs font-medium text-[var(--cb-warn-fg)]"
       >
         {{ t('admin.policy.allowWanHintUnconfigured') }}
       </p>
     </div>
 
     <div class="space-y-3">
-      <h3 class="text-sm font-extrabold text-[var(--cb-px-cyan)]">{{ t('admin.policy.capabilitiesTitle') }}</h3>
-      <div class="overflow-x-auto border-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)]">
+      <h3 class="text-sm font-extrabold text-[var(--cb-info-fg)]">{{ t('admin.policy.capabilitiesTitle') }}</h3>
+      <div class="overflow-x-auto border-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-deep)]">
         <table class="w-full border-collapse text-left text-sm">
-          <thead class="border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-header)] text-xs uppercase text-[var(--cb-px-muted)]">
+          <thead class="border-b-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-header)] text-xs uppercase text-[var(--cb-muted)]">
             <tr>
               <th class="px-4 py-3">{{ t('admin.users.colRole') }}</th>
               <th class="px-4 py-3">{{ t('admin.policy.capCreateQuiz') }}</th>
@@ -158,16 +154,16 @@ async function handleSave(): Promise<void> {
               <th class="px-4 py-3">{{ t('admin.policy.capPlaySolo') }}</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-[var(--cb-px-border-steel)]">
+          <tbody class="divide-y divide-[var(--cb-border-steel)]">
             <tr>
-              <td class="px-4 py-3 font-bold text-[var(--cb-px-text)]">{{ t('nav.role.player') }}</td>
+              <td class="px-4 py-3 font-bold text-[var(--cb-text)]">{{ t('nav.role.player') }}</td>
               <td class="px-4 py-3">
                 <input
                   v-model="draft.roleCapabilities.player.canCreateQuiz"
                   name="playerCanCreateQuiz"
                   type="checkbox"
                   :aria-label="`${t('nav.role.player')} - ${t('admin.policy.capCreateQuiz')}`"
-                  class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                  class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -176,7 +172,7 @@ async function handleSave(): Promise<void> {
                   name="playerCanHostRoom"
                   type="checkbox"
                   :aria-label="`${t('nav.role.player')} - ${t('admin.policy.capHostRoom')}`"
-                  class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                  class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -185,19 +181,19 @@ async function handleSave(): Promise<void> {
                   name="playerCanPlayPublicSolo"
                   type="checkbox"
                   :aria-label="`${t('nav.role.player')} - ${t('admin.policy.capPlaySolo')}`"
-                  class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                  class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 />
               </td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-bold text-[var(--cb-px-text)]">{{ t('nav.role.creator') }}</td>
+              <td class="px-4 py-3 font-bold text-[var(--cb-text)]">{{ t('nav.role.creator') }}</td>
               <td class="px-4 py-3">
                 <input
                   v-model="draft.roleCapabilities.creator.canCreateQuiz"
                   name="creatorCanCreateQuiz"
                   type="checkbox"
                   :aria-label="`${t('nav.role.creator')} - ${t('admin.policy.capCreateQuiz')}`"
-                  class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                  class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -206,7 +202,7 @@ async function handleSave(): Promise<void> {
                   name="creatorCanHostRoom"
                   type="checkbox"
                   :aria-label="`${t('nav.role.creator')} - ${t('admin.policy.capHostRoom')}`"
-                  class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                  class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 />
               </td>
               <td class="px-4 py-3">
@@ -215,7 +211,7 @@ async function handleSave(): Promise<void> {
                   name="creatorCanPlayPublicSolo"
                   type="checkbox"
                   :aria-label="`${t('nav.role.creator')} - ${t('admin.policy.capPlaySolo')}`"
-                  class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                  class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 />
               </td>
             </tr>
@@ -224,11 +220,11 @@ async function handleSave(): Promise<void> {
       </div>
     </div>
 
-    <div class="flex justify-end border-t-2 border-[var(--cb-px-border-steel)] pt-4">
-      <button type="submit" :disabled="adminStore.savingPolicy" class="cb-btn cb-btn-primary min-h-11 px-5 text-xs">
+    <div class="flex justify-end border-t-2 border-[var(--cb-border-steel)] pt-4">
+      <Button type="submit" variant="primary" :disabled="adminStore.savingPolicy" class="min-h-11 px-5 text-xs">
         <Save class="h-4 w-4" aria-hidden="true" />
         <span>{{ adminStore.savingPolicy ? t('admin.policy.saving') : t('admin.policy.save') }}</span>
-      </button>
+      </Button>
     </div>
   </form>
 </template>
