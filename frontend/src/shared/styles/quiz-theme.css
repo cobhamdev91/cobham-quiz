@@ -1,12 +1,6 @@
 /* Cobham Quiz — App-specific animation & QR utilities atop @cobham/ui-core */
 
 @layer components {
-  /* Temporary monospace alias during module migration; removed in final cleanup. */
-  .cb-hud {
-    font-family: var(--cb-font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-
   /* Scan-safe high contrast QR matrix fills across both light & dark theme presets */
   .cb-qr-bg {
     fill: #ffffff;

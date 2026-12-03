@@ -7,7 +7,6 @@
 @import "@fontsource/noto-sans/700.css";
 
 @import "tailwindcss";
-@import "./shared/styles/cyber-theme.css";
 @import "@cobham/ui-vue/style.css";
 @import "@cobham/ui-vue/tailwind-preset.css";
 @import "./shared/styles/quiz-theme.css";
