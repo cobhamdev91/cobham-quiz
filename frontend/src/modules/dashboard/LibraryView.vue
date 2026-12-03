@@ -78,7 +78,7 @@ onMounted(() => {
 
       <div class="flex flex-wrap gap-2">
         <RouterLink to="/quizzes/new?import=1" class="cb-btn cb-btn-secondary min-h-10 text-xs" @click="playNav">
-          <FileJson class="h-4 w-4 text-[var(--cb-info-solid)]" aria-hidden="true" />
+          <FileJson class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.importExportBtn') }}</span>
         </RouterLink>
         <RouterLink :to="ROUTE_PATHS.QUIZ_NEW" class="cb-btn cb-btn-primary min-h-10 text-xs" @click="playNav">
@@ -151,60 +151,61 @@ onMounted(() => {
         :key="quiz.id"
         :data-testid="`library-row-${quiz.id}`"
         flush
-        class="flex flex-wrap items-center justify-between gap-4 p-4"
       >
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <Badge variant="info">{{ quiz.categoryName || quiz.categorySlug }}</Badge>
-            <Badge :variant="quiz.status === 'published' ? 'primary' : 'warn'">
-              {{ t(`home.status.${quiz.status}`) }}
-            </Badge>
-            <Badge variant="neutral" class="cb-mono">
-              {{ t('home.questionsCountLabel', { count: quiz.questionCount }) }}
-            </Badge>
+        <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+          <div class="min-w-0 flex-1 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <Badge variant="info">{{ quiz.categoryName || quiz.categorySlug }}</Badge>
+              <Badge :variant="quiz.status === 'published' ? 'primary' : 'warn'">
+                {{ t(`home.status.${quiz.status}`) }}
+              </Badge>
+              <Badge variant="neutral" class="cb-mono">
+                {{ t('home.questionsCountLabel', { count: quiz.questionCount }) }}
+              </Badge>
+            </div>
+            <RouterLink
+              :to="`/quizzes/${quiz.id}`"
+              class="block truncate text-base font-extrabold text-[var(--cb-text)] hover:text-[var(--cb-info-fg)]"
+            >
+              {{ quiz.title }}
+            </RouterLink>
           </div>
-          <RouterLink
-            :to="`/quizzes/${quiz.id}`"
-            class="block truncate text-base font-extrabold text-[var(--cb-text)] hover:text-[var(--cb-info-solid)]"
-          >
-            {{ quiz.title }}
-          </RouterLink>
-        </div>
 
-        <div class="flex flex-wrap items-center gap-2">
-          <RouterLink
-            v-if="canPlaySolo && isPlayableQuiz(quiz)"
-            :to="`/play/${quiz.id}`"
-            class="cb-btn cb-btn-sm cb-btn-primary min-h-10 text-xs"
-          >
-            <Play class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{{ t('home.playSoloBtn') }}</span>
-          </RouterLink>
-          <Button
-            v-if="canHostRoom && isPlayableQuiz(quiz)"
-            variant="info"
-            size="sm"
-            class="min-h-10 text-xs"
-            @click="playSelect(); hostModalQuiz = quiz"
-          >
-            <Users class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{{ t('home.hostRoomBtn') }}</span>
-          </Button>
-          <RouterLink :to="`/quizzes/${quiz.id}/edit`" class="cb-btn cb-btn-sm cb-btn-secondary min-h-10 text-xs">
-            <FileEdit class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{{ t('home.editQuizBtn') }}</span>
-          </RouterLink>
-          <Button
-            :data-testid="`library-delete-${quiz.id}`"
-            variant="danger"
-            size="sm"
-            :disabled="quizStore.saving"
-            class="min-h-10 text-xs"
-            @click="deleteTarget = quiz"
-          >
-            <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{{ t('builder.deleteQuizBtn') }}</span>
-          </Button>
+          <div class="flex flex-wrap items-center gap-2">
+            <RouterLink
+              v-if="canPlaySolo && isPlayableQuiz(quiz)"
+              :to="`/play/${quiz.id}`"
+              class="cb-btn cb-btn-sm cb-btn-primary min-h-10 text-xs"
+            >
+              <Play class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('home.playSoloBtn') }}</span>
+            </RouterLink>
+            <Button
+              v-if="canHostRoom && isPlayableQuiz(quiz)"
+              variant="info"
+              size="sm"
+              class="min-h-10 text-xs"
+              @click="playSelect(); hostModalQuiz = quiz"
+            >
+              <Users class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('home.hostRoomBtn') }}</span>
+            </Button>
+            <RouterLink :to="`/quizzes/${quiz.id}/edit`" class="cb-btn cb-btn-sm cb-btn-secondary min-h-10 text-xs">
+              <FileEdit class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('home.editQuizBtn') }}</span>
+            </RouterLink>
+            <Button
+              :data-testid="`library-delete-${quiz.id}`"
+              variant="danger"
+              size="sm"
+              :disabled="quizStore.saving"
+              class="min-h-10 text-xs"
+              @click="deleteTarget = quiz"
+            >
+              <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{{ t('builder.deleteQuizBtn') }}</span>
+            </Button>
+          </div>
         </div>
       </Card>
     </div>

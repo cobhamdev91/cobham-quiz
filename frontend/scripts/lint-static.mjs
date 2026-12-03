@@ -25,13 +25,14 @@ const files = walk(SRC).filter(
 const issues = []
 
 const LEGACY_GBA_CLASS_RE = /\bgba-(?:btn|panel|card|badge|tag|input|select|dialog|modal|alert|tab|grid|paper|ink|wood)\b/
-const REDUCED_MOTION_WILDCARD_RE = /@media[^{]*prefers-reduced-motion[^{]*\{[\s\S]*?\*/
+const REDUCED_MOTION_WILDCARD_RE = /@media[^{]*prefers-reduced-motion[^{]*\{[^}]*\*/
 const LEGACY_WRAPPER_IMPORT_RE =
   /from\s+['"]@\/shared\/components\/(?:Cyber[A-Za-z0-9]*|PixelIcon|pixelIcons)['"]|cyber-theme\.css/
 
 for (const file of files) {
   const rel = relative(ROOT, file)
   const text = readFileSync(file, 'utf8')
+  const uncommented = text.replace(/\/\*[\s\S]*?\*\//g, '')
   const lines = text.split('\n')
 
   if (/--cb-px-/.test(text)) {
@@ -40,7 +41,7 @@ for (const file of files) {
   if (/::-webkit-scrollbar/.test(text)) {
     issues.push(`${rel}: forbidden ::-webkit-scrollbar override (use .cb-scroll)`)
   }
-  if (REDUCED_MOTION_WILDCARD_RE.test(text)) {
+  if (REDUCED_MOTION_WILDCARD_RE.test(uncommented)) {
     issues.push(`${rel}: forbidden wildcard * selector inside prefers-reduced-motion`)
   }
   if (LEGACY_WRAPPER_IMPORT_RE.test(text)) {

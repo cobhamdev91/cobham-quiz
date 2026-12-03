@@ -103,7 +103,7 @@ async function handleExport(): Promise<void> {
       <div class="space-y-3">
         <label class="block text-xs font-bold text-[var(--cb-muted)]">{{ t('builder.importFileLabel') }}</label>
         <label class="cb-btn cb-btn-secondary min-h-10 cursor-pointer text-xs">
-          <FileUp class="h-4 w-4 text-[var(--cb-info-solid)]" aria-hidden="true" />
+          <FileUp class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.importChooseFileBtn') }}</span>
           <input type="file" accept=".json,application/json" class="sr-only" @change="onFileChange" />
         </label>

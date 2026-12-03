@@ -20,29 +20,30 @@ const emit = defineEmits<{
       v-for="bid in blankIds"
       :key="bid"
       flush
-      class="space-y-2 p-3"
     >
-      <div class="flex items-center justify-between gap-2">
-        <Badge variant="warn" class="cb-mono">{{ bid }}</Badge>
-        <label class="flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[var(--cb-text)]">
-          <input
-            type="checkbox"
-            :checked="Boolean(caseSensitiveMap[bid])"
-            class="h-4 w-4 accent-[var(--cb-info-solid)]"
-            @change="emit('updateCaseSensitive', bid, ($event.target as HTMLInputElement).checked)"
-          />
-          <span>{{ t('builder.caseSensitiveLabel') }}</span>
-        </label>
+      <div class="space-y-2 p-3">
+        <div class="flex items-center justify-between gap-2">
+          <Badge variant="warn" class="cb-mono">{{ bid }}</Badge>
+          <label class="flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[var(--cb-text)]">
+            <input
+              type="checkbox"
+              :checked="Boolean(caseSensitiveMap[bid])"
+              class="h-4 w-4 accent-[var(--cb-info-solid)]"
+              @change="emit('updateCaseSensitive', bid, ($event.target as HTMLInputElement).checked)"
+            />
+            <span>{{ t('builder.caseSensitiveLabel') }}</span>
+          </label>
+        </div>
+        <textarea
+          :value="answersText[bid] ?? ''"
+          :data-blank-id="bid"
+          :data-test="`fill-blank-answer-${bid}`"
+          rows="2"
+          :placeholder="t('builder.acceptedAnswersLabel')"
+          class="cb-textarea"
+          @input="emit('updateAnswer', bid, ($event.target as HTMLTextAreaElement).value)"
+        />
       </div>
-      <textarea
-        :value="answersText[bid] ?? ''"
-        :data-blank-id="bid"
-        :data-test="`fill-blank-answer-${bid}`"
-        rows="2"
-        :placeholder="t('builder.acceptedAnswersLabel')"
-        class="cb-textarea"
-        @input="emit('updateAnswer', bid, ($event.target as HTMLTextAreaElement).value)"
-      />
     </Card>
   </div>
 </template>

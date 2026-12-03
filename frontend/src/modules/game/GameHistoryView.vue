@@ -145,49 +145,50 @@ onMounted(async () => {
           v-for="item in gameStore.historyItems"
           :key="item.sessionId"
           flush
-          class="flex flex-wrap items-center justify-between gap-4 p-4"
         >
-          <div class="space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <Badge variant="info">{{ t(`game.mode.${item.mode}.name`) }}</Badge>
-              <Badge :variant="item.status === 'completed' ? 'primary' : item.status === 'paused' ? 'warn' : 'neutral'">
-                {{ t(`game.history.status.${item.status}`) }}
-              </Badge>
-              <Badge v-if="item.rank" variant="warn">
-                {{ t('game.result.rankLabel', { rank: item.rank }) }} · {{ item.accuracyPercent }}%
-              </Badge>
+          <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <Badge variant="info">{{ t(`game.mode.${item.mode}.name`) }}</Badge>
+                <Badge :variant="item.status === 'completed' ? 'primary' : item.status === 'paused' ? 'warn' : 'neutral'">
+                  {{ t(`game.history.status.${item.status}`) }}
+                </Badge>
+                <Badge v-if="item.rank" variant="warn">
+                  {{ t('game.result.rankLabel', { rank: item.rank }) }} · {{ item.accuracyPercent }}%
+                </Badge>
+              </div>
+              <h2 class="text-base font-bold text-[var(--cb-text)]">{{ item.quizTitle }}</h2>
+              <p class="cb-mono text-xs text-[var(--cb-muted)]">
+                {{
+                  t('game.history.metaSummary', {
+                    correct: item.correctCount,
+                    answered: item.answeredCount,
+                    total: item.totalQuestions,
+                    score: item.score,
+                  })
+                }}
+              </p>
             </div>
-            <h2 class="text-base font-bold text-[var(--cb-text)]">{{ item.quizTitle }}</h2>
-            <p class="cb-mono text-xs text-[var(--cb-muted)]">
-              {{
-                t('game.history.metaSummary', {
-                  correct: item.correctCount,
-                  answered: item.answeredCount,
-                  total: item.totalQuestions,
-                  score: item.score,
-                })
-              }}
-            </p>
-          </div>
 
-          <RouterLink
-            v-if="item.status === 'completed'"
-            :to="`/sessions/${item.sessionId}/result`"
-            class="cb-btn cb-btn-primary text-xs"
-            @click="playNav"
-          >
-            <span>{{ t('game.history.viewResultBtn') }}</span>
-            <ArrowRight class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
-          </RouterLink>
-          <RouterLink
-            v-else
-            :to="`/sessions/${item.sessionId}`"
-            class="cb-btn cb-btn-warn text-xs"
-            @click="playNav"
-          >
-            <Play class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
-            <span>{{ t('game.history.resumeBtn') }}</span>
-          </RouterLink>
+            <RouterLink
+              v-if="item.status === 'completed'"
+              :to="`/sessions/${item.sessionId}/result`"
+              class="cb-btn cb-btn-primary text-xs"
+              @click="playNav"
+            >
+              <span>{{ t('game.history.viewResultBtn') }}</span>
+              <ArrowRight class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+            </RouterLink>
+            <RouterLink
+              v-else
+              :to="`/sessions/${item.sessionId}`"
+              class="cb-btn cb-btn-warn text-xs"
+              @click="playNav"
+            >
+              <Play class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
+              <span>{{ t('game.history.resumeBtn') }}</span>
+            </RouterLink>
+          </div>
         </Card>
 
         <div
@@ -246,36 +247,37 @@ onMounted(async () => {
           v-for="item in roomStore.roomHistory"
           :key="item.sessionId"
           flush
-          class="flex flex-wrap items-center justify-between gap-4 p-4"
         >
-          <div class="space-y-1.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <Badge variant="warn" class="cb-mono">
-                {{ t('history.roomCodeCol', { code: item.roomCode }) }}
-              </Badge>
-              <Badge variant="info">{{ t(`room.mode.${item.mode}`) }}</Badge>
-              <Badge variant="primary" class="cb-mono">
-                <Trophy class="h-3 w-3" aria-hidden="true" />
-                {{ t('history.rankCol', { rank: item.rankPosition, total: item.totalPlayers }) }}
-              </Badge>
+          <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <Badge variant="warn" class="cb-mono">
+                  {{ t('history.roomCodeCol', { code: item.roomCode }) }}
+                </Badge>
+                <Badge variant="info">{{ t(`room.mode.${item.mode}`) }}</Badge>
+                <Badge variant="primary" class="cb-mono">
+                  <Trophy class="h-3 w-3" aria-hidden="true" />
+                  {{ t('history.rankCol', { rank: item.rankPosition, total: item.totalPlayers }) }}
+                </Badge>
+              </div>
+              <h2 class="text-base font-bold text-[var(--cb-text)]">{{ item.quizTitle }}</h2>
+              <p class="cb-mono text-xs text-[var(--cb-muted)]">
+                {{
+                  t('game.history.metaSummary', {
+                    correct: item.correctCount,
+                    answered: item.answeredCount,
+                    total: item.totalQuestions,
+                    score: item.score,
+                  })
+                }}
+              </p>
             </div>
-            <h2 class="text-base font-bold text-[var(--cb-text)]">{{ item.quizTitle }}</h2>
-            <p class="cb-mono text-xs text-[var(--cb-muted)]">
-              {{
-                t('game.history.metaSummary', {
-                  correct: item.correctCount,
-                  answered: item.answeredCount,
-                  total: item.totalQuestions,
-                  score: item.score,
-                })
-              }}
-            </p>
-          </div>
 
-          <RouterLink :to="buildRoomPath(item.roomCode)" class="cb-btn cb-btn-secondary text-xs" @click="playNav">
-            <span>{{ t('game.history.viewResultBtn') }}</span>
-            <ArrowRight class="h-4 w-4" aria-hidden="true" />
-          </RouterLink>
+            <RouterLink :to="buildRoomPath(item.roomCode)" class="cb-btn cb-btn-secondary text-xs" @click="playNav">
+              <span>{{ t('game.history.viewResultBtn') }}</span>
+              <ArrowRight class="h-4 w-4" aria-hidden="true" />
+            </RouterLink>
+          </div>
         </Card>
 
         <div

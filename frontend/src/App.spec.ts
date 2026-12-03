@@ -265,6 +265,7 @@ describe('App 5-layout dispatch and Cyber Arcade shells', () => {
     expect(document.documentElement.getAttribute('data-cb-perf')).toBe('balanced')
 
     const themeSelect = wrapper.get('[data-testid="theme-preset-select"]')
+    expect(themeSelect.element.closest('[role="group"]')?.getAttribute('aria-label')).toBe(t('theme.label'))
     await themeSelect.get('[data-testid="cb-select-trigger"]').trigger('click')
     const lightOpt = themeSelect.findAll('[role="option"]').find((b) => b.text().includes(t('theme.preset.cyberLight')))
     expect(lightOpt).toBeDefined()
@@ -274,11 +275,20 @@ describe('App 5-layout dispatch and Cyber Arcade shells', () => {
     const saved = JSON.parse(localStorage.getItem(QUIZ_THEME_STORAGE_KEY) || '{}') as { theme?: string }
     expect(saved.theme).toBe('cyber-light')
 
+    // Mobile drawer also exposes theme preset switcher below md breakpoint
+    await wrapper.get(`button[aria-label="${t('nav.openMenu')}"]`).trigger('click')
+    const mobileThemeSelect = wrapper.get('[data-testid="mobile-theme-preset-select"]')
+    await mobileThemeSelect.get('[data-testid="cb-select-trigger"]').trigger('click')
+    const creamOpt = mobileThemeSelect.findAll('[role="option"]').find((b) => b.text().includes(t('theme.preset.gbaCream')))
+    expect(creamOpt).toBeDefined()
+    await creamOpt!.trigger('click')
+    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('gba-cream')
+
     wrapper.unmount()
 
     // Remount restores saved preset cleanly
     const remounted = mount(App, { global: { plugins: [router] } })
-    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('cyber-light')
+    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('gba-cream')
     remounted.unmount()
   })
 

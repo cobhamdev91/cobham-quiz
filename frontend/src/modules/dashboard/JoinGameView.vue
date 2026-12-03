@@ -68,7 +68,7 @@ async function handleJoinSubmit(): Promise<void> {
 
     <div class="border-t-2 border-[var(--cb-border-steel)] pt-4">
       <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-ghost min-h-10 w-full text-xs">
-        <Radio class="h-4 w-4 text-[var(--cb-info-solid)]" aria-hidden="true" />
+        <Radio class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
         <span>{{ t('join.openDirectoryBtn') }}</span>
       </RouterLink>
     </div>

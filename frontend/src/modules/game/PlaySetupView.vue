@@ -394,7 +394,7 @@ onMounted(async () => {
     <section v-if="currentDescriptor" class="cb-panel space-y-5 p-5 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--cb-border-steel)] pb-3">
         <div class="flex items-center gap-2">
-          <Sliders class="h-4 w-4 text-[var(--cb-info-solid)]" :stroke-width="2.25" aria-hidden="true" />
+          <Sliders class="h-4 w-4 text-[var(--cb-info-fg)]" :stroke-width="2.25" aria-hidden="true" />
           <h2 class="cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-text)]">
             {{ t('game.setup.customizeTitle') }}
           </h2>

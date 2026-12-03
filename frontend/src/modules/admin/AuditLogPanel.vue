@@ -19,13 +19,15 @@ const adminStore = useAdminStore()
 
     <template v-else>
       <div class="space-y-2.5 md:hidden">
-        <Card v-for="log in adminStore.auditLogs" :key="`mobile-log-${log.id}`" flush class="space-y-1.5 p-3">
-          <div class="flex items-center justify-between gap-2">
-            <Badge variant="info">{{ log.action }}</Badge>
-            <span class="cb-mono text-[11px] text-[var(--cb-muted)]">{{ log.createdAt }}</span>
+        <Card v-for="log in adminStore.auditLogs" :key="`mobile-log-${log.id}`" flush>
+          <div class="space-y-1.5 p-3">
+            <div class="flex items-center justify-between gap-2">
+              <Badge variant="info">{{ log.action }}</Badge>
+              <span class="cb-mono text-[11px] text-[var(--cb-muted)]">{{ log.createdAt }}</span>
+            </div>
+            <p class="text-xs font-bold text-[var(--cb-text)]">{{ log.actorUsername || log.actorEmail || '-' }}</p>
+            <p class="cb-mono truncate text-[11px] text-[var(--cb-dim)]">{{ log.targetId }}</p>
           </div>
-          <p class="text-xs font-bold text-[var(--cb-text)]">{{ log.actorUsername || log.actorEmail || '-' }}</p>
-          <p class="cb-mono truncate text-[11px] text-[var(--cb-dim)]">{{ log.targetId }}</p>
         </Card>
       </div>
 

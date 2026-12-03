@@ -234,7 +234,7 @@ describe('QuizBuilderView', () => {
     await flushPromises()
     expect(publishCalled).toBe(true)
 
-    // Step 8: Delete uses CyberConfirmModal (never window.confirm)
+    // Step 8: Delete uses ConfirmModal (never window.confirm)
     const confirmSpy = vi.spyOn(window, 'confirm')
     await wrapper.find('[data-test="delete-quiz-btn"]').trigger('click')
     expect(confirmSpy).not.toHaveBeenCalled()

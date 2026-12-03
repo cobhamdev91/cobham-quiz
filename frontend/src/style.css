@@ -7,7 +7,10 @@
 @import "@fontsource/noto-sans/700.css";
 
 @import "tailwindcss";
-@import "@cobham/ui-vue/style.css";
+@source "../node_modules/@cobham/ui-vue/dist";
+@import "@cobham/ui-core/core.css" layer(components);
+@import "@cobham/ui-core/kits/pixel.css";
+@import "@cobham/ui-core/perf.css";
 @import "@cobham/ui-vue/tailwind-preset.css";
 @import "./shared/styles/quiz-theme.css";
 

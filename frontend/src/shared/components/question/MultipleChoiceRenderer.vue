@@ -74,13 +74,13 @@ function toggleOption(optionId: string): void {
           name="cursor"
           :size="16"
           data-pixel-cursor="true"
-          class="cb-cursor-blink mt-1 text-[var(--cb-info-solid)]"
+          class="cb-cursor-blink mt-1"
         />
         <span
           class="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center border border-[var(--cb-border-steel)]"
           :class="
             isSelected(opt.id)
-              ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-bg-deep)]'
+              ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-info-solid-fg)]'
               : 'bg-[var(--cb-bg-deep)]'
           "
         >

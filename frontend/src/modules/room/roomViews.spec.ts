@@ -278,7 +278,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     wrapper.unmount()
   })
 
-  it('uses CyberConfirmModal before kicking a member and shows clipboard copy feedback banner cleanly', async () => {
+  it('uses ConfirmModal before kicking a member and shows clipboard copy feedback banner cleanly', async () => {
     const store = useRoomStore()
     store.activeRoom = makeRoomSnapshot()
     const kickSpy = vi.spyOn(store, 'kickMember').mockResolvedValue(undefined)
@@ -301,7 +301,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     expect(writeText).toHaveBeenCalled()
     expect(wrapper.text()).toContain(t('room.lobby.copyJoinUrlSuccess'))
 
-    // Trigger kick -> opens CyberConfirmModal instead of window.confirm
+    // Trigger kick -> opens ConfirmModal instead of window.confirm
     await wrapper.get('[data-test="kick-member-m-2"]').trigger('click')
     await flushPromises()
     expect(confirmSpy).not.toHaveBeenCalled()

@@ -7,7 +7,7 @@ import { useAuthStore } from '@/shared/stores/authStore'
 import { __resetRetroSfxForTests } from '@/shared/audio/useRetroSfx'
 import type { EditorQuestionItem } from '@/shared/types/api'
 
-describe('QuizBuilder CyberModals', () => {
+describe('QuizBuilder Modals', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -167,7 +167,7 @@ describe('QuizBuilder CyberModals', () => {
     wrapper.unmount()
   })
 
-  it('renders Cyber progress HUD inside CyberModal dialog and triggers success/error SFX on evaluation', async () => {
+  it('renders progress HUD inside Modal dialog and triggers success/error SFX on evaluation', async () => {
     const authStore = useAuthStore()
     authStore.accessToken = 'creator-jwt'
 

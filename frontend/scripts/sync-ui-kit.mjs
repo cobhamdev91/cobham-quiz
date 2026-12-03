@@ -44,6 +44,9 @@ function sha256Buffer(buf) {
 /**
  * Verifies vendored tarballs against vendor/cobham-ui-kit.lock.json completely offline,
  * and ensures installed node_modules/@cobham/ui-* manifests match the locked version.
+ *
+ * @param frontendRoot Path to the frontend package root directory.
+ * @returns Parsed lock manifest object from vendor/cobham-ui-kit.lock.json.
  */
 export function verifyVendored(frontendRoot = DEFAULT_FRONTEND_ROOT) {
   const vendorDir = path.join(frontendRoot, 'vendor')
@@ -95,6 +98,10 @@ export function verifyVendored(frontendRoot = DEFAULT_FRONTEND_ROOT) {
 
 /**
  * Syncs release tarballs from a local cobham-ui-kit repository after verifying SHA256SUMS.
+ *
+ * @param sourceRepo Path to the local cobham-ui-kit repository containing release/ artifacts.
+ * @param frontendRoot Path to the frontend package root directory.
+ * @returns Updated lock manifest object written to vendor/cobham-ui-kit.lock.json.
  */
 export function syncFromSource(sourceRepo, frontendRoot = DEFAULT_FRONTEND_ROOT) {
   const releaseDir = path.join(sourceRepo, 'release')

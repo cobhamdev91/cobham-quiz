@@ -34,37 +34,39 @@ const emit = defineEmits<{
         </Button>
       </div>
 
-      <Card v-for="left in leftItems" :key="left.id" flush class="space-y-2 p-2.5">
-        <div class="flex items-center gap-2">
-          <input
-            :value="left.text"
-            type="text"
-            class="cb-input min-w-0 flex-1"
-            @input="emit('updateLeftText', left.id, ($event.target as HTMLInputElement).value)"
-          />
-          <Button
-            :data-test="`remove-left-item-${left.id}`"
-            variant="danger"
-            size="xs"
-            :disabled="leftItems.length <= 1"
-            :aria-label="t('builder.removeOptionBtn')"
-            class="min-h-9 min-w-9 shrink-0 px-2"
-            @click="emit('removeLeft', left.id)"
-          >
-            <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-        </div>
-        <div class="flex items-center gap-2 text-xs">
-          <span class="shrink-0 font-semibold text-[var(--cb-muted)]">{{ t('builder.correctRightLabel') }}</span>
-          <select
-            :value="pairs[left.id]"
-            class="cb-select min-w-0 flex-1 text-xs"
-            @change="emit('updatePair', left.id, ($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="r in rightItems" :key="r.id" :value="r.id">
-              {{ r.id }} · {{ r.text }}
-            </option>
-          </select>
+      <Card v-for="left in leftItems" :key="left.id" flush>
+        <div class="space-y-2 p-2.5">
+          <div class="flex items-center gap-2">
+            <input
+              :value="left.text"
+              type="text"
+              class="cb-input min-w-0 flex-1"
+              @input="emit('updateLeftText', left.id, ($event.target as HTMLInputElement).value)"
+            />
+            <Button
+              :data-test="`remove-left-item-${left.id}`"
+              variant="danger"
+              size="xs"
+              :disabled="leftItems.length <= 1"
+              :aria-label="t('builder.removeOptionBtn')"
+              class="min-h-9 min-w-9 shrink-0 px-2"
+              @click="emit('removeLeft', left.id)"
+            >
+              <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="shrink-0 font-semibold text-[var(--cb-muted)]">{{ t('builder.correctRightLabel') }}</span>
+            <select
+              :value="pairs[left.id]"
+              class="cb-select min-w-0 flex-1 text-xs"
+              @change="emit('updatePair', left.id, ($event.target as HTMLSelectElement).value)"
+            >
+              <option v-for="r in rightItems" :key="r.id" :value="r.id">
+                {{ r.id }} · {{ r.text }}
+              </option>
+            </select>
+          </div>
         </div>
       </Card>
     </div>

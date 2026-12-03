@@ -34,11 +34,11 @@ const canPracticeWrong = computed(() => {
 const rankBadgeClass = computed(() => {
   switch (detail.value?.summary.rank) {
     case 'S':
-      return 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-solid)] text-[var(--cb-bg-deep)]'
+      return 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-solid)] text-[var(--cb-warn-solid-fg)]'
     case 'A':
-      return 'border-[var(--cb-primary-border)] bg-[var(--cb-primary-solid)] text-[var(--cb-bg-deep)]'
+      return 'border-[var(--cb-primary-border)] bg-[var(--cb-primary-solid)] text-[var(--cb-primary-solid-fg)]'
     case 'B':
-      return 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-bg-deep)]'
+      return 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-info-solid-fg)]'
     case 'C':
       return 'border-[var(--cb-border-hi)] bg-[var(--cb-bg-header)] text-[var(--cb-text)]'
     default:

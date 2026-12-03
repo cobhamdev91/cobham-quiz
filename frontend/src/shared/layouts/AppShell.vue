@@ -22,7 +22,7 @@ import {
 import { Badge, Button, Input, PixelIcon, Select, THEME_CTX_KEY } from '@cobham/ui-vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { buildRoomPath, ROUTE_PATHS } from '@/shared/constants/routes'
-import { QUIZ_THEME_OPTIONS } from '@/shared/constants/theme'
+import { getThemePresetLabelKey, QUIZ_THEME_OPTIONS } from '@/shared/constants/theme'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
@@ -51,7 +51,7 @@ const roleBadgeVariant = computed<'warn' | 'info' | 'neutral' | 'primary'>(() =>
 const themeOptions = computed(() =>
   QUIZ_THEME_OPTIONS.map((opt) => ({
     value: opt.value,
-    label: t(opt.labelKey),
+    label: t(getThemePresetLabelKey(opt.value)),
   })),
 )
 
@@ -140,15 +140,16 @@ async function handleLogout(): Promise<void> {
           </Button>
         </form>
 
-        <Select
-          v-if="themeCtx"
-          data-testid="theme-preset-select"
-          :model-value="themeCtx.state.value.theme"
-          :options="themeOptions"
-          :aria-label="t('theme.label')"
-          class="hidden w-36 lg:inline-block"
-          @update:model-value="(val) => themeCtx?.setTheme(val)"
-        />
+        <div v-if="themeCtx" role="group" :aria-label="t('theme.label')" class="hidden md:block">
+          <Select
+            data-testid="theme-preset-select"
+            :model-value="themeCtx.state.value.theme"
+            :options="themeOptions"
+            :title="t('theme.label')"
+            class="w-36"
+            @update:model-value="(val) => themeCtx?.setTheme(val)"
+          />
+        </div>
 
         <Button
           data-testid="sfx-toggle"
@@ -225,6 +226,17 @@ async function handleLogout(): Promise<void> {
           <span>{{ t('nav.admin') }}</span>
         </RouterLink>
       </nav>
+
+      <div v-if="themeCtx" class="mt-4 border-t-2 border-[var(--cb-border-steel)] pt-3">
+        <p class="mb-1.5 text-xs font-bold text-[var(--cb-muted)]">{{ t('theme.label') }}</p>
+        <Select
+          data-testid="mobile-theme-preset-select"
+          :model-value="themeCtx.state.value.theme"
+          :options="themeOptions"
+          class="w-full"
+          @update:model-value="(val) => themeCtx?.setTheme(val)"
+        />
+      </div>
     </div>
 
     <div class="flex min-h-0 flex-1 md:overflow-hidden">

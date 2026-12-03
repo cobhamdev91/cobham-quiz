@@ -114,7 +114,7 @@ function clearPair(leftId: string): void {
                 v-if="activeLeftId === left.id"
                 name="cursor"
                 :size="16"
-                class="cb-cursor-blink text-[var(--cb-info-solid)]"
+                class="cb-cursor-blink"
               />
               <Badge variant="neutral" class="px-1.5">{{ leftIdx + 1 }}</Badge>
               <span>{{ left.text }}</span>

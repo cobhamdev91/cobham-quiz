@@ -204,8 +204,10 @@ describe('AdminDashboardView', () => {
     await flushPromises()
     expect(calls.some((c) => c.url.includes('/api/v1/admin/users') && c.url.includes('role=player'))).toBe(true)
 
-    // Create user via modal
+    // Create user via modal (Modal must NOT be trapped inside .cb-panel CSS containment)
     await wrapper.get('[data-testid="open-create-user"]').trigger('click')
+    const createModalDialog = wrapper.get('[role="dialog"]')
+    expect(createModalDialog.element.closest('.cb-panel')).toBeNull()
     await wrapper.get('[data-testid="create-user-email"]').setValue('creator@cobham.local')
     await wrapper.get('[data-testid="create-user-username"]').setValue('creator1')
     await wrapper.get('[data-testid="create-user-password"]').setValue('Password123!')
@@ -275,11 +277,19 @@ describe('AdminDashboardView', () => {
       }),
     )
 
-    const wrapper = mount(AdminDashboardView)
+    const wrapper = mount(AdminDashboardView, {
+      attachTo: document.body,
+      global: { stubs: { Teleport: { template: '<div><slot /></div>' } } },
+    })
     await flushPromises()
 
     await wrapper.get('[data-testid="tab-categories"]').trigger('click')
     await flushPromises()
+
+    await wrapper.get('td .cb-btn-danger').trigger('click')
+    const catDeleteDialog = wrapper.get('[role="dialog"]')
+    expect(catDeleteDialog.element.closest('.cb-panel')).toBeNull()
+    await wrapper.get('[data-testid="cb-confirm-cancel"]').trigger('click')
 
     await wrapper.get('[data-testid="edit-category-cat-1"]').trigger('click')
     await wrapper.get('[data-testid="edit-category-name-cat-1"]').setValue('Học tập & Nghiên cứu')
@@ -295,7 +305,7 @@ describe('AdminDashboardView', () => {
     expect(wrapper.find('[data-testid="mobile-edit-category-cat-1"]').exists()).toBe(true)
   })
 
-  it('applies .cb-tab-active on selected tabs with SFX and keeps reset-password inline (.cb-panel-muted) while create-user uses CyberModal (.cb-dialog)', async () => {
+  it('applies .cb-tab-active on selected tabs with SFX and keeps reset-password inline (.cb-panel-recessed) while create-user uses Modal (.cb-dialog)', async () => {
     const oscStarts = vi.fn()
     class MockAudioContext {
       state: AudioContextState = 'running'

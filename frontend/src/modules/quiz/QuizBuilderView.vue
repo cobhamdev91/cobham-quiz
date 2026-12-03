@@ -261,7 +261,7 @@ onMounted(() => {
           class="min-h-10 text-xs"
           @click="showImportExportModal = true; playNav()"
         >
-          <FileJson class="h-4 w-4 text-[var(--cb-info-solid)]" aria-hidden="true" />
+          <FileJson class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.importExportBtn') }}</span>
         </Button>
 
@@ -273,7 +273,7 @@ onMounted(() => {
           class="min-h-10 text-xs"
           @click="showPreviewModal = true; playNav()"
         >
-          <Eye class="h-4 w-4 text-[var(--cb-info-solid)]" aria-hidden="true" />
+          <Eye class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.previewBtn') }}</span>
         </Button>
 

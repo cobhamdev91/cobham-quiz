@@ -347,7 +347,7 @@ onBeforeUnmount(() => {
     <div v-if="isTeamCoop" class="cb-panel space-y-4 p-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="flex items-center gap-2 text-lg font-extrabold text-[var(--cb-text)]">
-          <Users class="h-5 w-5 text-[var(--cb-info-solid)]" :stroke-width="2.25" aria-hidden="true" />
+          <Users class="h-5 w-5 text-[var(--cb-info-fg)]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('room.lobby.teamsTitle') }}</span>
         </h2>
 

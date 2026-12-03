@@ -749,7 +749,7 @@ describe('Game UI Components & Views (Cyber Arcade Grid)', () => {
     expect(putSpy).toHaveBeenCalledWith('/sessions/sess-fs/drafts', { sessionQuestionId: 'sq1', submission: { value: true } }, undefined)
     expect(wrapper.text()).toContain('Question 2?')
 
-    // Open Finish CyberConfirmModal & confirm
+    // Open Finish ConfirmModal & confirm
     await wrapper.get('[data-test="game-finish-btn"]').trigger('click')
     await flushPromises()
     await wrapper.get('[data-testid="cb-confirm-ok"]').trigger('click')

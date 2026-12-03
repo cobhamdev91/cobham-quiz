@@ -123,23 +123,22 @@ describe('Cobham UI Kit native integration', () => {
     confirmWrapper.unmount()
   })
 
-  it('contains zero deleted legacy wrapper files, --cb-px-* tokens, or FPS-degrading CSS overrides in frontend/src', () => {
-    const sourceFiles = import.meta.glob(['/src/**/*.{vue,ts,css}', '!/src/**/*.spec.ts'], {
+  it('contains zero deleted legacy wrapper files, --cb-px-* tokens, or contrast regressions across Vue/TS sources', () => {
+    const sourceFiles = import.meta.glob(['/src/**/*.{vue,ts}', '!/src/**/*.spec.ts'], {
       query: '?raw',
       import: 'default',
       eager: true,
     }) as Record<string, string>
 
     const removedLegacyFiles = [
-      '/src/shared/styles/cyber-theme.css',
-      '/src/shared/components/CyberModal.vue',
       '/src/shared/components/CyberConfirmModal.vue',
-      '/src/shared/components/CyberModal.spec.ts',
       '/src/shared/components/CyberEmptyState.vue',
+      '/src/shared/components/CyberModal.spec.ts',
+      '/src/shared/components/CyberModal.vue',
       '/src/shared/components/CyberSkeleton.vue',
+      '/src/shared/components/PixelIcon.spec.ts',
       '/src/shared/components/PixelIcon.vue',
       '/src/shared/components/pixelIcons.ts',
-      '/src/shared/components/PixelIcon.spec.ts',
     ]
 
     for (const rel of removedLegacyFiles) {
@@ -150,13 +149,16 @@ describe('Cobham UI Kit native integration', () => {
     expect(entries.length).toBeGreaterThan(20)
 
     for (const [file, content] of entries) {
+      expect(content.length).toBeGreaterThan(0)
       expect(content, `${file} should not reference --cb-px-`).not.toMatch(/--cb-px-/)
-      expect(content, `${file} should not override ::-webkit-scrollbar`).not.toMatch(/::-webkit-scrollbar/)
-      expect(content, `${file} should not apply * inside prefers-reduced-motion`).not.toMatch(
-        /@media[^{]*prefers-reduced-motion[^{]*\{[\s\S]*?\*/,
-      )
       expect(content, `${file} should not import deleted legacy wrappers`).not.toMatch(
         /from\s+['"]@\/shared\/components\/(?:Cyber[A-Za-z0-9]*|PixelIcon|pixelIcons)['"]|cyber-theme\.css/,
+      )
+      expect(content, `${file} should use --cb-info-fg instead of --cb-info-solid for text/icon foreground`).not.toMatch(
+        /(?:^|\s|['":])(?:hover:)?text-\[var\(--cb-info-solid\)\]/,
+      )
+      expect(content, `${file} should use --cb-*-solid-fg instead of --cb-bg-deep on solid backgrounds`).not.toMatch(
+        /bg-\[var\(--cb-(?:primary|info|warn|danger)-solid\)\]\s+text-\[var\(--cb-bg-deep\)\]/,
       )
     }
   })

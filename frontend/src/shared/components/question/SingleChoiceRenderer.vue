@@ -63,13 +63,13 @@ function selectOption(optionId: string): void {
           name="cursor"
           :size="16"
           data-pixel-cursor="true"
-          class="cb-cursor-blink mt-1 text-[var(--cb-info-solid)]"
+          class="cb-cursor-blink mt-1"
         />
         <span
           class="cb-mono mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center border border-[var(--cb-border-steel)] text-xs font-extrabold uppercase"
           :class="
             selectedId === opt.id
-              ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-bg-deep)]'
+              ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-info-solid-fg)]'
               : 'bg-[var(--cb-bg-header)] text-[var(--cb-muted)]'
           "
         >
@@ -86,7 +86,7 @@ function selectOption(optionId: string): void {
         </div>
         <CheckCircle2
           v-if="selectedId === opt.id"
-          class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-info-solid)]"
+          class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-info-fg)]"
           :stroke-width="2.25"
           aria-hidden="true"
         />

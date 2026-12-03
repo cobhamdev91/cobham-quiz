@@ -46,7 +46,7 @@ const { percentRemaining, isWarning, isDanger, formattedTime } = useCountdownClo
   <div v-if="deadlineAt || paused" class="space-y-1.5">
     <div class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-[var(--cb-muted)]">
       <span class="inline-flex items-center gap-1.5">
-        <Clock class="h-3.5 w-3.5 text-[var(--cb-info-solid)]" :stroke-width="2.25" aria-hidden="true" />
+        <Clock class="h-3.5 w-3.5 text-[var(--cb-info-fg)]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ paused ? t('game.hud.pausedLabel') : label }}</span>
       </span>
       <span

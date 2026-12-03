@@ -57,9 +57,13 @@ function choose(value: boolean): void {
           name="cursor"
           :size="16"
           data-pixel-cursor="true"
-          class="text-[var(--cb-primary-fg)]"
         />
-        <CheckCircle2 class="h-4 w-4 text-[var(--cb-primary-fg)]" :stroke-width="2.25" aria-hidden="true" />
+        <CheckCircle2
+          class="h-4 w-4"
+          :class="selectedValue === true ? 'text-[var(--cb-primary-solid-fg)]' : 'text-[var(--cb-primary-fg)]'"
+          :stroke-width="2.25"
+          aria-hidden="true"
+        />
         <span>{{ t('question.renderer.trueLabel') }}</span>
       </Button>
 
@@ -77,9 +81,13 @@ function choose(value: boolean): void {
           name="cursor"
           :size="16"
           data-pixel-cursor="true"
-          class="text-[var(--cb-danger-fg)]"
         />
-        <XCircle class="h-4 w-4 text-[var(--cb-danger-fg)]" :stroke-width="2.25" aria-hidden="true" />
+        <XCircle
+          class="h-4 w-4"
+          :class="selectedValue === false ? 'text-[var(--cb-danger-solid-fg)]' : 'text-[var(--cb-danger-fg)]'"
+          :stroke-width="2.25"
+          aria-hidden="true"
+        />
         <span>{{ t('question.renderer.falseLabel') }}</span>
       </Button>
     </div>

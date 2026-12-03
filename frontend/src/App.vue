@@ -22,6 +22,8 @@ const route = useRoute()
 const authStore = useAuthStore()
 const systemStore = useSystemStore()
 
+// Pre-resolve stored preset before mounting CobhamUiProvider because it prioritizes
+// an explicit defaultTheme prop over persisted localStorage state.
 const initialThemeState = resolveThemeState(undefined, {
   storageKey: QUIZ_THEME_STORAGE_KEY,
   defaultKit: QUIZ_DEFAULT_KIT,

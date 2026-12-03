@@ -91,7 +91,7 @@ describe('Explore, QuizDetail, Library, JoinGame, and NotFound views', () => {
     expect(cards[0]!.text()).toContain('An toàn mạng')
 
     await wrapper.get('[data-testid="view-list-btn"]').trigger('click')
-    expect(cards[0]!.classes()).toContain('sm:flex-row')
+    expect(cards[0]!.find('.sm\\:flex-row').exists()).toBe(true)
   })
 
   it('QuizDetailView renders sanitized preview questions and blocks solo CTA when guest is locked to a room', async () => {
@@ -140,7 +140,7 @@ describe('Explore, QuizDetail, Library, JoinGame, and NotFound views', () => {
     expect(wrapper.text()).toContain(t('quizDetail.guestSoloBlocked'))
   })
 
-  it('LibraryView loads mine=true, filters status tabs, and deletes quiz via CyberConfirmModal without window.confirm', async () => {
+  it('LibraryView loads mine=true, filters status tabs, and deletes quiz via ConfirmModal without window.confirm', async () => {
     const authStore = useAuthStore()
     authStore.initialized = true
     authStore.accessToken = 'creator-jwt'

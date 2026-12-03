@@ -183,60 +183,61 @@ async function handleJoin(codeOverride?: string): Promise<void> {
             v-for="item in roomStore.directory.items"
             :key="item.id"
             flush
-            class="flex flex-col justify-between p-4"
           >
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <span class="cb-panel-recessed cb-mono px-2.5 py-0.5 text-base font-extrabold tracking-widest text-[var(--cb-info-fg)]">
-                  {{ item.code }}
-                </span>
-                <Badge :variant="item.status === 'waiting' ? 'primary' : 'warn'">
-                  {{ t(`room.status.${item.status}`) }}
-                </Badge>
-              </div>
-
-              <div>
-                <h3 class="text-base font-extrabold text-[var(--cb-text)]">{{ item.quizTitle }}</h3>
-                <p class="mt-0.5 text-xs text-[var(--cb-muted)]">
-                  {{ t('room.directory.hostName', { name: item.hostName }) }} · {{ t(`room.mode.${item.mode}`) }}
-                </p>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-1.5">
-                <Badge :variant="item.networkMode === 'public' ? 'warn' : 'primary'">
-                  <Globe v-if="item.networkMode === 'public'" class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
-                  <Wifi v-else class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
-                  <span>
-                    {{
-                      item.networkMode === 'public'
-                        ? t('room.network.wanEnabledBadge')
-                        : t('room.network.lanOnlyBadge')
-                    }}
+            <div class="flex h-full flex-col justify-between p-4">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="cb-panel-recessed cb-mono px-2.5 py-0.5 text-base font-extrabold tracking-widest text-[var(--cb-info-fg)]">
+                    {{ item.code }}
                   </span>
-                </Badge>
-                <Badge variant="neutral" class="cb-mono">
-                  <Users class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
-                  <span>{{ t('room.directory.playersCount', { count: item.memberCount, max: item.maxPlayers }) }}</span>
-                </Badge>
-                <Badge v-if="item.hasPasscode" variant="warn">
-                  <Lock class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
-                  <span>{{ t('room.directory.passcodeProtected') }}</span>
-                </Badge>
-                <Badge v-if="item.allowLateJoin" variant="info">
-                  {{ t('room.directory.lateJoinAllowed') }}
-                </Badge>
-              </div>
-            </div>
+                  <Badge :variant="item.status === 'waiting' ? 'primary' : 'warn'">
+                    {{ t(`room.status.${item.status}`) }}
+                  </Badge>
+                </div>
 
-            <div class="mt-4 border-t-2 border-[var(--cb-border-steel)] pt-3">
-              <Button
-                variant="primary"
-                block
-                class="min-h-11"
-                @click="item.hasPasscode ? (joinCode = item.code) : handleJoin(item.code)"
-              >
-                {{ t('room.directory.joinSubmit') }}
-              </Button>
+                <div>
+                  <h3 class="text-base font-extrabold text-[var(--cb-text)]">{{ item.quizTitle }}</h3>
+                  <p class="mt-0.5 text-xs text-[var(--cb-muted)]">
+                    {{ t('room.directory.hostName', { name: item.hostName }) }} · {{ t(`room.mode.${item.mode}`) }}
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <Badge :variant="item.networkMode === 'public' ? 'warn' : 'primary'">
+                    <Globe v-if="item.networkMode === 'public'" class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
+                    <Wifi v-else class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
+                    <span>
+                      {{
+                        item.networkMode === 'public'
+                          ? t('room.network.wanEnabledBadge')
+                          : t('room.network.lanOnlyBadge')
+                      }}
+                    </span>
+                  </Badge>
+                  <Badge variant="neutral" class="cb-mono">
+                    <Users class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
+                    <span>{{ t('room.directory.playersCount', { count: item.memberCount, max: item.maxPlayers }) }}</span>
+                  </Badge>
+                  <Badge v-if="item.hasPasscode" variant="warn">
+                    <Lock class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
+                    <span>{{ t('room.directory.passcodeProtected') }}</span>
+                  </Badge>
+                  <Badge v-if="item.allowLateJoin" variant="info">
+                    {{ t('room.directory.lateJoinAllowed') }}
+                  </Badge>
+                </div>
+              </div>
+
+              <div class="mt-4 border-t-2 border-[var(--cb-border-steel)] pt-3">
+                <Button
+                  variant="primary"
+                  block
+                  class="min-h-11"
+                  @click="item.hasPasscode ? (joinCode = item.code) : handleJoin(item.code)"
+                >
+                  {{ t('room.directory.joinSubmit') }}
+                </Button>
+              </div>
             </div>
           </Card>
         </div>

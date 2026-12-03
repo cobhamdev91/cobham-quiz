@@ -85,12 +85,12 @@ function removeMedia(idx: number): void {
   <div class="cb-panel-recessed space-y-3 border-dashed p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--cb-muted)]">
-        <ImagePlus class="h-4 w-4 text-[var(--cb-info-solid)]" aria-hidden="true" />
+        <ImagePlus class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
         <span>{{ t('builder.mediaUploadLabel') }}</span>
       </span>
 
       <label class="cb-btn cb-btn-secondary min-h-9 cursor-pointer px-3 text-xs">
-        <Upload class="h-3.5 w-3.5 text-[var(--cb-info-solid)]" aria-hidden="true" />
+        <Upload class="h-3.5 w-3.5 text-[var(--cb-info-fg)]" aria-hidden="true" />
         <span>{{ uploading ? t('builder.mediaUploading') : t('builder.mediaUploadBtn') }}</span>
         <input
           ref="fileInput"

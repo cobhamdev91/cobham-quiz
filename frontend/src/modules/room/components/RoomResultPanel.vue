@@ -124,7 +124,7 @@ async function handlePlayAgain(): Promise<void> {
               class="cb-mono flex h-8 w-8 shrink-0 items-center justify-center border-2 text-sm font-extrabold"
               :class="
                 row.rank === 1
-                  ? 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-solid)] text-[var(--cb-bg-deep)]'
+                  ? 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-solid)] text-[var(--cb-warn-solid-fg)]'
                   : 'border-[var(--cb-info-border)] bg-[var(--cb-bg-header)] text-[var(--cb-info-fg)]'
               "
             >
