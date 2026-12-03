@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ProgressBar } from '@cobham/ui-vue'
 import { Clock } from 'lucide-vue-next'
 import { useCountdownClock } from '@/shared/composables/useCountdownClock'
 import { t } from '@/shared/i18n/vi'
@@ -43,42 +44,30 @@ const { percentRemaining, isWarning, isDanger, formattedTime } = useCountdownClo
 
 <template>
   <div v-if="deadlineAt || paused" class="space-y-1.5">
-    <div class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-[var(--cb-px-muted)]">
+    <div class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-[var(--cb-muted)]">
       <span class="inline-flex items-center gap-1.5">
-        <Clock class="h-3.5 w-3.5 text-[var(--cb-px-cyan)]" :stroke-width="2.25" aria-hidden="true" />
+        <Clock class="h-3.5 w-3.5 text-[var(--cb-info-fg)]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ paused ? t('game.hud.pausedLabel') : label }}</span>
       </span>
       <span
         data-test="timer-display"
-        class="cb-hud text-sm font-extrabold"
+        class="cb-mono text-sm font-extrabold"
         :class="
           isDanger
-            ? 'text-[var(--cb-px-crimson)]'
+            ? 'text-[var(--cb-danger-fg)]'
             : isWarning
-              ? 'text-[var(--cb-px-amber)]'
-              : 'text-[var(--cb-px-emerald)]'
+              ? 'text-[var(--cb-warn-fg)]'
+              : 'text-[var(--cb-primary-fg)]'
         "
       >
         {{ formattedTime }}
       </span>
     </div>
-    <div
-      role="progressbar"
-      aria-valuemin="0"
-      aria-valuemax="100"
-      :aria-valuenow="percentRemaining"
-      :aria-label="label"
-      class="cb-progress-track"
-    >
-      <div
-        class="cb-progress-fill"
-        :class="{
-          'cb-progress-fill-danger': isDanger,
-          'cb-progress-fill-warn': isWarning,
-        }"
-        :style="{ width: `${percentRemaining}%` }"
-      />
-    </div>
+    <ProgressBar
+      :value="percentRemaining"
+      :tone="isDanger ? 'danger' : isWarning ? 'warn' : 'primary'"
+      :label="label"
+    />
   </div>
 </template>
 

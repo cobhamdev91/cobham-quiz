@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { RotateCcw, ShieldAlert, Trophy } from 'lucide-vue-next'
+import { Alert, Badge, Button } from '@cobham/ui-vue'
+import { RotateCcw, Trophy } from 'lucide-vue-next'
 import AnswerRevealBox from '@/shared/components/game/AnswerRevealBox.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { ROUTE_PATHS } from '@/shared/constants/routes'
@@ -47,31 +48,31 @@ async function handlePlayAgain(): Promise<void> {
       <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3.5">
           <span
-            class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-amber)] bg-[var(--cb-px-bg-header)] text-[var(--cb-px-amber)] shadow-[2px_2px_0_var(--cb-px-border-lo)]"
+            class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-warn-border)] bg-[var(--cb-bg-header)] text-[var(--cb-warn-fg)] shadow-[2px_2px_0_var(--cb-border-lo)]"
           >
             <Trophy class="h-6 w-6" :stroke-width="2.25" aria-hidden="true" />
           </span>
           <div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-3xl">
+            <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-3xl">
               {{ t('room.result.title') }}
             </h1>
-            <p class="mt-0.5 text-sm text-[var(--cb-px-muted)]">
+            <p class="mt-0.5 text-sm text-[var(--cb-muted)]">
               {{ result.quizTitle }} · {{ t(`room.mode.${result.mode}`) }}
             </p>
           </div>
         </div>
 
         <div class="flex flex-wrap gap-2">
-          <button
+          <Button
             v-if="isHost"
-            type="button"
+            variant="warn"
             :disabled="resetting"
-            class="cb-btn cb-btn-amber min-h-11"
+            class="min-h-11"
             @click="handlePlayAgain"
           >
             <RotateCcw class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('room.result.playAgainInRoom') }}</span>
-          </button>
+          </Button>
           <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-secondary min-h-11" @click="playNav">
             {{ t('room.result.backToDirectory') }}
           </RouterLink>
@@ -81,63 +82,62 @@ async function handlePlayAgain(): Promise<void> {
         </div>
       </div>
 
-      <div v-if="forfeitName" class="cb-alert-warn flex items-center gap-2 p-3 text-sm font-bold">
-        <ShieldAlert class="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span>{{ t('room.result.forfeitBanner', { name: forfeitName }) }}</span>
-      </div>
+      <Alert v-if="forfeitName" tone="warn" class="text-sm font-bold">
+        {{ t('room.result.forfeitBanner', { name: forfeitName }) }}
+      </Alert>
 
       <div
         v-if="topTeam"
-        class="cb-panel-muted p-4"
-        :style="{ borderLeftWidth: '8px', borderLeftColor: topTeam.color || 'var(--cb-px-cyan)' }"
+        class="cb-panel-recessed p-4"
+        :style="{ borderLeftWidth: '8px', borderLeftColor: topTeam.color || 'var(--cb-info-solid)' }"
       >
-        <p class="text-xl font-extrabold text-[var(--cb-px-text)]">
+        <p class="text-xl font-extrabold text-[var(--cb-text)]">
           {{ t('room.result.teamWinnerTitle', { name: translateTeamName(topTeam.name), score: topTeam.score }) }}
         </p>
-        <span
+        <Badge
           v-if="result.coopTargetMet !== undefined"
-          class="cb-badge mt-2"
-          :class="result.coopTargetMet ? 'cb-badge-emerald' : 'cb-badge-crimson'"
+          :variant="result.coopTargetMet ? 'primary' : 'danger'"
+          class="mt-2"
         >
           {{ result.coopTargetMet ? t('room.result.coopMet') : t('room.result.coopMissed') }}
-        </span>
+        </Badge>
       </div>
     </div>
 
     <div class="cb-panel p-5">
-      <h2 class="mb-4 cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+      <h2 class="mb-4 cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-info-fg)]">
         {{ t('room.arena.leaderboardTitle') }}
       </h2>
-      <div class="max-h-96 space-y-2 overflow-y-auto pr-1">
+      <div class="cb-scroll max-h-96 space-y-2 overflow-y-auto pr-1">
         <div
           v-for="row in result.rankings"
           :key="row.memberId"
           class="flex items-center justify-between gap-3 border-2 p-3"
           :class="
             row.rank === 1
-              ? 'border-[var(--cb-px-amber)] bg-[var(--cb-px-bg-active)] shadow-[3px_3px_0_var(--cb-px-border-lo)]'
-              : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-muted)]'
+              ? 'border-[var(--cb-warn-border)] bg-[var(--cb-bg-active)] shadow-[3px_3px_0_var(--cb-border-lo)]'
+              : 'border-[var(--cb-border-steel)] bg-[var(--cb-bg-deep)]'
           "
         >
           <div class="flex min-w-0 items-center gap-3">
             <span
-              class="cb-hud flex h-8 w-8 shrink-0 items-center justify-center border-2 text-sm font-extrabold"
+              class="cb-mono flex h-8 w-8 shrink-0 items-center justify-center border-2 text-sm font-extrabold"
               :class="
                 row.rank === 1
-                  ? 'border-[var(--cb-px-amber)] bg-[var(--cb-px-amber)] text-[var(--cb-px-bg-deep)]'
-                  : 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-header)] text-[var(--cb-px-cyan)]'
+                  ? 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-solid)] text-[var(--cb-warn-solid-fg)]'
+                  : 'border-[var(--cb-info-border)] bg-[var(--cb-bg-header)] text-[var(--cb-info-fg)]'
               "
             >
               #{{ row.rank }}
             </span>
             <div class="min-w-0">
-              <p class="truncate font-bold text-[var(--cb-px-text)]">{{ row.displayName }}</p>
-              <p class="text-xs text-[var(--cb-px-muted)]">
+              <p class="truncate font-bold text-[var(--cb-text)]">{{ row.displayName }}</p>
+              <p class="text-xs text-[var(--cb-muted)]">
                 {{ t('room.result.answersSummary', { correct: row.correctCount, answered: row.answeredCount, ms: row.totalLatencyMs }) }}
               </p>
             </div>
           </div>
-          <span class="cb-hud shrink-0 text-xl font-extrabold text-[var(--cb-px-amber)]">
+          <span class="cb-mono shrink-0 text-xl font-extrabold text-[var(--cb-warn-fg)]">
             {{ row.score }}
           </span>
         </div>
@@ -145,17 +145,17 @@ async function handlePlayAgain(): Promise<void> {
     </div>
 
     <div class="cb-panel space-y-4 p-5">
-      <h2 class="cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-text)]">
+      <h2 class="cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-text)]">
         {{ t('game.result.reviewsTitle', { count: result.questionReviews.length }) }}
       </h2>
 
-      <div class="max-h-[640px] space-y-3 overflow-y-auto pr-1">
+      <div class="cb-scroll max-h-[640px] space-y-3 overflow-y-auto pr-1">
         <div
           v-for="(item, idx) in result.questionReviews"
           :key="item.questionId"
-          class="cb-panel-muted space-y-2.5 p-4"
+          class="cb-panel-recessed space-y-2.5 p-4"
         >
-          <p class="text-sm font-bold text-[var(--cb-px-text)]">
+          <p class="text-sm font-bold text-[var(--cb-text)]">
             #{{ idx + 1 }} · {{ extractQuestionPrompt(item.content) }}
           </p>
           <AnswerRevealBox
@@ -165,7 +165,7 @@ async function handlePlayAgain(): Promise<void> {
           />
           <p
             v-if="item.explanation"
-            class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-panel)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
+            class="border-l-2 border-[var(--cb-info-border)] bg-[var(--cb-bg-panel)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-text)]"
           >
             {{ item.explanation }}
           </p>

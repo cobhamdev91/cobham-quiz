@@ -76,7 +76,7 @@ function handleSubmit(): void {
       <div class="min-w-0 space-y-5 xl:col-span-8">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="min-w-0">
-            <label for="q-type" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="q-type" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('builder.questionTypeLabel') }}
             </label>
             <select
@@ -93,7 +93,7 @@ function handleSubmit(): void {
           </div>
 
           <div class="min-w-0">
-            <label for="q-topic" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="q-topic" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('builder.questionTopicLabel') }}
             </label>
             <select id="q-topic" v-model="draft.topicId" :disabled="disabled" class="cb-select">
@@ -104,7 +104,7 @@ function handleSubmit(): void {
         </div>
 
         <div v-if="draft.type === 'fill_blank'" class="space-y-1.5">
-          <label for="q-template" class="block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="q-template" class="block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('builder.questionTemplateLabel') }}
           </label>
           <textarea
@@ -115,11 +115,11 @@ function handleSubmit(): void {
             :disabled="disabled"
             class="cb-textarea"
           />
-          <p class="text-xs font-medium text-[var(--cb-px-dim)]">{{ t('builder.questionTemplateHint') }}</p>
+          <p class="text-xs font-medium text-[var(--cb-dim)]">{{ t('builder.questionTemplateHint') }}</p>
         </div>
 
         <div v-else class="space-y-1.5">
-          <label for="q-stem" class="block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="q-stem" class="block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('builder.questionTextLabel') }}
           </label>
           <textarea
@@ -193,7 +193,7 @@ function handleSubmit(): void {
 
       <div
         data-testid="builder-settings-panel"
-        class="min-w-0 xl:sticky xl:top-0 xl:col-span-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:border-l-2 xl:border-[var(--cb-px-border-steel)] xl:pl-5 xl:pr-1"
+        class="cb-scroll min-w-0 xl:sticky xl:top-0 xl:col-span-4 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:border-l-2 xl:border-[var(--cb-border-steel)] xl:pl-5 xl:pr-1"
       >
         <QuestionSettingsPanel
           :question-id="draft.questionId"

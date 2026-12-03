@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0",
+  "sourceCommit": "7cd2d1566dc4e2671d5e7da74ba1e4fb50a58259",
+  "artifacts": {
+    "coreTarball": {
+      "file": "packages/cobham-ui-core-0.1.0.tgz",
+      "sha256": "d66c9eddaaab057ebdcbbfd4c3f2927c96600baa72bbc87ac93877ffbe339e72",
+      "byteLength": 161507
+    },
+    "vueTarball": {
+      "file": "packages/cobham-ui-vue-0.1.0.tgz",
+      "sha256": "01cd33c88f4ec03e3bf164b407e2217807606432d9a2ee7a13d82dac3b61a8fb",
+      "byteLength": 120463
+    }
+  }
+}

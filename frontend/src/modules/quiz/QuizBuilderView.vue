@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { Alert, Badge, Button, ConfirmModal, PixelIcon } from '@cobham/ui-vue'
 import { ArrowLeft, Eye, FileJson, Rocket, Save, Trash2 } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberConfirmModal from '@/shared/components/CyberConfirmModal.vue'
 import QuestionListSidebar from './QuestionListSidebar.vue'
 import QuestionEditorForm from './QuestionEditorForm.vue'
 import TopicManagerPanel from './TopicManagerPanel.vue'
@@ -233,7 +232,7 @@ onMounted(() => {
 <template>
   <div class="flex min-h-screen flex-1 flex-col lg:h-full lg:min-h-0 lg:overflow-hidden">
     <!-- Sticky Top Studio Toolbar (56px / compact controls) -->
-    <header class="sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-4 py-2 sm:px-6">
+    <header class="sticky top-0 z-20 flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-panel)] px-4 py-2 sm:px-6">
       <div class="flex min-w-0 items-center gap-3">
         <RouterLink to="/" class="cb-btn cb-btn-ghost min-h-10 px-3 text-xs" @click="playNav">
           <ArrowLeft class="h-4 w-4" aria-hidden="true" />
@@ -241,75 +240,78 @@ onMounted(() => {
         </RouterLink>
 
         <div class="flex min-w-0 items-center gap-2">
-          <PixelIcon name="scroll" size="sm" />
-          <h1 class="truncate text-base font-extrabold text-[var(--cb-px-text)] sm:text-lg">
+          <PixelIcon name="scroll" :size="16" />
+          <h1 class="truncate text-base font-extrabold text-[var(--cb-text)] sm:text-lg">
             {{ activeQuizId ? t('builder.editTitle') : t('builder.newTitle') }}
           </h1>
-          <span
+          <Badge
             v-if="editorQuiz"
-            class="cb-badge"
-            :class="editorQuiz.status === 'published' ? 'cb-badge-emerald' : 'cb-badge-amber'"
+            :variant="editorQuiz.status === 'published' ? 'primary' : 'warn'"
           >
             {{ t(`home.status.${editorQuiz.status}`) }}
-          </span>
+          </Badge>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button
           data-test="import-export-btn"
-          class="cb-btn cb-btn-secondary min-h-10 text-xs"
+          variant="secondary"
+          size="xs"
+          class="min-h-10 text-xs"
           @click="showImportExportModal = true; playNav()"
         >
-          <FileJson class="h-4 w-4 text-[var(--cb-px-cyan)]" aria-hidden="true" />
+          <FileJson class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.importExportBtn') }}</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="activeQuizId"
-          type="button"
           data-test="preview-quiz-btn"
-          class="cb-btn cb-btn-secondary min-h-10 text-xs"
+          variant="secondary"
+          size="xs"
+          class="min-h-10 text-xs"
           @click="showPreviewModal = true; playNav()"
         >
-          <Eye class="h-4 w-4 text-[var(--cb-px-cyan)]" aria-hidden="true" />
+          <Eye class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.previewBtn') }}</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="activeQuizId"
-          type="button"
           data-test="publish-quiz-btn"
+          variant="primary"
+          size="xs"
           :disabled="quizStore.saving"
-          class="cb-btn cb-btn-primary min-h-10 text-xs"
+          class="min-h-10 text-xs"
           @click="handlePublish"
         >
           <Rocket class="h-4 w-4" aria-hidden="true" />
           <span>{{ quizStore.saving ? t('builder.publishingBtn') : t('builder.publishBtn') }}</span>
-        </button>
+        </Button>
 
-        <button
+        <Button
           v-if="activeQuizId"
-          type="button"
           data-test="delete-quiz-btn"
+          variant="danger"
+          size="xs"
           :disabled="quizStore.saving"
-          class="cb-btn cb-btn-danger min-h-10 text-xs"
+          class="min-h-10 text-xs"
           @click="showDeleteQuizConfirm = true"
         >
           <Trash2 class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('builder.deleteQuizBtn') }}</span>
-        </button>
+        </Button>
       </div>
     </header>
 
     <div class="mx-auto flex w-full max-w-[1440px] min-h-0 flex-1 flex-col gap-5 p-4 sm:p-6 lg:overflow-hidden">
-      <div v-if="noticeMessage" role="status" class="cb-alert-success shrink-0 px-4 py-3 text-sm font-medium">
+      <Alert v-if="noticeMessage" tone="success" class="shrink-0 text-sm font-medium">
         {{ noticeMessage }}
-      </div>
-      <div v-if="quizStore.errorMessage" role="alert" class="cb-alert-error shrink-0 px-4 py-3 text-sm font-medium">
+      </Alert>
+      <Alert v-if="quizStore.errorMessage" tone="danger" class="shrink-0 text-sm font-medium">
         {{ quizStore.errorMessage }}
-      </div>
+      </Alert>
 
       <!-- 3-Pane Responsive Studio Layout -->
       <div
@@ -342,7 +344,7 @@ onMounted(() => {
         <!-- Center/Right Canvas: Question Form & Quiz Metadata -->
         <div
           data-testid="builder-main-canvas"
-          class="min-h-0 min-w-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1"
+          class="cb-scroll min-h-0 min-w-0 space-y-5 lg:h-full lg:overflow-y-auto lg:pr-1"
           :class="activeQuizId ? 'lg:col-span-8 xl:col-span-9' : 'lg:col-span-12'"
         >
           <form
@@ -350,13 +352,13 @@ onMounted(() => {
             class="cb-panel space-y-4 p-5"
             @submit.prevent="handleSaveMetadata"
           >
-            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[var(--cb-info-fg)]">
               {{ t('builder.metaSectionTitle') }}
             </h2>
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <div class="min-w-0 sm:col-span-2">
-                <label for="meta-title" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                <label for="meta-title" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                   {{ t('builder.titleLabel') }}
                 </label>
                 <input
@@ -371,7 +373,7 @@ onMounted(() => {
               </div>
 
               <div class="min-w-0">
-                <label for="meta-cat" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                <label for="meta-cat" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                   {{ t('builder.categoryLabel') }}
                 </label>
                 <select
@@ -387,7 +389,7 @@ onMounted(() => {
               </div>
 
               <div class="min-w-0">
-                <label for="meta-vis" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                <label for="meta-vis" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                   {{ t('builder.visibilityLabel') }}
                 </label>
                 <select id="meta-vis" v-model="metaForm.visibility" class="cb-select">
@@ -400,13 +402,13 @@ onMounted(() => {
 
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div class="min-w-0">
-                <label for="meta-desc" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                <label for="meta-desc" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                   {{ t('builder.descLabel') }}
                 </label>
                 <input id="meta-desc" v-model="metaForm.description" type="text" class="cb-input" />
               </div>
               <div class="min-w-0">
-                <label for="meta-tags" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+                <label for="meta-tags" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                   {{ t('builder.tagsLabel') }}
                 </label>
                 <input
@@ -419,21 +421,23 @@ onMounted(() => {
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-px-border-steel)] pt-3">
-              <label class="flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
-                <input v-model="metaForm.allowClone" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-border-steel)] pt-3">
+              <label class="flex min-h-10 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]">
+                <input v-model="metaForm.allowClone" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
                 <span>{{ t('builder.allowCloneLabel') }}</span>
               </label>
 
-              <button
+              <Button
                 type="submit"
                 data-test="save-metadata-btn"
+                variant="primary"
+                size="xs"
                 :disabled="quizStore.saving"
-                class="cb-btn cb-btn-primary min-h-10 px-5 text-xs"
+                class="min-h-10 px-5 text-xs"
               >
                 <Save class="h-4 w-4" aria-hidden="true" />
                 <span>{{ quizStore.saving ? t('builder.savingMetadata') : t('builder.saveMetadataBtn') }}</span>
-              </button>
+              </Button>
             </div>
           </form>
 
@@ -449,13 +453,14 @@ onMounted(() => {
       </div>
     </div>
 
-    <CyberConfirmModal
+    <ConfirmModal
       :open="showDeleteQuizConfirm"
       :title="t('library.deleteTitle')"
       :message="t('builder.deleteQuizConfirm', { title: editorQuiz?.title || '' })"
       :confirm-label="t('builder.deleteQuizBtn')"
+      :cancel-label="t('common.cancel')"
       danger
-      :busy="quizStore.saving"
+      :loading="quizStore.saving"
       @update:open="showDeleteQuizConfirm = $event"
       @confirm="confirmDeleteQuiz"
     />

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Lock, Play, Sliders } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
-import type { PixelIconName } from '@/shared/components/pixelIcons'
+import { Alert, Badge, Button, Input, PixelIcon, Skeleton } from '@cobham/ui-vue'
+import type { PixelIconName } from '@cobham/ui-core'
+import { ArrowLeft, Play, Sliders } from 'lucide-vue-next'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useQuizPermissions } from '@/shared/composables/useQuizPermissions'
 import { ROUTE_PATHS } from '@/shared/constants/routes'
@@ -295,51 +294,54 @@ onMounted(async () => {
         <ArrowLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('game.setup.backHome') }}</span>
       </RouterLink>
-      <span class="cb-badge cb-badge-amber">
-        <PixelIcon name="controller" size="sm" />
+      <Badge variant="warn">
+        <PixelIcon name="controller" :size="16" />
         <span>{{ t('game.setup.badge') }}</span>
-      </span>
+      </Badge>
     </div>
 
-    <div v-if="gameStore.errorMessage || quizStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+    <Alert v-if="gameStore.errorMessage || quizStore.errorMessage" tone="danger" class="text-sm font-medium">
       {{ gameStore.errorMessage || quizStore.errorMessage }}
-    </div>
+    </Alert>
 
-    <CyberSkeleton v-if="quizStore.loading && !quizStore.currentPublicQuiz" :rows="3" />
+    <div v-if="quizStore.loading && !quizStore.currentPublicQuiz" class="cb-panel space-y-3 p-4" aria-hidden="true">
+      <Skeleton width="35%" height="1rem" />
+      <Skeleton width="90%" height="0.75rem" />
+      <Skeleton width="72%" height="0.75rem" />
+    </div>
 
     <section v-else-if="quizStore.currentPublicQuiz" class="cb-dialog p-5 sm:p-6">
       <div class="space-y-2.5">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="cb-badge cb-badge-cyan">{{ quizStore.currentPublicQuiz.categoryName }}</span>
-          <span class="cb-badge cb-badge-neutral cb-hud">
-            <PixelIcon name="scroll" size="sm" />
+          <Badge variant="info">{{ quizStore.currentPublicQuiz.categoryName }}</Badge>
+          <Badge variant="neutral" class="cb-mono">
+            <PixelIcon name="scroll" :size="16" />
             <span>{{ t('home.questionsCountLabel', { count: quizStore.currentPublicQuiz.questionCount }) }}</span>
-          </span>
-          <span class="cb-badge cb-badge-neutral cb-hud">
+          </Badge>
+          <Badge variant="neutral" class="cb-mono">
             {{ t('home.topicsCountLabel', { count: quizStore.currentPublicQuiz.topicCount }) }}
-          </span>
+          </Badge>
         </div>
-        <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-3xl">
+        <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-3xl">
           {{ quizStore.currentPublicQuiz.title }}
         </h1>
-        <p v-if="quizStore.currentPublicQuiz.description" class="max-w-3xl text-sm leading-relaxed text-[var(--cb-px-muted)]">
+        <p v-if="quizStore.currentPublicQuiz.description" class="max-w-3xl text-sm leading-relaxed text-[var(--cb-muted)]">
           {{ quizStore.currentPublicQuiz.description }}
         </p>
       </div>
     </section>
 
-    <section v-if="!canPlaySolo" role="status" class="cb-alert-warn flex flex-wrap items-center justify-between gap-3 p-4 text-sm font-semibold">
-      <div class="flex items-center gap-2">
-        <Lock class="h-4 w-4 shrink-0" :stroke-width="2.25" aria-hidden="true" />
-        <span>{{ soloDisabledNotice }}</span>
-      </div>
-      <RouterLink v-if="!authStore.isAuthenticated" :to="ROUTE_PATHS.LOGIN" class="cb-btn cb-btn-cyan min-h-10 px-3.5 text-xs" @click="playNav">
-        {{ t('nav.login') }}
-      </RouterLink>
-    </section>
+    <Alert v-if="!canPlaySolo" tone="warn" class="text-sm font-semibold">
+      {{ soloDisabledNotice }}
+      <template v-if="!authStore.isAuthenticated" #actions>
+        <RouterLink :to="ROUTE_PATHS.LOGIN" class="cb-btn cb-btn-info min-h-10 px-3.5 text-xs" @click="playNav">
+          {{ t('nav.login') }}
+        </RouterLink>
+      </template>
+    </Alert>
 
     <section class="space-y-3">
-      <h2 class="cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+      <h2 class="cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-info-fg)]">
         {{ t('game.setup.selectModeTitle') }}
       </h2>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -352,96 +354,97 @@ onMounted(async () => {
           class="cb-panel flex min-h-40 flex-col justify-between p-4 text-left transition-colors"
           :class="
             selectedMode === mode.id
-              ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-active)] shadow-[0_0_0_1px_var(--cb-px-cyan),3px_3px_0_var(--cb-px-border-lo)]'
-              : 'hover:border-[var(--cb-px-steel-hi)] hover:bg-[var(--cb-px-bg-hover)]'
+              ? 'border-[var(--cb-info-border)] bg-[var(--cb-bg-active)] shadow-[0_0_0_1px_var(--cb-info-solid),3px_3px_0_var(--cb-border-lo)]'
+              : 'hover:border-[var(--cb-border-hi)] hover:bg-[var(--cb-bg-hover)]'
           "
           @click="selectMode(mode.id)"
         >
           <div class="space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <PixelIcon :name="modeIcon(mode.id)" size="lg" />
-              <span v-if="mode.capabilities.usesPerQuestionTimer" class="cb-badge cb-badge-cyan">
+              <PixelIcon :name="modeIcon(mode.id)" :size="32" />
+              <Badge v-if="mode.capabilities.usesPerQuestionTimer" variant="info">
                 {{ t('game.mode.badge.perQuestionTimer') }}
-              </span>
-              <span v-else-if="mode.capabilities.usesGlobalTimer" class="cb-badge cb-badge-amber">
+              </Badge>
+              <Badge v-else-if="mode.capabilities.usesGlobalTimer" variant="warn">
                 {{ t('game.mode.badge.globalTimer') }}
-              </span>
-              <span v-else class="cb-badge cb-badge-emerald">
+              </Badge>
+              <Badge v-else variant="primary">
                 {{ t('game.mode.badge.untimed') }}
-              </span>
+              </Badge>
             </div>
 
             <div>
-              <h3 class="text-base font-extrabold text-[var(--cb-px-text)]">{{ t(mode.nameKey) }}</h3>
-              <p class="mt-1 text-xs leading-relaxed text-[var(--cb-px-muted)]">{{ t(mode.descriptionKey) }}</p>
+              <h3 class="text-base font-extrabold text-[var(--cb-text)]">{{ t(mode.nameKey) }}</h3>
+              <p class="mt-1 text-xs leading-relaxed text-[var(--cb-muted)]">{{ t(mode.descriptionKey) }}</p>
             </div>
           </div>
 
-          <div class="mt-4 flex flex-wrap gap-1.5 border-t border-[var(--cb-px-border-steel)] pt-3">
-            <span v-if="mode.capabilities.supportsImmediateReview" class="cb-badge cb-badge-neutral text-[10px]">
+          <div class="mt-4 flex flex-wrap gap-1.5 border-t border-[var(--cb-border-steel)] pt-3">
+            <Badge v-if="mode.capabilities.supportsImmediateReview" variant="neutral" class="text-[10px]">
               {{ t('game.mode.badge.immediateReview') }}
-            </span>
-            <span v-if="mode.capabilities.supportsPause" class="cb-badge cb-badge-neutral text-[10px]">
+            </Badge>
+            <Badge v-if="mode.capabilities.supportsPause" variant="neutral" class="text-[10px]">
               {{ t('game.mode.badge.pauseable') }}
-            </span>
+            </Badge>
           </div>
         </button>
       </div>
     </section>
 
     <section v-if="currentDescriptor" class="cb-panel space-y-5 p-5 sm:p-6">
-      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--cb-px-border-steel)] pb-3">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--cb-border-steel)] pb-3">
         <div class="flex items-center gap-2">
-          <Sliders class="h-4 w-4 text-[var(--cb-px-cyan)]" :stroke-width="2.25" aria-hidden="true" />
-          <h2 class="cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-text)]">
+          <Sliders class="h-4 w-4 text-[var(--cb-info-fg)]" :stroke-width="2.25" aria-hidden="true" />
+          <h2 class="cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-text)]">
             {{ t('game.setup.customizeTitle') }}
           </h2>
         </div>
-        <button
+        <Button
           v-if="hasQuizDefaultRules"
-          type="button"
           data-test="apply-quiz-defaults-btn"
-          class="cb-btn cb-btn-secondary min-h-10 px-3 text-xs"
+          variant="secondary"
+          size="xs"
+          class="min-h-10 px-3 text-xs"
           @click="applyQuizDefaultPreset"
         >
           {{ t('game.setup.applyQuizDefaultsBtn') }}
-        </button>
+        </Button>
       </div>
 
-      <div v-if="appliedDefaultsNotice" role="status" class="cb-alert-success px-3 py-2 text-xs font-semibold">
+      <Alert v-if="appliedDefaultsNotice" tone="success" class="text-xs font-semibold">
         {{ t('game.setup.quizDefaultsApplied') }}
-      </div>
+      </Alert>
 
       <div class="grid gap-5 md:grid-cols-2">
         <div v-if="!isRegisteredUser" class="md:col-span-2">
-          <label for="solo-player-name" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="solo-player-name" class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.playerNameLabel') }}
           </label>
-          <input
+          <Input
             id="solo-player-name"
             v-model="displayName"
             type="text"
             maxlength="40"
-            class="cb-input max-w-md"
+            class="max-w-md"
             :placeholder="t('game.setup.playerNamePlaceholder')"
           />
         </div>
 
         <div v-if="currentDescriptor.capabilities.usesGlobalTimer">
-          <label for="global-duration" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="global-duration" class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.globalDurationLabel') }}
           </label>
           <div class="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               v-for="sec in [60, 120, 180, 300]"
               :key="sec"
-              type="button"
-              class="cb-btn cb-hud min-h-10 px-3 text-xs"
-              :class="rulesForm.globalTimeLimitSec === sec ? 'cb-btn-cyan' : 'cb-btn-secondary'"
+              :variant="rulesForm.globalTimeLimitSec === sec ? 'info' : 'secondary'"
+              size="xs"
+              class="cb-mono min-h-10 px-3 text-xs"
               @click="rulesForm.globalTimeLimitSec = sec; playSelect()"
             >
               {{ sec }}s
-            </button>
+            </Button>
             <input
               id="global-duration"
               v-model.number="rulesForm.globalTimeLimitSec"
@@ -454,7 +457,7 @@ onMounted(async () => {
         </div>
 
         <div v-if="currentDescriptor.capabilities.usesPerQuestionTimer && rulesForm.navigationMode !== 'free_sheet'">
-          <label for="question-duration" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="question-duration" class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.questionDurationLabel') }}
           </label>
           <input
@@ -468,21 +471,21 @@ onMounted(async () => {
         </div>
 
         <div v-if="currentDescriptor.capabilities.supportsSurvival && rulesForm.navigationMode !== 'free_sheet'">
-          <label for="max-lives" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="max-lives" class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.maxLivesLabel') }}
           </label>
           <div class="flex flex-wrap items-center gap-2">
-            <button
+            <Button
               v-for="lv in (currentDescriptor.id === 'survival' ? [1, 3, 5] : [0, 1, 3, 5])"
               :key="lv"
-              type="button"
               :data-test="`lives-preset-${lv}`"
-              class="cb-btn cb-hud min-h-10 px-3 text-xs"
-              :class="rulesForm.maxLives === lv ? 'cb-btn-cyan' : 'cb-btn-secondary'"
+              :variant="rulesForm.maxLives === lv ? 'info' : 'secondary'"
+              size="xs"
+              class="cb-mono min-h-10 px-3 text-xs"
               @click="rulesForm.maxLives = lv; playSelect()"
             >
               {{ lv === 0 ? '∞' : `♥ ${lv}` }}
-            </button>
+            </Button>
             <input
               id="max-lives"
               v-model.number="rulesForm.maxLives"
@@ -495,33 +498,33 @@ onMounted(async () => {
         </div>
 
         <div v-if="currentDescriptor.capabilities.supportsFreeSheet && (rulesForm.maxLives ?? 0) === 0">
-          <span class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <span class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.navigationModeLabel') }}
           </span>
           <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <Button
               data-test="nav-sequential-btn"
-              class="cb-btn min-h-10 px-3 text-xs"
-              :class="rulesForm.navigationMode !== 'free_sheet' ? 'cb-btn-cyan' : 'cb-btn-secondary'"
+              :variant="rulesForm.navigationMode !== 'free_sheet' ? 'info' : 'secondary'"
+              size="xs"
+              class="min-h-10 px-3 text-xs"
               @click="selectNavSequential"
             >
               {{ t('game.setup.navSequential') }}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               data-test="nav-freesheet-btn"
-              class="cb-btn min-h-10 px-3 text-xs"
-              :class="rulesForm.navigationMode === 'free_sheet' ? 'cb-btn-cyan' : 'cb-btn-secondary'"
+              :variant="rulesForm.navigationMode === 'free_sheet' ? 'info' : 'secondary'"
+              size="xs"
+              class="min-h-10 px-3 text-xs"
               @click="selectNavFreeSheet"
             >
               {{ t('game.setup.navFreeSheet') }}
-            </button>
+            </Button>
           </div>
         </div>
 
         <div>
-          <label for="question-limit" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="question-limit" class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.questionLimitLabel') }}
           </label>
           <input
@@ -535,7 +538,7 @@ onMounted(async () => {
         </div>
 
         <div v-if="currentDescriptor.capabilities.supportsScoring">
-          <label for="negative-penalty" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="negative-penalty" class="mb-1.5 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('game.setup.negativePenaltyLabel') }}
           </label>
           <input
@@ -551,33 +554,33 @@ onMounted(async () => {
 
       <div
         v-if="currentDescriptor.capabilities.supportsTopicFilter && (quizStore.currentPublicQuiz?.topics.length ?? 0) > 0"
-        class="space-y-2 border-t-2 border-[var(--cb-px-border-steel)] pt-4"
+        class="space-y-2 border-t-2 border-[var(--cb-border-steel)] pt-4"
       >
-        <p class="text-xs font-bold text-[var(--cb-px-text)]">{{ t('game.setup.topicsFilterTitle') }}</p>
+        <p class="text-xs font-bold text-[var(--cb-text)]">{{ t('game.setup.topicsFilterTitle') }}</p>
         <div class="flex flex-wrap gap-2">
-          <button
+          <Button
             v-for="topic in quizStore.currentPublicQuiz?.topics ?? []"
             :key="topic.id"
-            type="button"
-            class="cb-btn min-h-10 px-3 text-xs"
-            :class="selectedTopicIds.includes(topic.id) ? 'cb-btn-cyan' : 'cb-btn-secondary'"
+            :variant="selectedTopicIds.includes(topic.id) ? 'info' : 'secondary'"
+            size="xs"
+            class="min-h-10 px-3 text-xs"
             @click="toggleTopic(topic.id)"
           >
             {{ topic.title }}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div
         v-if="currentDescriptor.capabilities.supportsReviewFilter"
-        class="space-y-2 border-t-2 border-[var(--cb-px-border-steel)] pt-4"
+        class="space-y-2 border-t-2 border-[var(--cb-border-steel)] pt-4"
       >
-        <p class="text-xs font-bold text-[var(--cb-px-text)]">{{ t('game.setup.reviewFilterTitle') }}</p>
+        <p class="text-xs font-bold text-[var(--cb-text)]">{{ t('game.setup.reviewFilterTitle') }}</p>
         <div class="grid gap-2.5 sm:grid-cols-2">
           <label
             v-for="rf in (['all', 'wrong', 'flagged', 'wrong_or_flagged'] as ReviewFilter[])"
             :key="rf"
-            class="cb-panel-muted flex min-h-11 items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[var(--cb-px-text)]"
+            class="cb-panel-recessed flex min-h-11 items-center gap-2.5 px-3 py-2 text-xs font-semibold text-[var(--cb-text)]"
             :class="{ 'opacity-55': rf !== 'all' && !isRegisteredUser }"
           >
             <input
@@ -587,72 +590,72 @@ onMounted(async () => {
               name="reviewFilter"
               :value="rf"
               :disabled="rf !== 'all' && !isRegisteredUser"
-              class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+              class="h-4 w-4 accent-[var(--cb-info-solid)]"
             />
             <span>{{ reviewFilterLabel(rf) }}</span>
           </label>
         </div>
-        <p v-if="!isRegisteredUser" class="text-xs font-medium text-[var(--cb-px-amber)]">
+        <p v-if="!isRegisteredUser" class="text-xs font-medium text-[var(--cb-warn-fg)]">
           {{ t('game.setup.reviewRequiresLogin') }}
         </p>
       </div>
 
-      <div class="grid gap-2.5 border-t-2 border-[var(--cb-px-border-steel)] pt-4 sm:grid-cols-2">
-        <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
-          <input v-model="rulesForm.shuffleQuestions" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+      <div class="grid gap-2.5 border-t-2 border-[var(--cb-border-steel)] pt-4 sm:grid-cols-2">
+        <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]">
+          <input v-model="rulesForm.shuffleQuestions" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
           <span>{{ t('game.setup.shuffleQuestions') }}</span>
         </label>
-        <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
-          <input v-model="rulesForm.shuffleOptions" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+        <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]">
+          <input v-model="rulesForm.shuffleOptions" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
           <span>{{ t('game.setup.shuffleOptions') }}</span>
         </label>
         <template v-if="currentDescriptor.capabilities.supportsScoring">
-          <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
-            <input v-model="rulesForm.speedBonusEnabled" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+          <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]">
+            <input v-model="rulesForm.speedBonusEnabled" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
             <span>{{ t('game.setup.speedBonus') }}</span>
           </label>
-          <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
-            <input v-model="rulesForm.streakBonusEnabled" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+          <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]">
+            <input v-model="rulesForm.streakBonusEnabled" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
             <span>{{ t('game.setup.streakBonus') }}</span>
           </label>
-          <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]">
-            <input v-model="rulesForm.difficultyMultiplier" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+          <label class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]">
+            <input v-model="rulesForm.difficultyMultiplier" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
             <span>{{ t('game.setup.difficultyMultiplier') }}</span>
           </label>
         </template>
         <label
           v-if="rulesForm.navigationMode === 'free_sheet' && currentDescriptor.id !== 'practice'"
-          class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]"
+          class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]"
         >
           <input
             v-model="rulesForm.allowAnswerChange"
             data-test="allow-answer-change-checkbox"
             type="checkbox"
-            class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+            class="h-4 w-4 accent-[var(--cb-info-solid)]"
             @change="handleAllowAnswerChange"
           />
           <span>{{ t('game.setup.allowAnswerChange') }}</span>
         </label>
         <label
           v-if="currentDescriptor.capabilities.supportsImmediateReview && currentDescriptor.id === 'classic' && !rulesForm.allowAnswerChange"
-          class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-px-text)]"
+          class="flex min-h-9 items-center gap-2 text-xs font-semibold text-[var(--cb-text)]"
         >
-          <input v-model="rulesForm.immediateFeedback" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+          <input v-model="rulesForm.immediateFeedback" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
           <span>{{ t('game.setup.immediateFeedback') }}</span>
         </label>
       </div>
 
-      <div class="flex justify-end border-t-2 border-[var(--cb-px-border-steel)] pt-4">
-        <button
-          type="button"
+      <div class="flex justify-end border-t-2 border-[var(--cb-border-steel)] pt-4">
+        <Button
           data-test="start-session-btn"
+          variant="primary"
           :disabled="!canPlaySolo || gameStore.mutating || !quizStore.currentPublicQuiz"
-          class="cb-btn cb-btn-primary min-h-11 px-7"
+          class="min-h-11 px-7"
           @click="handleStartSession"
         >
           <Play class="h-4 w-4" :stroke-width="2.5" aria-hidden="true" />
           <span>{{ gameStore.mutating ? t('game.setup.startingBtn') : t('game.setup.startBtn') }}</span>
-        </button>
+        </Button>
       </div>
     </section>
   </div>

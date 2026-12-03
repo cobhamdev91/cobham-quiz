@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, Copy, FileEdit, Layers, Lock, Play, Users } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberEmptyState from '@/shared/components/CyberEmptyState.vue'
-import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
+import { Alert, Badge, Button, EmptyState, PixelIcon, Skeleton } from '@cobham/ui-vue'
+import { ArrowLeft, Copy, FileEdit, Layers, Play, Users } from 'lucide-vue-next'
 import HostRoomModal from '@/shared/components/room/HostRoomModal.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useQuizPermissions } from '@/shared/composables/useQuizPermissions'
@@ -74,53 +72,57 @@ onMounted(() => {
       </RouterLink>
     </div>
 
-    <CyberSkeleton v-if="quizStore.loading && !quiz" :rows="5" />
-
-    <div v-else-if="quizStore.errorMessage && !quiz" role="alert" class="cb-alert-error p-4 text-sm font-medium">
-      {{ quizStore.errorMessage }}
+    <div v-if="quizStore.loading && !quiz" class="cb-panel space-y-3 p-4" aria-hidden="true">
+      <Skeleton width="35%" height="1rem" />
+      <Skeleton width="90%" height="0.75rem" />
+      <Skeleton width="82%" height="0.75rem" />
+      <Skeleton width="74%" height="0.75rem" />
+      <Skeleton width="60%" height="0.75rem" />
     </div>
+
+    <Alert v-else-if="quizStore.errorMessage && !quiz" tone="danger" class="text-sm font-medium">
+      {{ quizStore.errorMessage }}
+    </Alert>
 
     <template v-else-if="quiz">
       <section class="cb-dialog space-y-5 p-6">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="cb-badge cb-badge-cyan">{{ quiz.categoryName || quiz.categorySlug }}</span>
-          <span class="cb-badge" :class="quiz.status === 'published' ? 'cb-badge-emerald' : 'cb-badge-amber'">
+          <Badge variant="info">{{ quiz.categoryName || quiz.categorySlug }}</Badge>
+          <Badge :variant="quiz.status === 'published' ? 'primary' : 'warn'">
             {{ t(`home.status.${quiz.status}`) }}
-          </span>
-          <span class="cb-badge cb-badge-neutral">
+          </Badge>
+          <Badge variant="neutral">
             {{ t(`home.visibility.${quiz.visibility}`) }}
-          </span>
-          <span class="cb-badge cb-badge-neutral cb-hud">
+          </Badge>
+          <Badge variant="neutral" class="cb-mono">
             <Layers class="h-3 w-3" aria-hidden="true" />
             {{ t('quizDetail.questionsCount', { count: quiz.questionCount }) }}
-          </span>
-          <span class="cb-badge cb-badge-neutral cb-hud">
+          </Badge>
+          <Badge variant="neutral" class="cb-mono">
             {{ t('quizDetail.topicsCount', { count: quiz.topicCount }) }}
-          </span>
+          </Badge>
         </div>
 
         <div class="space-y-2">
-          <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-3xl">
+          <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-3xl">
             {{ quiz.title }}
           </h1>
-          <p class="text-sm leading-relaxed text-[var(--cb-px-muted)]">
+          <p class="text-sm leading-relaxed text-[var(--cb-muted)]">
             {{ quiz.description || t('home.emptyDescription') }}
           </p>
-          <p v-if="quiz.ownerUsername" class="cb-hud text-xs text-[var(--cb-px-dim)]">
+          <p v-if="quiz.ownerUsername" class="cb-mono text-xs text-[var(--cb-dim)]">
             {{ t('quizDetail.authorLabel', { name: quiz.ownerUsername }) }}
           </p>
         </div>
 
-        <div v-if="isRoomLockedGuest" role="status" class="cb-alert-warn flex items-center gap-2 p-3 text-xs font-semibold">
-          <Lock class="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{{ t('quizDetail.guestSoloBlocked') }}</span>
-        </div>
-        <div v-else-if="!canPlaySolo" class="cb-alert-warn flex items-center gap-2 p-3 text-xs font-semibold">
-          <Lock class="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{{ soloDisabledNotice }}</span>
-        </div>
+        <Alert v-if="isRoomLockedGuest" tone="warn" class="text-xs font-semibold">
+          {{ t('quizDetail.guestSoloBlocked') }}
+        </Alert>
+        <Alert v-else-if="!canPlaySolo" tone="warn" class="text-xs font-semibold">
+          {{ soloDisabledNotice }}
+        </Alert>
 
-        <div class="flex flex-wrap items-center gap-2.5 border-t-2 border-[var(--cb-px-border-steel)] pt-4">
+        <div class="flex flex-wrap items-center gap-2.5 border-t-2 border-[var(--cb-border-steel)] pt-4">
           <RouterLink
             v-if="canPlaySolo && isPlayableQuiz(quiz)"
             :to="`/play/${quiz.id}`"
@@ -131,31 +133,31 @@ onMounted(() => {
             <span>{{ t('quizDetail.playSoloCta') }}</span>
           </RouterLink>
 
-          <button
+          <Button
             v-if="canHostRoom && isPlayableQuiz(quiz)"
-            type="button"
-            class="cb-btn cb-btn-cyan min-h-11"
+            variant="info"
+            class="min-h-11"
             @click="playSelect(); hostModalOpen = true"
           >
             <Users class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('quizDetail.createRoomCta') }}</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             v-if="canDuplicateQuiz(quiz)"
-            type="button"
+            variant="secondary"
             :disabled="cloning"
-            class="cb-btn cb-btn-secondary min-h-11"
+            class="min-h-11"
             @click="handleDuplicate"
           >
             <Copy class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('quizDetail.duplicateCta') }}</span>
-          </button>
+          </Button>
 
           <RouterLink
             v-if="canCreateQuiz && canEditQuiz(quiz)"
             :to="`/quizzes/${quiz.id}/edit`"
-            class="cb-btn cb-btn-amber min-h-11"
+            class="cb-btn cb-btn-warn min-h-11"
             @click="playNav"
           >
             <FileEdit class="h-4 w-4" aria-hidden="true" />
@@ -166,29 +168,30 @@ onMounted(() => {
 
       <section class="cb-panel space-y-4 p-5">
         <div class="flex items-center gap-2">
-          <PixelIcon name="scroll" size="sm" />
-          <h2 class="text-base font-extrabold text-[var(--cb-px-text)]">
+          <PixelIcon name="scroll" :size="16" />
+          <h2 class="text-base font-extrabold text-[var(--cb-text)]">
             {{ t('quizDetail.previewHeading') }}
           </h2>
         </div>
 
-        <CyberEmptyState
+        <EmptyState
           v-if="!quiz.questions || quiz.questions.length === 0"
           :title="t('quizDetail.noQuestions')"
+          description=""
           icon="book"
         />
 
-        <ol v-else class="max-h-[520px] space-y-2.5 overflow-y-auto pr-1">
+        <ol v-else class="cb-scroll max-h-[520px] space-y-2.5 overflow-y-auto pr-1">
           <li
             v-for="(q, idx) in quiz.questions"
             :key="q.id"
-            class="cb-panel-muted flex flex-wrap items-start justify-between gap-2 p-3"
+            class="cb-panel-recessed flex flex-wrap items-start justify-between gap-2 p-3"
           >
             <div class="min-w-0 flex-1 space-y-1">
-              <span class="cb-badge cb-badge-neutral">#{{ idx + 1 }} · {{ t(`question.type.${q.type}`) }}</span>
-              <p class="text-sm font-semibold text-[var(--cb-px-text)]">{{ questionStemPreview(q) }}</p>
+              <Badge variant="neutral">#{{ idx + 1 }} · {{ t(`question.type.${q.type}`) }}</Badge>
+              <p class="text-sm font-semibold text-[var(--cb-text)]">{{ questionStemPreview(q) }}</p>
             </div>
-            <span class="cb-hud text-xs text-[var(--cb-px-amber)]">
+            <span class="cb-mono text-xs text-[var(--cb-warn-fg)]">
               {{ t('room.arena.pointsDelta', { delta: q.settings.basePoints }) }}
             </span>
           </li>

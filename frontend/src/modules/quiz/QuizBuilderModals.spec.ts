@@ -7,7 +7,7 @@ import { useAuthStore } from '@/shared/stores/authStore'
 import { __resetRetroSfxForTests } from '@/shared/audio/useRetroSfx'
 import type { EditorQuestionItem } from '@/shared/types/api'
 
-describe('QuizBuilder CyberModals', () => {
+describe('QuizBuilder Modals', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -167,7 +167,7 @@ describe('QuizBuilder CyberModals', () => {
     wrapper.unmount()
   })
 
-  it('renders Cyber progress HUD inside CyberModal dialog and triggers success/error SFX on evaluation', async () => {
+  it('renders progress HUD inside Modal dialog and triggers success/error SFX on evaluation', async () => {
     const authStore = useAuthStore()
     authStore.accessToken = 'creator-jwt'
 
@@ -264,7 +264,7 @@ describe('QuizBuilder CyberModals', () => {
     expect(track.attributes('aria-valuemin')).toBe('0')
     expect(track.attributes('aria-valuemax')).toBe('100')
     expect(track.attributes('aria-valuenow')).toBe('50')
-    const bar = wrapper.get('[data-test="preview-progress"]')
+    const bar = wrapper.get('[role="progressbar"] .cb-progress-fill')
     expect(bar.attributes('style')).toContain('50%')
 
     await wrapper.findAll('button[role="radio"]')[0]!.trigger('click')
@@ -277,7 +277,7 @@ describe('QuizBuilder CyberModals', () => {
     expect(nextBtn).toBeDefined()
     await nextBtn!.trigger('click')
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('100')
-    expect(wrapper.get('[data-test="preview-progress"]').attributes('style')).toContain('100%')
+    expect(wrapper.get('[role="progressbar"] .cb-progress-fill').attributes('style')).toContain('100%')
 
     await wrapper.findAll('button[role="radio"]')[1]!.trigger('click')
     toneTypes.length = 0

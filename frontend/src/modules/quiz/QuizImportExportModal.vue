@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
+import { Alert, Button, Modal } from '@cobham/ui-vue'
 import { Download, FileUp, Upload } from 'lucide-vue-next'
-import CyberModal from '@/shared/components/CyberModal.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useQuizStore } from '@/shared/stores/quizStore'
 import { downloadJsonFile } from '@/shared/utils/download'
@@ -88,29 +88,28 @@ async function handleExport(): Promise<void> {
 </script>
 
 <template>
-  <CyberModal
+  <Modal
     :open="open"
     :title="t('builder.importModalTitle')"
     :description="t('builder.importFileLabel')"
-    :close-label="t('builder.closeModal')"
-    max-width="lg"
+    size="lg"
     @update:open="(val) => { if (!val) { emit('close'); playNav() } }"
   >
     <div class="space-y-4">
-      <div v-if="localError" role="alert" class="cb-alert-error px-4 py-2.5 text-sm font-medium">
+      <Alert v-if="localError" tone="danger" class="text-sm font-medium">
         {{ localError }}
-      </div>
+      </Alert>
 
       <div class="space-y-3">
-        <label class="block text-xs font-bold text-[var(--cb-px-muted)]">{{ t('builder.importFileLabel') }}</label>
+        <label class="block text-xs font-bold text-[var(--cb-muted)]">{{ t('builder.importFileLabel') }}</label>
         <label class="cb-btn cb-btn-secondary min-h-10 cursor-pointer text-xs">
-          <FileUp class="h-4 w-4 text-[var(--cb-px-cyan)]" aria-hidden="true" />
+          <FileUp class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
           <span>{{ t('builder.importChooseFileBtn') }}</span>
           <input type="file" accept=".json,application/json" class="sr-only" @change="onFileChange" />
         </label>
 
         <div>
-          <label for="import-json-box" class="mb-1.5 block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="import-json-box" class="mb-1.5 block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('builder.importPasteLabel') }}
           </label>
           <textarea
@@ -118,38 +117,40 @@ async function handleExport(): Promise<void> {
             v-model="rawJson"
             data-test="import-json-textarea"
             rows="8"
-            class="cb-textarea cb-hud text-xs"
+            class="cb-textarea cb-mono text-xs"
           />
         </div>
       </div>
     </div>
 
     <template #footer>
-      <button
+      <Button
         v-if="quizId"
-        type="button"
         data-test="export-download-btn"
+        variant="warn"
+        size="xs"
         :disabled="exporting"
-        class="cb-btn cb-btn-amber mr-auto text-xs"
+        class="mr-auto text-xs"
         @click="handleExport"
       >
         <Download class="h-4 w-4" aria-hidden="true" />
         <span>{{ t('builder.exportDownloadBtn') }}</span>
-      </button>
+      </Button>
 
-      <button type="button" class="cb-btn cb-btn-ghost text-xs" @click="emit('close'); playNav()">
+      <Button variant="ghost" size="xs" class="text-xs" @click="emit('close'); playNav()">
         {{ t('builder.closeModal') }}
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button
         data-test="import-submit-btn"
+        variant="primary"
+        size="xs"
         :disabled="importing || !rawJson.trim()"
-        class="cb-btn cb-btn-primary text-xs"
+        class="text-xs"
         @click="handleImport"
       >
         <Upload class="h-4 w-4" aria-hidden="true" />
         <span>{{ importing ? t('builder.importingBtn') : t('builder.importBtn') }}</span>
-      </button>
+      </Button>
     </template>
-  </CyberModal>
+  </Modal>
 </template>

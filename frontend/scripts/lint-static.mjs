@@ -19,19 +19,40 @@ function walk(dir) {
   return out
 }
 
-const files = walk(SRC).filter((f) => !f.endsWith('.spec.ts') && (f.endsWith('.vue') || f.endsWith('.ts')))
+const files = walk(SRC).filter(
+  (f) => !f.endsWith('.spec.ts') && (f.endsWith('.vue') || f.endsWith('.ts') || f.endsWith('.css')),
+)
 const issues = []
+
+const LEGACY_GBA_CLASS_RE = /\bgba-(?:btn|panel|card|badge|tag|input|select|dialog|modal|alert|tab|grid|paper|ink|wood)\b/
+const REDUCED_MOTION_WILDCARD_RE = /@media[^{]*prefers-reduced-motion[^{]*\{[^}]*\*/
+const LEGACY_WRAPPER_IMPORT_RE =
+  /from\s+['"]@\/shared\/components\/(?:Cyber[A-Za-z0-9]*|PixelIcon|pixelIcons)['"]|cyber-theme\.css/
 
 for (const file of files) {
   const rel = relative(ROOT, file)
   const text = readFileSync(file, 'utf8')
+  const uncommented = text.replace(/\/\*[\s\S]*?\*\//g, '')
   const lines = text.split('\n')
+
+  if (/--cb-px-/.test(text)) {
+    issues.push(`${rel}: legacy --cb-px-* token reference`)
+  }
+  if (/::-webkit-scrollbar/.test(text)) {
+    issues.push(`${rel}: forbidden ::-webkit-scrollbar override (use .cb-scroll)`)
+  }
+  if (REDUCED_MOTION_WILDCARD_RE.test(uncommented)) {
+    issues.push(`${rel}: forbidden wildcard * selector inside prefers-reduced-motion`)
+  }
+  if (LEGACY_WRAPPER_IMPORT_RE.test(text)) {
+    issues.push(`${rel}: forbidden reference to removed legacy wrapper or cyber-theme.css`)
+  }
 
   if (rel.endsWith('.vue')) {
     if (/v-html\s*=/.test(text)) {
       issues.push(`${rel}: forbidden v-html usage`)
     }
-    if (/gba-/.test(text)) {
+    if (LEGACY_GBA_CLASS_RE.test(text)) {
       issues.push(`${rel}: legacy gba-* class reference`)
     }
     if (/window\.confirm\s*\(/.test(text)) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { Alert, Button } from '@cobham/ui-vue'
 import { ImagePlus, Trash2, Upload } from 'lucide-vue-next'
 import { useQuizStore } from '@/shared/stores/quizStore'
 import { getMediaKind, sanitizeMediaUrl } from '@/shared/utils/media'
@@ -81,15 +82,15 @@ function removeMedia(idx: number): void {
 </script>
 
 <template>
-  <div class="cb-panel-muted space-y-3 border-dashed p-3.5">
+  <div class="cb-panel-recessed space-y-3 border-dashed p-3.5">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--cb-px-muted)]">
-        <ImagePlus class="h-4 w-4 text-[var(--cb-px-cyan)]" aria-hidden="true" />
+      <span class="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[var(--cb-muted)]">
+        <ImagePlus class="h-4 w-4 text-[var(--cb-info-fg)]" aria-hidden="true" />
         <span>{{ t('builder.mediaUploadLabel') }}</span>
       </span>
 
       <label class="cb-btn cb-btn-secondary min-h-9 cursor-pointer px-3 text-xs">
-        <Upload class="h-3.5 w-3.5 text-[var(--cb-px-cyan)]" aria-hidden="true" />
+        <Upload class="h-3.5 w-3.5 text-[var(--cb-info-fg)]" aria-hidden="true" />
         <span>{{ uploading ? t('builder.mediaUploading') : t('builder.mediaUploadBtn') }}</span>
         <input
           ref="fileInput"
@@ -102,9 +103,9 @@ function removeMedia(idx: number): void {
       </label>
     </div>
 
-    <div v-if="localError" role="alert" class="cb-alert-error px-3 py-2 text-xs font-semibold">
+    <Alert v-if="localError" tone="danger" class="text-xs font-semibold">
       {{ localError }}
-    </div>
+    </Alert>
 
     <div v-if="modelValue.length > 0" class="flex flex-wrap gap-3">
       <div
@@ -116,17 +117,18 @@ function removeMedia(idx: number): void {
           v-if="getMediaKind(item.type) === 'image' && sanitizeMediaUrl(item.url)"
           :src="sanitizeMediaUrl(item.url)!"
           :alt="item.alt || ''"
-          class="h-12 w-12 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-cover"
+          class="h-12 w-12 border border-[var(--cb-border-steel)] bg-[var(--cb-bg-deep)] object-cover"
         />
-        <span class="cb-hud max-w-36 truncate text-xs text-[var(--cb-px-text)]">{{ item.alt || item.url }}</span>
-        <button
-          type="button"
-          class="cb-btn cb-btn-danger min-h-9 min-w-9 px-2"
+        <span class="cb-mono max-w-36 truncate text-xs text-[var(--cb-text)]">{{ item.alt || item.url }}</span>
+        <Button
+          variant="danger"
+          size="xs"
+          class="min-h-9 min-w-9 px-2"
           :aria-label="t('builder.mediaRemoveBtn')"
           @click="removeMedia(idx)"
         >
           <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </div>
   </div>

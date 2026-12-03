@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Badge } from '@cobham/ui-vue'
 import { CheckCircle2 } from 'lucide-vue-next'
 import { t } from '@/shared/i18n/vi'
 import type {
@@ -128,23 +129,23 @@ const userSubmissionText = computed<string>(() => {
 
 <template>
   <div data-test="answer-reveal-box" class="cb-panel space-y-2.5 px-4 py-3 text-xs">
-    <div v-if="showUserAnswer" class="border-b border-[var(--cb-px-border-steel)] pb-2 text-[var(--cb-px-muted)]">
-      <span class="font-bold text-[var(--cb-px-text)]">{{ t('game.reveal.yourAnswerLabel') }} </span>
+    <div v-if="showUserAnswer" class="border-b border-[var(--cb-border-steel)] pb-2 text-[var(--cb-muted)]">
+      <span class="font-bold text-[var(--cb-text)]">{{ t('game.reveal.yourAnswerLabel') }} </span>
       <span>{{ userSubmissionText || t('game.reveal.emptyAnswer') }}</span>
     </div>
 
     <div class="flex flex-wrap items-start gap-2">
-      <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-emerald)]" :stroke-width="2.25" aria-hidden="true" />
+      <CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-primary-fg)]" :stroke-width="2.25" aria-hidden="true" />
       <div class="space-y-1">
-        <p class="font-bold text-[var(--cb-px-emerald)]">{{ t('game.reveal.title') }}</p>
-        <p v-if="matchingLines.length === 0" class="text-sm font-semibold text-[var(--cb-px-text)]">
+        <p class="font-bold text-[var(--cb-primary-fg)]">{{ t('game.reveal.title') }}</p>
+        <p v-if="matchingLines.length === 0" class="text-sm font-semibold text-[var(--cb-text)]">
           {{ correctTextSummary }}
         </p>
-        <ul v-else class="space-y-1 text-xs font-semibold text-[var(--cb-px-text)]">
+        <ul v-else class="space-y-1 text-xs font-semibold text-[var(--cb-text)]">
           <li v-for="(pair, idx) in matchingLines" :key="idx" class="flex flex-wrap items-center gap-1.5">
-            <span class="cb-badge cb-badge-neutral">{{ pair.left }}</span>
-            <span class="text-[var(--cb-px-muted)]">{{ t('game.reveal.pairArrow') }}</span>
-            <span class="cb-badge cb-badge-emerald">{{ pair.right }}</span>
+            <Badge variant="neutral">{{ pair.left }}</Badge>
+            <span class="text-[var(--cb-muted)]">{{ t('game.reveal.pairArrow') }}</span>
+            <Badge variant="primary">{{ pair.right }}</Badge>
           </li>
         </ul>
       </div>

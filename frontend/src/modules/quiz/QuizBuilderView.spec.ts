@@ -234,12 +234,12 @@ describe('QuizBuilderView', () => {
     await flushPromises()
     expect(publishCalled).toBe(true)
 
-    // Step 8: Delete uses CyberConfirmModal (never window.confirm)
+    // Step 8: Delete uses ConfirmModal (never window.confirm)
     const confirmSpy = vi.spyOn(window, 'confirm')
     await wrapper.find('[data-test="delete-quiz-btn"]').trigger('click')
     expect(confirmSpy).not.toHaveBeenCalled()
-    expect(wrapper.find('[data-testid="confirm-modal-submit"]').exists()).toBe(true)
-    await wrapper.find('[data-testid="confirm-modal-cancel"]').trigger('click')
+    expect(wrapper.find('[data-testid="cb-confirm-ok"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="cb-confirm-cancel"]').trigger('click')
 
     // Navigating back to /quizzes/new resets title instead of retaining previous quiz metadata.
     await router.push('/quizzes/new')

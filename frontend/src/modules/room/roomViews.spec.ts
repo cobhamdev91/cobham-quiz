@@ -278,7 +278,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     wrapper.unmount()
   })
 
-  it('uses CyberConfirmModal before kicking a member and shows clipboard copy feedback banner cleanly', async () => {
+  it('uses ConfirmModal before kicking a member and shows clipboard copy feedback banner cleanly', async () => {
     const store = useRoomStore()
     store.activeRoom = makeRoomSnapshot()
     const kickSpy = vi.spyOn(store, 'kickMember').mockResolvedValue(undefined)
@@ -301,7 +301,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     expect(writeText).toHaveBeenCalled()
     expect(wrapper.text()).toContain(t('room.lobby.copyJoinUrlSuccess'))
 
-    // Trigger kick -> opens CyberConfirmModal instead of window.confirm
+    // Trigger kick -> opens ConfirmModal instead of window.confirm
     await wrapper.get('[data-test="kick-member-m-2"]').trigger('click')
     await flushPromises()
     expect(confirmSpy).not.toHaveBeenCalled()
@@ -309,7 +309,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     expect(wrapper.text()).toContain(t('room.lobby.confirmKickTitle'))
     expect(wrapper.text()).toContain('PlayerRed2')
 
-    await wrapper.get('[data-testid="confirm-modal-submit"]').trigger('click')
+    await wrapper.get('[data-testid="cb-confirm-ok"]').trigger('click')
     await flushPromises()
     expect(kickSpy).toHaveBeenCalledWith('room-1', 'm-2')
     wrapper.unmount()
@@ -411,7 +411,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     }
     await flushPromises()
     expect(wrapper.text()).toContain('Bạn đã khóa đáp án')
-    expect(wrapper.find('.cb-badge-crimson').text()).toContain('(LOẠI)')
+    expect(wrapper.find('.cb-badge-danger').text()).toContain('(LOẠI)')
     expect(wrapper.findAll('button').find((b) => b.text().includes('Chốt đáp án chung'))).toBeUndefined()
     wrapper.unmount()
   })

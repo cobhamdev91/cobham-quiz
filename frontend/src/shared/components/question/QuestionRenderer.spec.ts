@@ -86,6 +86,15 @@ describe('blankTokens utility and QuestionRenderer', () => {
     const trueBtn = wrapper.find('[data-test="tf-true"]')
     await trueBtn.trigger('click')
     expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toEqual({ value: true })
+
+    const trueSelected = mount(QuestionRenderer, { props: { question: q, modelValue: { value: true } } })
+    expect(trueSelected.get('[data-test="tf-true"] svg:not([data-pixel-cursor])').classes()).toContain(
+      'text-[var(--cb-primary-solid-fg)]',
+    )
+    const falseSelected = mount(QuestionRenderer, { props: { question: q, modelValue: { value: false } } })
+    expect(falseSelected.get('[data-test="tf-false"] svg:not([data-pixel-cursor])').classes()).toContain(
+      'text-[var(--cb-danger-solid-fg)]',
+    )
   })
 
   it('renders short_answer and emits { text }', async () => {
@@ -179,7 +188,13 @@ describe('blankTokens utility and QuestionRenderer', () => {
     await wrapper.findAll('button[role="radio"]')[1]!.trigger('click')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(wrapper.find('[data-test="question-feedback"]').exists()).toBe(true)
-    expect(wrapper.find('svg').exists()).toBe(true)
+    expect(wrapper.get('[data-test="question-feedback"]').classes()).toContain('cb-alert')
+    const iconSvg = wrapper.get('[data-test="question-feedback"] svg')
+    expect(iconSvg.attributes('viewBox')).toBe('0 0 16 16')
+    expect(iconSvg.attributes('shape-rendering')).toBe('crispEdges')
+    const selectedSingleBadge = wrapper.get('button[role="radio"][aria-checked="true"] span.cb-mono')
+    expect(selectedSingleBadge.classes()).toContain('text-[var(--cb-info-solid-fg)]')
+    expect(wrapper.html()).not.toContain('--cb-px-')
   })
 
   it('renders active pixel cursor marker on checked multiple_choice option and partial-credit cb-alert-warn banner', () => {
@@ -208,6 +223,7 @@ describe('blankTokens utility and QuestionRenderer', () => {
     const checkedBtn = partialWrapper.findAll('button[role="checkbox"]')[0]!
     expect(checkedBtn.attributes('aria-checked')).toBe('true')
     expect(checkedBtn.find('[data-pixel-cursor="true"]').exists()).toBe(true)
+    expect(checkedBtn.findAll('span')[0]!.classes()).toContain('text-[var(--cb-info-solid-fg)]')
     expect(partialWrapper.get('[data-test="question-feedback"]').classes()).toContain('cb-alert-warn')
   })
 

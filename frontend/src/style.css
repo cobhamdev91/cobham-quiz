@@ -1,4 +1,5 @@
 @import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
 @import "@fontsource/be-vietnam-pro/600.css";
 @import "@fontsource/be-vietnam-pro/700.css";
 @import "@fontsource/be-vietnam-pro/800.css";
@@ -6,11 +7,16 @@
 @import "@fontsource/noto-sans/700.css";
 
 @import "tailwindcss";
-@import "./shared/styles/cyber-theme.css";
+@source "../node_modules/@cobham/ui-vue/dist";
+@import "@cobham/ui-core/core.css" layer(components);
+@import "@cobham/ui-core/kits/pixel.css";
+@import "@cobham/ui-core/perf.css";
+@import "@cobham/ui-vue/tailwind-preset.css";
+@import "./shared/styles/quiz-theme.css";
 
 @theme {
-  --font-sans: "Be Vietnam Pro", "Noto Sans", system-ui, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "Noto Sans Mono", "Liberation Mono", monospace;
+  --font-sans: var(--cb-font-sans);
+  --font-mono: var(--cb-font-mono);
 }
 
 @layer base {
@@ -18,8 +24,8 @@
   body,
   #app {
     min-height: 100%;
-    background-color: var(--cb-px-bg-deep);
-    color: var(--cb-px-text);
-    font-family: var(--font-sans);
+    background-color: var(--cb-bg-deep);
+    color: var(--cb-text);
+    font-family: var(--cb-font-sans);
   }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Badge, Button, PixelIcon } from '@cobham/ui-vue'
 import { Link2, X } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { t } from '@/shared/i18n/vi'
 import type { MatchingContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/index'
@@ -85,7 +85,7 @@ function clearPair(leftId: string): void {
 
 <template>
   <div class="space-y-4">
-    <p class="text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">{{ content.text }}</p>
+    <p class="text-base font-bold leading-relaxed text-[var(--cb-text)] sm:text-lg">{{ content.text }}</p>
 
     <div class="grid gap-4 md:grid-cols-2">
       <div class="space-y-2.5">
@@ -102,10 +102,10 @@ function clearPair(leftId: string): void {
             class="flex min-h-11 flex-1 items-center justify-between gap-2 border-2 px-3.5 py-2.5 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
             :class="
               activeLeftId === left.id
-                ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)] font-semibold text-[var(--cb-px-text)] shadow-[3px_3px_0_var(--cb-px-border-lo)]'
+                ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-bg)] font-semibold text-[var(--cb-text)] shadow-[3px_3px_0_var(--cb-border-lo)]'
                 : currentPairs[left.id]
-                  ? 'border-[var(--cb-px-amber-border)] bg-[var(--cb-px-amber-bg)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)]'
-                  : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:bg-[var(--cb-px-bg-hover)]'
+                  ? 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-bg)] text-[var(--cb-text)] shadow-[2px_2px_0_var(--cb-border-lo)]'
+                  : 'border-[var(--cb-border-steel)] bg-[var(--cb-bg-card)] text-[var(--cb-text)] shadow-[2px_2px_0_var(--cb-border-lo)] hover:bg-[var(--cb-bg-hover)]'
             "
             @click="selectLeft(left.id)"
           >
@@ -113,27 +113,27 @@ function clearPair(leftId: string): void {
               <PixelIcon
                 v-if="activeLeftId === left.id"
                 name="cursor"
-                size="sm"
-                class="cb-cursor-blink text-[var(--cb-px-cyan)]"
+                :size="16"
+                class="cb-cursor-blink"
               />
-              <span class="cb-badge cb-badge-neutral px-1.5">{{ leftIdx + 1 }}</span>
+              <Badge variant="neutral" class="px-1.5">{{ leftIdx + 1 }}</Badge>
               <span>{{ left.text }}</span>
             </span>
-            <span v-if="currentPairs[left.id]" class="cb-badge cb-badge-cyan text-xs">
+            <Badge v-if="currentPairs[left.id]" variant="info" class="text-xs">
               <Link2 class="h-3 w-3" :stroke-width="2.25" aria-hidden="true" />
               {{ rightTitleById[currentPairs[left.id]!] || currentPairs[left.id] }}
-            </span>
+            </Badge>
           </button>
 
-          <button
+          <Button
             v-if="currentPairs[left.id] && !disabled"
-            type="button"
+            variant="ghost"
             :aria-label="t('question.renderer.clearPair')"
-            class="cb-btn cb-btn-ghost min-w-11 px-0"
+            class="min-w-11 px-0"
             @click="clearPair(left.id)"
           >
-            <X class="h-4 w-4 text-[var(--cb-px-crimson)]" :stroke-width="2.25" aria-hidden="true" />
-          </button>
+            <X class="h-4 w-4 text-[var(--cb-danger-fg)]" :stroke-width="2.25" aria-hidden="true" />
+          </Button>
         </div>
       </div>
 
@@ -147,8 +147,8 @@ function clearPair(leftId: string): void {
           class="flex min-h-11 w-full items-center justify-between border-2 px-3.5 py-2.5 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
           :class="
             Object.values(currentPairs).includes(right.id)
-              ? 'border-[var(--cb-px-amber-border)] bg-[var(--cb-px-amber-bg)] font-semibold text-[var(--cb-px-amber)] shadow-[2px_2px_0_var(--cb-px-border-lo)]'
-              : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:bg-[var(--cb-px-bg-hover)]'
+              ? 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-bg)] font-semibold text-[var(--cb-warn-fg)] shadow-[2px_2px_0_var(--cb-border-lo)]'
+              : 'border-[var(--cb-border-steel)] bg-[var(--cb-bg-card)] text-[var(--cb-text)] shadow-[2px_2px_0_var(--cb-border-lo)] hover:bg-[var(--cb-bg-hover)]'
           "
           @click="pairWithRight(right.id)"
         >

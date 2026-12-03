@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { Alert, Button, Modal, ProgressBar } from '@cobham/ui-vue'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-vue-next'
-import CyberModal from '@/shared/components/CyberModal.vue'
 import QuestionRenderer from '@/shared/components/question/QuestionRenderer.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useQuizStore } from '@/shared/stores/quizStore'
@@ -92,35 +92,26 @@ watch(
 </script>
 
 <template>
-  <CyberModal
+  <Modal
     :open="open"
     :title="t('builder.previewModalTitle')"
     :description="modalSubtitle"
-    :close-label="t('builder.closeModal')"
-    max-width="xl"
+    size="xl"
     @update:open="(val) => { if (!val) { emit('close'); playNav() } }"
   >
     <div class="space-y-5">
-      <div
+      <ProgressBar
         v-if="questions.length > 0"
-        role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        :aria-valuenow="progressPercent"
-        class="cb-progress-track"
-      >
-        <div
-          data-test="preview-progress"
-          class="cb-progress-fill"
-          :style="{ width: `${progressPercent}%` }"
-        />
-      </div>
+        :value="progressPercent"
+        tone="primary"
+        :label="modalSubtitle"
+      />
 
-      <div v-if="errorBanner" role="alert" class="cb-alert-error px-4 py-2.5 text-sm font-medium">
+      <Alert v-if="errorBanner" tone="danger" class="text-sm font-medium">
         {{ errorBanner }}
-      </div>
+      </Alert>
 
-      <p v-if="!currentQuestion" class="cb-panel-muted p-6 text-center text-sm font-medium text-[var(--cb-px-muted)]">
+      <p v-if="!currentQuestion" class="cb-panel-recessed p-6 text-center text-sm font-medium text-[var(--cb-muted)]">
         {{ t('builder.previewEmpty') }}
       </p>
 
@@ -136,38 +127,41 @@ watch(
     <template #footer>
       <div class="flex w-full flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="xs"
             :disabled="currentIndex === 0"
-            class="cb-btn cb-btn-secondary text-xs"
+            class="text-xs"
             @click="go(-1)"
           >
             <ChevronLeft class="h-4 w-4" aria-hidden="true" />
             <span>{{ t('builder.previewPrevBtn') }}</span>
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="xs"
             :disabled="currentIndex >= questions.length - 1"
-            class="cb-btn cb-btn-secondary text-xs"
+            class="text-xs"
             @click="go(1)"
           >
             <span>{{ t('builder.previewNextBtn') }}</span>
             <ChevronRight class="h-4 w-4" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
 
-        <button
+        <Button
           v-if="currentQuestion"
-          type="button"
           data-test="preview-check-btn"
+          variant="primary"
+          size="xs"
           :disabled="checking || !currentSubmission"
-          class="cb-btn cb-btn-primary text-xs"
+          class="text-xs"
           @click="handleCheckAnswer"
         >
           <Check class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('builder.previewCheckBtn') }}</span>
-        </button>
+        </Button>
       </div>
     </template>
-  </CyberModal>
+  </Modal>
 </template>

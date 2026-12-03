@@ -33,7 +33,7 @@ function onInput(event: Event): void {
 
 <template>
   <div class="space-y-3">
-    <label :for="`sa-${question.id}`" class="block text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">
+    <label :for="`sa-${question.id}`" class="block text-base font-bold leading-relaxed text-[var(--cb-text)] sm:text-lg">
       {{ content.text }}
     </label>
     <input

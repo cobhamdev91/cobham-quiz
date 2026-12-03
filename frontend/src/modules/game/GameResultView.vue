@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { Alert, Badge, Button, PixelIcon, ProgressBar, Skeleton } from '@cobham/ui-vue'
 import { Bookmark, History, Home, RotateCcw, Sparkles } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
 import AnswerRevealBox from '@/shared/components/game/AnswerRevealBox.vue'
 import ScoreDeltaBanner from '@/shared/components/game/ScoreDeltaBanner.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
@@ -35,15 +34,15 @@ const canPracticeWrong = computed(() => {
 const rankBadgeClass = computed(() => {
   switch (detail.value?.summary.rank) {
     case 'S':
-      return 'border-[var(--cb-px-amber)] bg-[var(--cb-px-amber)] text-[var(--cb-px-bg-deep)]'
+      return 'border-[var(--cb-warn-border)] bg-[var(--cb-warn-solid)] text-[var(--cb-warn-solid-fg)]'
     case 'A':
-      return 'border-[var(--cb-px-emerald)] bg-[var(--cb-px-emerald)] text-[var(--cb-px-bg-deep)]'
+      return 'border-[var(--cb-primary-border)] bg-[var(--cb-primary-solid)] text-[var(--cb-primary-solid-fg)]'
     case 'B':
-      return 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan)] text-[var(--cb-px-bg-deep)]'
+      return 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-info-solid-fg)]'
     case 'C':
-      return 'border-[var(--cb-px-steel-hi)] bg-[var(--cb-px-bg-header)] text-[var(--cb-px-text)]'
+      return 'border-[var(--cb-border-hi)] bg-[var(--cb-bg-header)] text-[var(--cb-text)]'
     default:
-      return 'border-[var(--cb-px-crimson-border)] bg-[var(--cb-px-crimson-bg)] text-[var(--cb-px-crimson)]'
+      return 'border-[var(--cb-danger-border)] bg-[var(--cb-danger-bg)] text-[var(--cb-danger-fg)]'
   }
 })
 
@@ -58,11 +57,11 @@ function reviewStatusLabel(item: QuestionReviewItem): string {
   return t('game.result.status.incorrect')
 }
 
-function reviewStatusClass(item: QuestionReviewItem): string {
-  if (item.isCorrect) return 'cb-badge-emerald'
-  if (item.correctnessRatio > 0) return 'cb-badge-amber'
-  if (item.skipped || !item.answered) return 'cb-badge-neutral'
-  return 'cb-badge-crimson'
+function reviewStatusVariant(item: QuestionReviewItem): 'primary' | 'warn' | 'neutral' | 'danger' {
+  if (item.isCorrect) return 'primary'
+  if (item.correctnessRatio > 0) return 'warn'
+  if (item.skipped || !item.answered) return 'neutral'
+  return 'danger'
 }
 
 async function handlePracticeWrong(): Promise<void> {
@@ -110,70 +109,76 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-5xl space-y-6">
-    <div v-if="gameStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+    <Alert v-if="gameStore.errorMessage" tone="danger" class="text-sm font-medium">
       {{ gameStore.errorMessage }}
-    </div>
+    </Alert>
 
-    <CyberSkeleton v-if="gameStore.loading && !detail" :rows="5" />
+    <div v-if="gameStore.loading && !detail" class="cb-panel space-y-3 p-4" aria-hidden="true">
+      <Skeleton width="35%" height="1rem" />
+      <Skeleton width="90%" height="0.75rem" />
+      <Skeleton width="82%" height="0.75rem" />
+      <Skeleton width="74%" height="0.75rem" />
+      <Skeleton width="60%" height="0.75rem" />
+    </div>
 
     <template v-else-if="detail">
       <section class="cb-dialog p-5 sm:p-7">
         <div class="flex flex-wrap items-center justify-between gap-5">
           <div class="space-y-2">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="cb-badge cb-badge-cyan">{{ t(`game.mode.${detail.mode}.name`) }}</span>
-              <span class="cb-badge cb-badge-neutral">{{ t('game.result.badge') }}</span>
-              <span v-if="detail.summary.eliminated" data-test="eliminated-badge" class="cb-badge cb-badge-crimson">
+              <Badge variant="info">{{ t(`game.mode.${detail.mode}.name`) }}</Badge>
+              <Badge variant="neutral">{{ t('game.result.badge') }}</Badge>
+              <Badge v-if="detail.summary.eliminated" data-test="eliminated-badge" variant="danger">
                 {{ t('game.result.eliminatedBadge') }}
-              </span>
+              </Badge>
             </div>
-            <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-3xl">
+            <h1 class="text-2xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-3xl">
               {{ detail.quizTitle }}
             </h1>
-            <p class="text-base font-bold text-[var(--cb-px-emerald)]">
+            <p class="text-base font-bold text-[var(--cb-primary-fg)]">
               {{ t(`game.result.rankTitle.${detail.summary.rank}`) }}
             </p>
           </div>
 
           <div
-            class="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 border-2 shadow-[3px_3px_0_var(--cb-px-border-lo)]"
+            class="flex h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 border-2 shadow-[3px_3px_0_var(--cb-border-lo)]"
             :class="rankBadgeClass"
           >
-            <PixelIcon name="trophy" size="md" />
-            <span class="cb-hud text-xl font-extrabold leading-none">
+            <PixelIcon name="trophy" :size="24" />
+            <span class="cb-mono text-xl font-extrabold leading-none">
               {{ t('game.result.rankLabel', { rank: detail.summary.rank }) }}
             </span>
           </div>
         </div>
 
         <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div class="cb-panel-muted p-4">
-            <span class="cb-hud text-[11px] font-bold uppercase text-[var(--cb-px-dim)]">{{ t('game.result.statScore') }}</span>
-            <p class="cb-hud mt-1 text-3xl font-extrabold text-[var(--cb-px-amber)]">{{ detail.summary.score }}</p>
-            <p class="text-xs text-[var(--cb-px-muted)]">{{ t('game.result.statMaxScore', { max: detail.summary.maxPossibleScore }) }}</p>
+          <div class="cb-panel-recessed p-4">
+            <span class="cb-mono text-[11px] font-bold uppercase text-[var(--cb-dim)]">{{ t('game.result.statScore') }}</span>
+            <p class="cb-mono mt-1 text-3xl font-extrabold text-[var(--cb-warn-fg)]">{{ detail.summary.score }}</p>
+            <p class="text-xs text-[var(--cb-muted)]">{{ t('game.result.statMaxScore', { max: detail.summary.maxPossibleScore }) }}</p>
           </div>
-          <div class="cb-panel-muted p-4">
-            <span class="cb-hud text-[11px] font-bold uppercase text-[var(--cb-px-dim)]">{{ t('game.result.statAccuracy') }}</span>
-            <p class="cb-hud mt-1 text-3xl font-extrabold text-[var(--cb-px-emerald)]">{{ detail.summary.accuracyPercent }}%</p>
-            <p class="text-xs text-[var(--cb-px-muted)]">
+          <div class="cb-panel-recessed p-4">
+            <span class="cb-mono text-[11px] font-bold uppercase text-[var(--cb-dim)]">{{ t('game.result.statAccuracy') }}</span>
+            <p class="cb-mono mt-1 text-3xl font-extrabold text-[var(--cb-primary-fg)]">{{ detail.summary.accuracyPercent }}%</p>
+            <p class="text-xs text-[var(--cb-muted)]">
               {{ t('game.result.statCorrectDetail', { correct: detail.summary.correctCount, partial: detail.summary.partialCount, wrong: detail.summary.incorrectCount }) }}
             </p>
           </div>
-          <div class="cb-panel-muted p-4">
-            <span class="cb-hud text-[11px] font-bold uppercase text-[var(--cb-px-dim)]">{{ t('game.result.statBestStreak') }}</span>
-            <p class="cb-hud mt-1 text-3xl font-extrabold text-[var(--cb-px-cyan)]">x{{ detail.summary.bestStreak }}</p>
-            <p class="text-xs text-[var(--cb-px-muted)]">
+          <div class="cb-panel-recessed p-4">
+            <span class="cb-mono text-[11px] font-bold uppercase text-[var(--cb-dim)]">{{ t('game.result.statBestStreak') }}</span>
+            <p class="cb-mono mt-1 text-3xl font-extrabold text-[var(--cb-info-fg)]">x{{ detail.summary.bestStreak }}</p>
+            <p class="text-xs text-[var(--cb-muted)]">
               {{ t('game.result.statSkipped', { skipped: detail.summary.skippedCount, timedOut: detail.summary.timedOutCount, unanswered: detail.summary.unansweredCount }) }}
             </p>
           </div>
-          <div class="cb-panel-muted p-4">
-            <span class="cb-hud text-[11px] font-bold uppercase text-[var(--cb-px-dim)]">{{ t('game.result.statAvgLatency') }}</span>
-            <p class="cb-hud mt-1 text-3xl font-extrabold text-[var(--cb-px-text)]">{{ detail.summary.avgLatencyMs }} ms</p>
-            <p class="text-xs text-[var(--cb-px-muted)]">{{ t('game.result.statDuration', { sec: detail.summary.durationSec }) }}</p>
+          <div class="cb-panel-recessed p-4">
+            <span class="cb-mono text-[11px] font-bold uppercase text-[var(--cb-dim)]">{{ t('game.result.statAvgLatency') }}</span>
+            <p class="cb-mono mt-1 text-3xl font-extrabold text-[var(--cb-text)]">{{ detail.summary.avgLatencyMs }} ms</p>
+            <p class="text-xs text-[var(--cb-muted)]">{{ t('game.result.statDuration', { sec: detail.summary.durationSec }) }}</p>
           </div>
         </div>
 
-        <div class="mt-6 flex flex-wrap gap-2.5 border-t-2 border-[var(--cb-px-border-steel)] pt-4">
+        <div class="mt-6 flex flex-wrap gap-2.5 border-t-2 border-[var(--cb-border-steel)] pt-4">
           <RouterLink
             v-if="detail.quizId"
             :to="{ path: `/play/${detail.quizId}`, query: { mode: detail.mode } }"
@@ -184,17 +189,17 @@ onMounted(async () => {
             <span>{{ t('game.result.playAgainBtn') }}</span>
           </RouterLink>
 
-          <button
+          <Button
             v-if="canPracticeWrong"
-            type="button"
             data-test="practice-wrong-btn"
+            variant="warn"
             :disabled="gameStore.mutating"
-            class="cb-btn cb-btn-amber min-h-11 px-5"
+            class="min-h-11 px-5"
             @click="handlePracticeWrong"
           >
             <Sparkles class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
             <span>{{ t('game.result.practiceWrongBtn') }}</span>
-          </button>
+          </Button>
 
           <RouterLink
             v-if="isRegisteredUser"
@@ -214,44 +219,40 @@ onMounted(async () => {
       </section>
 
       <section v-if="detail.topicBreakdown.length > 0" class="cb-panel space-y-4 p-5 sm:p-6">
-        <h2 class="cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-cyan)]">
+        <h2 class="cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-info-fg)]">
           {{ t('game.result.topicBreakdownTitle') }}
         </h2>
         <div class="space-y-3">
           <div
             v-for="(tb, idx) in detail.topicBreakdown"
             :key="tb.topicId || idx"
-            class="cb-panel-muted p-3.5"
+            class="cb-panel-recessed p-3.5"
           >
-            <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[var(--cb-px-text)]">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm font-bold text-[var(--cb-text)]">
               <span>{{ tb.topicTitle || t('game.result.topicGeneral') }}</span>
-              <span class="cb-hud text-xs text-[var(--cb-px-muted)]">
+              <span class="cb-mono text-xs text-[var(--cb-muted)]">
                 {{ t('game.result.topicStats', { correct: tb.correctCount, answered: tb.answeredCount, total: tb.totalQuestions, points: tb.pointsEarned, latency: tb.avgLatencyMs }) }}
               </span>
             </div>
             <div class="mt-2.5 flex items-center gap-3">
-              <div
-                role="progressbar"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                :aria-valuenow="Math.round(tb.accuracyPercent)"
-                :aria-label="tb.topicTitle || t('game.result.topicGeneral')"
-                class="cb-progress-track flex-1"
-              >
-                <div class="cb-progress-fill" :style="{ width: `${tb.accuracyPercent}%` }" />
-              </div>
-              <span class="cb-hud w-14 text-right text-xs font-extrabold text-[var(--cb-px-text)]">{{ tb.accuracyPercent }}%</span>
+              <ProgressBar
+                :value="Math.round(tb.accuracyPercent)"
+                tone="primary"
+                :label="tb.topicTitle || t('game.result.topicGeneral')"
+                class="flex-1"
+              />
+              <span class="cb-mono w-14 text-right text-xs font-extrabold text-[var(--cb-text)]">{{ tb.accuracyPercent }}%</span>
             </div>
           </div>
         </div>
       </section>
 
       <section class="space-y-3">
-        <h2 class="cb-hud text-sm font-extrabold uppercase tracking-wider text-[var(--cb-px-text)]">
+        <h2 class="cb-mono text-sm font-extrabold uppercase tracking-wider text-[var(--cb-text)]">
           {{ t('game.result.reviewsTitle', { count: detail.questionReviews.length }) }}
         </h2>
 
-        <div class="max-h-[640px] space-y-3 overflow-y-auto pr-1">
+        <div class="cb-scroll max-h-[640px] space-y-3 overflow-y-auto pr-1">
           <article
             v-for="item in detail.questionReviews"
             :key="item.sessionQuestionId"
@@ -259,24 +260,24 @@ onMounted(async () => {
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="cb-badge cb-badge-neutral cb-hud">#{{ item.orderIndex + 1 }}</span>
-                <span class="cb-badge" :class="reviewStatusClass(item)">{{ reviewStatusLabel(item) }}</span>
-                <span v-if="item.topicTitle" class="cb-badge cb-badge-cyan">{{ item.topicTitle }}</span>
+                <Badge variant="neutral" class="cb-mono">#{{ item.orderIndex + 1 }}</Badge>
+                <Badge :variant="reviewStatusVariant(item)">{{ reviewStatusLabel(item) }}</Badge>
+                <Badge v-if="item.topicTitle" variant="info">{{ item.topicTitle }}</Badge>
               </div>
 
-              <button
+              <Button
                 v-if="isRegisteredUser && item.sourceQuestionId"
-                type="button"
-                class="cb-btn min-h-9 px-3 text-xs"
-                :class="gameStore.flaggedQuestions[item.sourceQuestionId] ? 'cb-btn-amber' : 'cb-btn-ghost'"
+                :variant="gameStore.flaggedQuestions[item.sourceQuestionId] ? 'warn' : 'ghost'"
+                size="xs"
+                class="min-h-9 px-3 text-xs"
                 @click="handleToggleFlag(item.sourceQuestionId)"
               >
                 <Bookmark class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
                 <span>{{ gameStore.flaggedQuestions[item.sourceQuestionId] ? t('game.hud.flaggedQuestion') : t('game.hud.flagQuestion') }}</span>
-              </button>
+              </Button>
             </div>
 
-            <p class="text-sm font-bold text-[var(--cb-px-text)]">{{ extractQuestionPrompt(item.content) }}</p>
+            <p class="text-sm font-bold text-[var(--cb-text)]">{{ extractQuestionPrompt(item.content) }}</p>
 
             <ScoreDeltaBanner
               v-if="item.answered"
@@ -294,7 +295,7 @@ onMounted(async () => {
 
             <p
               v-if="item.explanation"
-              class="border-l-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-bg-muted)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-px-text)]"
+              class="border-l-2 border-[var(--cb-info-border)] bg-[var(--cb-bg-deep)] px-3 py-2 text-xs leading-relaxed text-[var(--cb-text)]"
             >
               {{ item.explanation }}
             </p>

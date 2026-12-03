@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { FileText, FolderKanban, ShieldAlert, Sliders, Users } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { Alert, PixelIcon } from '@cobham/ui-vue'
+import { FileText, FolderKanban, Sliders, Users } from 'lucide-vue-next'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAdminStore } from '@/shared/stores/adminStore'
 import AccessPolicyPanel from './AccessPolicyPanel.vue'
@@ -35,20 +35,20 @@ onMounted(async () => {
   <section class="space-y-6">
     <div class="cb-dialog p-5 sm:p-6">
       <div class="flex items-center gap-3.5">
-        <div class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-amber-border)] bg-[var(--cb-px-amber-bg)]">
-          <PixelIcon name="shield" size="lg" />
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-warn-border)] bg-[var(--cb-warn-bg)]">
+          <PixelIcon name="shield" :size="32" />
         </div>
         <div>
-          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-2xl">
+          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-2xl">
             {{ t('admin.title') }}
           </h1>
-          <p class="mt-0.5 text-xs leading-relaxed text-[var(--cb-px-muted)]">{{ t('admin.subtitle') }}</p>
+          <p class="mt-0.5 text-xs leading-relaxed text-[var(--cb-muted)]">{{ t('admin.subtitle') }}</p>
         </div>
       </div>
 
       <div
         role="tablist"
-        class="mt-5 flex flex-wrap gap-2 border-t-2 border-[var(--cb-px-border-steel)] pt-4"
+        class="mt-5 flex flex-wrap gap-2 border-t-2 border-[var(--cb-border-steel)] pt-4"
       >
         <button
           data-testid="tab-policy"
@@ -104,14 +104,9 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div
-      v-if="adminStore.errorMessage"
-      role="alert"
-      class="cb-alert-error flex items-start gap-2.5 p-4 text-sm font-medium"
-    >
-      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-crimson)]" aria-hidden="true" />
-      <span>{{ adminStore.errorMessage }}</span>
-    </div>
+    <Alert v-if="adminStore.errorMessage" tone="danger" class="text-sm font-medium">
+      {{ adminStore.errorMessage }}
+    </Alert>
 
     <AccessPolicyPanel v-if="activeTab === 'policy'" />
     <UserManagementPanel v-else-if="activeTab === 'users'" />

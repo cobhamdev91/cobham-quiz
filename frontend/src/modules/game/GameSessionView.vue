@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Alert, Badge, Button, ConfirmModal, PixelIcon, Skeleton } from '@cobham/ui-vue'
 import { Bookmark, Check, ChevronLeft, ChevronRight, Flag, Play, SkipForward } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberConfirmModal from '@/shared/components/CyberConfirmModal.vue'
-import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
 import AnswerRevealBox from '@/shared/components/game/AnswerRevealBox.vue'
 import ScoreDeltaBanner from '@/shared/components/game/ScoreDeltaBanner.vue'
 import QuestionRenderer from '@/shared/components/question/QuestionRenderer.vue'
@@ -356,15 +354,20 @@ onMounted(async () => {
 
 <template>
   <div class="mx-auto max-w-4xl space-y-4">
-    <div v-if="gameStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+    <Alert v-if="gameStore.errorMessage" tone="danger" class="text-sm font-medium">
       {{ gameStore.errorMessage }}
-    </div>
+    </Alert>
 
-    <div v-if="expiredNotice" role="status" class="cb-alert-warn px-4 py-3 text-sm font-semibold">
+    <Alert v-if="expiredNotice" tone="warn" class="text-sm font-semibold">
       {{ expiredNotice }}
-    </div>
+    </Alert>
 
-    <CyberSkeleton v-if="gameStore.loading && !session" :rows="4" />
+    <div v-if="gameStore.loading && !session" class="cb-panel space-y-3 p-4" aria-hidden="true">
+      <Skeleton width="35%" height="1rem" />
+      <Skeleton width="90%" height="0.75rem" />
+      <Skeleton width="80%" height="0.75rem" />
+      <Skeleton width="65%" height="0.75rem" />
+    </div>
 
     <template v-else-if="session">
       <SessionHudBar
@@ -392,37 +395,37 @@ onMounted(async () => {
       />
 
       <section v-if="isPaused" class="cb-dialog space-y-4 p-7 text-center">
-        <PixelIcon name="controller" size="lg" class="mx-auto" />
-        <h2 class="text-xl font-extrabold text-[var(--cb-px-text)]">{{ t('game.hud.pausedOverlayTitle') }}</h2>
-        <p class="mx-auto max-w-md text-sm text-[var(--cb-px-muted)]">{{ t('game.hud.pausedOverlayDesc') }}</p>
-        <button type="button" class="cb-btn cb-btn-amber min-h-11 px-6" @click="handlePauseToggle">
+        <PixelIcon name="controller" :size="32" class="mx-auto" />
+        <h2 class="text-xl font-extrabold text-[var(--cb-text)]">{{ t('game.hud.pausedOverlayTitle') }}</h2>
+        <p class="mx-auto max-w-md text-sm text-[var(--cb-muted)]">{{ t('game.hud.pausedOverlayDesc') }}</p>
+        <Button variant="warn" class="min-h-11 px-6" @click="handlePauseToggle">
           <Play class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('game.hud.resumeBtn') }}</span>
-        </button>
+        </Button>
       </section>
 
       <section v-else-if="currentQuestionProp" class="cb-panel space-y-4 p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--cb-px-border-steel)] pb-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--cb-border-steel)] pb-2.5">
           <div class="flex flex-wrap items-center gap-2">
-            <span v-if="activeQuestionDTO?.topicTitle" class="cb-badge cb-badge-cyan">
+            <Badge v-if="activeQuestionDTO?.topicTitle" variant="info">
               {{ activeQuestionDTO.topicTitle }}
-            </span>
-            <span class="cb-badge cb-badge-neutral">
+            </Badge>
+            <Badge variant="neutral">
               {{ t(`question.type.${currentQuestionProp.type}`) }}
-            </span>
+            </Badge>
           </div>
 
-          <button
+          <Button
             v-if="isRegisteredUser && currentSourceQuestionId"
-            type="button"
             data-test="game-flag-btn"
-            class="cb-btn min-h-9 px-3 text-xs"
-            :class="isFlagged ? 'cb-btn-amber' : 'cb-btn-ghost'"
+            :variant="isFlagged ? 'warn' : 'ghost'"
+            size="xs"
+            class="min-h-9 px-3 text-xs"
             @click="handleToggleFlag"
           >
             <Bookmark class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
             <span>{{ isFlagged ? t('game.hud.flaggedQuestion') : t('game.hud.flagQuestion') }}</span>
-          </button>
+          </Button>
         </div>
 
         <QuestionRenderer
@@ -449,110 +452,110 @@ onMounted(async () => {
 
         <div
           v-if="isFreeSheet"
-          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-px-border-steel)] pt-3.5"
+          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-border-steel)] pt-3.5"
         >
-          <button
-            type="button"
+          <Button
             data-test="sheet-prev-btn"
+            variant="secondary"
             :disabled="freeSheet.activeSheetIndex.value === 0"
-            class="cb-btn cb-btn-secondary min-h-11 px-4"
+            class="min-h-11 px-4"
             @click="freeSheet.selectSheetQuestion(freeSheet.activeSheetIndex.value - 1)"
           >
             <ChevronLeft class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
             <span>{{ t('game.hud.prevQuestionBtn') }}</span>
-          </button>
+          </Button>
 
           <div class="flex flex-wrap gap-2">
-            <button
+            <Button
               v-if="session.rules.immediateFeedback && !isCurrentSheetLocked"
-              type="button"
               data-test="game-submit-btn"
+              variant="primary"
               :disabled="!hasValidSubmission || gameStore.mutating"
-              class="cb-btn cb-btn-primary min-h-11 px-5"
+              class="min-h-11 px-5"
               @click="handleSubmit"
             >
               <Check class="h-4 w-4" :stroke-width="2.5" aria-hidden="true" />
               <span>{{ t('game.hud.checkQuestionBtn') }}</span>
-            </button>
+            </Button>
 
-            <button
+            <Button
               v-if="freeSheet.activeSheetIndex.value + 1 < session.totalQuestions"
-              type="button"
               data-test="sheet-next-btn"
-              class="cb-btn cb-btn-cyan min-h-11 px-5"
+              variant="info"
+              class="min-h-11 px-5"
               @click="freeSheet.selectSheetQuestion(freeSheet.activeSheetIndex.value + 1)"
             >
               <span>{{ t('game.hud.nextBtn') }}</span>
               <ChevronRight class="h-4 w-4" :stroke-width="2.5" aria-hidden="true" />
-            </button>
-            <button
+            </Button>
+            <Button
               v-else
-              type="button"
               data-test="sheet-finish-btn"
-              class="cb-btn cb-btn-amber min-h-11 px-5"
+              variant="warn"
+              class="min-h-11 px-5"
               @click="showFinishModal = true; playSelect()"
             >
               <Flag class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
               <span>{{ t('game.hud.finishExamBtn') }}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         <div
           v-else
-          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-px-border-steel)] pt-3.5"
+          class="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[var(--cb-border-steel)] pt-3.5"
         >
-          <button
+          <Button
             v-if="!session.awaitingNext && session.rules.allowSkip"
-            type="button"
             data-test="game-skip-btn"
+            variant="secondary"
             :disabled="gameStore.mutating"
-            class="cb-btn cb-btn-secondary min-h-11 px-4"
+            class="min-h-11 px-4"
             @click="handleNext(true)"
           >
             <SkipForward class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
             <span>{{ t('game.hud.skipBtn') }}</span>
-          </button>
+          </Button>
           <span v-else />
 
-          <button
+          <Button
             v-if="!session.awaitingNext"
-            type="button"
             data-test="game-submit-btn"
+            variant="primary"
             :disabled="!hasValidSubmission || gameStore.mutating"
-            class="cb-btn cb-btn-primary min-h-11 px-6"
+            class="min-h-11 px-6"
             @click="handleSubmit"
           >
             <Check class="h-4 w-4" :stroke-width="2.5" aria-hidden="true" />
             <span>{{ gameStore.mutating ? t('game.hud.submittingBtn') : t('game.hud.submitBtn') }}</span>
-          </button>
+          </Button>
 
-          <button
+          <Button
             v-else
-            type="button"
             data-test="game-next-btn"
+            variant="warn"
             :disabled="gameStore.mutating"
-            class="cb-btn cb-btn-amber min-h-11 px-6"
+            class="min-h-11 px-6"
             @click="handleNext(false)"
           >
             <span>{{ session.hasMoreQuestions ? t('game.hud.nextBtn') : t('game.hud.viewResultBtn') }}</span>
             <ChevronRight class="h-4 w-4" :stroke-width="2.5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </section>
 
-      <div v-else class="cb-panel p-8 text-center text-sm text-[var(--cb-px-muted)]">
+      <div v-else class="cb-panel p-8 text-center text-sm text-[var(--cb-muted)]">
         {{ t('game.hud.noActiveQuestion') }}
       </div>
     </template>
 
-    <CyberConfirmModal
+    <ConfirmModal
       :open="showFinishModal"
       :title="t('game.hud.confirmFinishTitle')"
       :message="finishConfirmMessage"
       :confirm-label="t('game.hud.confirmFinishYes')"
       :cancel-label="t('game.hud.confirmFinishCancel')"
-      :busy="gameStore.mutating"
+      :loading="gameStore.mutating"
       danger
       @update:open="showFinishModal = $event"
       @confirm="handleConfirmFinish"

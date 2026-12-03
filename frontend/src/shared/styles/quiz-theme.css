@@ -1,0 +1,41 @@
+/* Cobham Quiz — App-specific animation & QR utilities atop @cobham/ui-core */
+
+@layer components {
+  /* Scan-safe high contrast QR matrix fills across both light & dark theme presets */
+  .cb-qr-bg {
+    fill: #ffffff;
+    background-color: #ffffff;
+  }
+
+  .cb-qr-fg {
+    fill: #080d17;
+  }
+
+  /* Arcade selection cursor blink */
+  @keyframes cb-cursor-step {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0.3;
+    }
+  }
+
+  .cb-cursor-blink {
+    animation: cb-cursor-step 0.85s steps(1, end) infinite;
+  }
+}
+
+[data-cb-perf='lite'] .cb-cursor-blink,
+.cb-perf-lite .cb-cursor-blink {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-cursor-blink {
+    animation: none !important;
+  }
+}
+

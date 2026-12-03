@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Button } from '@cobham/ui-vue'
 import { Bookmark } from 'lucide-vue-next'
 import { t } from '@/shared/i18n/vi'
 import type { GameQuestionDTO, GameSessionSnapshot, QuestionSubmission } from '@/shared/types/index'
@@ -16,43 +17,43 @@ const emit = defineEmits<{
   selectQuestion: [index: number]
 }>()
 
-function buttonToneClass(qItem: GameQuestionDTO, idx: number): string {
+function buttonVariant(qItem: GameQuestionDTO, idx: number): 'info' | 'primary' | 'danger' | 'warn' | 'secondary' {
   if (idx === props.activeSheetIndex) {
-    return 'cb-btn-cyan'
+    return 'info'
   }
   const checked = props.session.checkedFeedback?.[qItem.id]
   if (checked?.evaluation.isCorrect) {
-    return 'cb-btn-primary'
+    return 'primary'
   }
   if (checked) {
-    return 'cb-btn-danger'
+    return 'danger'
   }
   if (props.localDrafts[qItem.id] || props.session.drafts?.[qItem.id]) {
-    return 'cb-btn-amber'
+    return 'warn'
   }
-  return 'cb-btn-secondary'
+  return 'secondary'
 }
 </script>
 
 <template>
   <section class="cb-panel space-y-2.5 p-3.5 sm:p-4">
-    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--cb-px-text)]">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[var(--cb-text)]">
       <span>
         {{ t('game.hud.freeSheetGridTitle', { drafted: draftedQuestionCount, total: session.totalQuestions }) }}
       </span>
-      <span v-if="draftStatusLabel" class="cb-hud text-[var(--cb-px-emerald)]">
+      <span v-if="draftStatusLabel" class="cb-mono text-[var(--cb-primary-fg)]">
         {{ draftStatusLabel }}
       </span>
     </div>
 
-    <div data-testid="freesheet-grid-scroll" class="flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1">
-      <button
+    <div data-testid="freesheet-grid-scroll" class="cb-scroll flex max-h-36 flex-wrap gap-1.5 overflow-y-auto pr-1">
+      <Button
         v-for="(qItem, idx) in session.questions"
         :key="qItem.id"
-        type="button"
         :data-test="`sheet-nav-${idx}`"
-        class="cb-btn cb-hud min-h-10 min-w-10 px-2.5 py-1 text-xs"
-        :class="buttonToneClass(qItem, idx)"
+        :variant="buttonVariant(qItem, idx)"
+        size="xs"
+        class="cb-mono min-h-10 min-w-10 px-2.5 py-1 text-xs"
         @click="emit('selectQuestion', idx)"
       >
         <span>{{ idx + 1 }}</span>
@@ -61,7 +62,7 @@ function buttonToneClass(qItem: GameQuestionDTO, idx: number): string {
           class="h-3 w-3"
           aria-hidden="true"
         />
-      </button>
+      </Button>
     </div>
   </section>
 </template>

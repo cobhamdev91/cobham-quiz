@@ -3,9 +3,11 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import App from './App.vue'
+import AppShell from '@/shared/layouts/AppShell.vue'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { __resetRetroSfxForTests, SFX_STORAGE_KEY } from '@/shared/audio/useRetroSfx'
+import { QUIZ_THEME_STORAGE_KEY } from '@/shared/constants/theme'
 import { t } from '@/shared/i18n/vi'
 
 function createTestRouter() {
@@ -246,5 +248,61 @@ describe('App 5-layout dispatch and Cyber Arcade shells', () => {
     await router.push('/quizzes/new')
     expect(appWrapper.get('[data-testid="builder-shell"]').classes()).toContain('lg:overflow-hidden')
     expect(appWrapper.get('main#main-content').classes()).toContain('lg:overflow-hidden')
+  })
+
+  it('wires CobhamUiProvider defaults, switches theme presets, persists localStorage, and recovers from corrupt storage', async () => {
+    localStorage.setItem(QUIZ_THEME_STORAGE_KEY, '{invalid-json')
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] },
+    })
+
+    expect(document.documentElement.getAttribute('data-cb-kit')).toBe('pixel')
+    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('cyber-dark')
+    expect(document.documentElement.getAttribute('data-cb-perf')).toBe('balanced')
+
+    const themeSelect = wrapper.get('[data-testid="theme-preset-select"]')
+    expect(themeSelect.element.closest('[role="group"]')?.getAttribute('aria-label')).toBe(t('theme.label'))
+    await themeSelect.get('[data-testid="cb-select-trigger"]').trigger('click')
+    const lightOpt = themeSelect.findAll('[role="option"]').find((b) => b.text().includes(t('theme.preset.cyberLight')))
+    expect(lightOpt).toBeDefined()
+    await lightOpt!.trigger('click')
+
+    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('cyber-light')
+    const saved = JSON.parse(localStorage.getItem(QUIZ_THEME_STORAGE_KEY) || '{}') as { theme?: string }
+    expect(saved.theme).toBe('cyber-light')
+
+    // Mobile drawer also exposes theme preset switcher below md breakpoint
+    await wrapper.get(`button[aria-label="${t('nav.openMenu')}"]`).trigger('click')
+    const mobileThemeSelect = wrapper.get('[data-testid="mobile-theme-preset-select"]')
+    await mobileThemeSelect.get('[data-testid="cb-select-trigger"]').trigger('click')
+    const creamOpt = mobileThemeSelect.findAll('[role="option"]').find((b) => b.text().includes(t('theme.preset.gbaCream')))
+    expect(creamOpt).toBeDefined()
+    await creamOpt!.trigger('click')
+    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('gba-cream')
+
+    wrapper.unmount()
+
+    // Remount restores saved preset cleanly
+    const remounted = mount(App, { global: { plugins: [router] } })
+    expect(document.documentElement.getAttribute('data-cb-theme')).toBe('gba-cream')
+    remounted.unmount()
+  })
+
+  it('mounts AppShell standalone without CobhamUiProvider without throwing', async () => {
+    const router = createTestRouter()
+    await router.push('/')
+    await router.isReady()
+
+    const shellWrapper = mount(AppShell, {
+      global: { plugins: [router] },
+      slots: { default: '<p>Standalone</p>' },
+    })
+    expect(shellWrapper.find('[data-testid="cyber-sidebar"]').exists()).toBe(true)
+    expect(shellWrapper.find('[data-testid="theme-preset-select"]').exists()).toBe(false)
+    shellWrapper.unmount()
   })
 })

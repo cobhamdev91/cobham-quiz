@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { LayoutGrid, List, Lock, Search } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberEmptyState from '@/shared/components/CyberEmptyState.vue'
-import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
+import { Alert, Button, EmptyState, Input, PixelIcon, Skeleton } from '@cobham/ui-vue'
+import { LayoutGrid, List, Search } from 'lucide-vue-next'
 import QuizCard from '@/shared/components/QuizCard.vue'
 import HostRoomModal from '@/shared/components/room/HostRoomModal.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
@@ -122,12 +120,12 @@ onMounted(() => {
     <section class="cb-dialog flex flex-wrap items-center justify-between gap-4 p-5">
       <div class="space-y-1">
         <div class="flex items-center gap-2.5">
-          <PixelIcon name="book" size="md" />
-          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-2xl">
+          <PixelIcon name="book" :size="24" />
+          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-2xl">
             {{ t('explore.title') }}
           </h1>
         </div>
-        <p class="text-xs leading-relaxed text-[var(--cb-px-muted)]">{{ t('explore.subtitle') }}</p>
+        <p class="text-xs leading-relaxed text-[var(--cb-muted)]">{{ t('explore.subtitle') }}</p>
       </div>
 
       <div class="flex items-center gap-2">
@@ -138,45 +136,43 @@ onMounted(() => {
           <option value="alpha">{{ t('explore.sortAlpha') }}</option>
         </select>
 
-        <button
-          type="button"
+        <Button
           data-testid="view-grid-btn"
           :aria-label="t('explore.viewGrid')"
           :aria-pressed="layoutMode === 'grid'"
-          class="cb-btn min-h-10 min-w-10 px-2.5"
-          :class="layoutMode === 'grid' ? 'cb-btn-cyan' : 'cb-btn-ghost'"
+          :variant="layoutMode === 'grid' ? 'info' : 'ghost'"
+          class="min-h-10 min-w-10 px-2.5"
           @click="layoutMode = 'grid'"
         >
           <LayoutGrid class="h-4 w-4" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
           data-testid="view-list-btn"
           :aria-label="t('explore.viewList')"
           :aria-pressed="layoutMode === 'list'"
-          class="cb-btn min-h-10 min-w-10 px-2.5"
-          :class="layoutMode === 'list' ? 'cb-btn-cyan' : 'cb-btn-ghost'"
+          :variant="layoutMode === 'list' ? 'info' : 'ghost'"
+          class="min-h-10 min-w-10 px-2.5"
           @click="layoutMode = 'list'"
         >
           <List class="h-4 w-4" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     </section>
 
     <section class="cb-panel space-y-4 p-4">
       <form class="flex flex-wrap gap-2" @submit.prevent="submitSearch">
         <div class="relative min-w-0 flex-1">
-          <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cb-px-muted)]" aria-hidden="true" />
-          <input
+          <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--cb-muted)]" aria-hidden="true" />
+          <Input
             v-model="searchInput"
             type="search"
             :placeholder="t('explore.searchPlaceholder')"
-            class="cb-input pl-9"
+            class="pl-9"
           />
         </div>
-        <button type="submit" class="cb-btn cb-btn-cyan shrink-0">
+        <Button type="submit" variant="info" class="shrink-0">
           {{ t('home.searchBtn') }}
-        </button>
+        </Button>
       </form>
 
       <div class="flex flex-wrap gap-2">
@@ -201,23 +197,26 @@ onMounted(() => {
       </div>
     </section>
 
-    <div v-if="!canPlaySolo" class="cb-alert-warn flex items-center gap-2 px-4 py-2.5 text-xs font-semibold">
-      <Lock class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{{ soloDisabledNotice }}</span>
-    </div>
+    <Alert v-if="!canPlaySolo" tone="warn" class="text-xs font-semibold">
+      {{ soloDisabledNotice }}
+    </Alert>
 
-    <div v-if="quizStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+    <Alert v-if="quizStore.errorMessage" tone="danger" class="text-sm font-medium">
       {{ quizStore.errorMessage }}
-    </div>
+    </Alert>
 
     <div v-if="quizStore.loading" class="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-      <CyberSkeleton v-for="idx in 6" :key="idx" :rows="3" />
+      <div v-for="idx in 6" :key="idx" class="cb-panel space-y-3 p-4">
+        <Skeleton width="35%" height="1rem" />
+        <Skeleton width="88%" height="0.75rem" />
+        <Skeleton width="72%" height="0.75rem" />
+      </div>
     </div>
 
-    <CyberEmptyState
+    <EmptyState
       v-else-if="sortedQuizzes.length === 0"
       :title="t('explore.emptyTitle')"
-      :subtitle="t('explore.emptyDesc')"
+      :description="t('explore.emptyDesc')"
       icon="scroll"
     />
 

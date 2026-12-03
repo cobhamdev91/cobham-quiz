@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { PixelIcon } from '@cobham/ui-vue'
 import { CheckCircle2 } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { getMediaKind, resolveSafeOptionMedia } from '@/shared/utils/media'
 import type { ChoiceQuestionContent, PublicQuestionItem, QuestionSubmission } from '@/shared/types/index'
@@ -38,7 +38,7 @@ function selectOption(optionId: string): void {
 
 <template>
   <fieldset class="space-y-4">
-    <legend class="text-base font-bold leading-relaxed text-[var(--cb-px-text)] sm:text-lg">
+    <legend class="text-base font-bold leading-relaxed text-[var(--cb-text)] sm:text-lg">
       {{ content.text }}
     </legend>
 
@@ -53,24 +53,24 @@ function selectOption(optionId: string): void {
         class="flex min-h-12 w-full items-start gap-3 border-2 px-4 py-3 text-left text-sm transition-colors duration-75 disabled:cursor-not-allowed disabled:opacity-70"
         :class="
           selectedId === opt.id
-            ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)] font-semibold text-[var(--cb-px-text)] shadow-[inset_0_1px_0_var(--cb-px-cyan),3px_3px_0_var(--cb-px-border-lo)]'
-            : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)] hover:border-[var(--cb-px-border-hi)] hover:bg-[var(--cb-px-bg-hover)]'
+            ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-bg)] font-semibold text-[var(--cb-text)] shadow-[inset_0_1px_0_var(--cb-info-solid),3px_3px_0_var(--cb-border-lo)]'
+            : 'border-[var(--cb-border-steel)] bg-[var(--cb-bg-card)] text-[var(--cb-text)] shadow-[2px_2px_0_var(--cb-border-lo)] hover:border-[var(--cb-border-hi)] hover:bg-[var(--cb-bg-hover)]'
         "
         @click="selectOption(opt.id)"
       >
         <PixelIcon
           v-if="selectedId === opt.id"
           name="cursor"
-          size="sm"
+          :size="16"
           data-pixel-cursor="true"
-          class="cb-cursor-blink mt-1 text-[var(--cb-px-cyan)]"
+          class="cb-cursor-blink mt-1"
         />
         <span
-          class="cb-hud mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center border border-[var(--cb-px-border-steel)] text-xs font-extrabold uppercase"
+          class="cb-mono mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center border border-[var(--cb-border-steel)] text-xs font-extrabold uppercase"
           :class="
             selectedId === opt.id
-              ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan)] text-[var(--cb-px-bg-deep)]'
-              : 'bg-[var(--cb-px-bg-header)] text-[var(--cb-px-muted)]'
+              ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-solid)] text-[var(--cb-info-solid-fg)]'
+              : 'bg-[var(--cb-bg-header)] text-[var(--cb-muted)]'
           "
         >
           {{ opt.id }}
@@ -81,12 +81,12 @@ function selectOption(optionId: string): void {
             v-if="resolveSafeOptionMedia(opt.media) && getMediaKind(opt.media!.type) === 'image'"
             :src="resolveSafeOptionMedia(opt.media)!.url"
             :alt="opt.media!.alt || opt.text"
-            class="max-h-36 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-contain"
+            class="max-h-36 border border-[var(--cb-border-steel)] bg-[var(--cb-bg-deep)] object-contain"
           />
         </div>
         <CheckCircle2
           v-if="selectedId === opt.id"
-          class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-cyan)]"
+          class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-info-fg)]"
           :stroke-width="2.25"
           aria-hidden="true"
         />
