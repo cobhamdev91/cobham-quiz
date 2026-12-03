@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Alert, Badge, Button, ConfirmModal, Input, Modal, PixelIcon } from '@cobham/ui-vue'
 import {
-  AlertTriangle,
   Check,
   Copy,
   Crown,
@@ -10,16 +10,12 @@ import {
   Play,
   Plus,
   QrCode,
-  ShieldAlert,
   Shuffle,
   Unlock,
   UserX,
   Users,
   Wifi,
 } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberModal from '@/shared/components/CyberModal.vue'
-import CyberConfirmModal from '@/shared/components/CyberConfirmModal.vue'
 import QrMatrixSvg from '@/shared/components/QrMatrixSvg.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useClipboard } from '@/shared/composables/useClipboard'
@@ -228,30 +224,26 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-5">
-    <div v-if="roomStore.errorMessage" role="alert" class="cb-alert-error p-3.5 text-sm font-medium">
+    <Alert v-if="roomStore.errorMessage" tone="danger" class="text-sm font-medium">
       {{ roomStore.errorMessage }}
-    </div>
+    </Alert>
 
-    <div
+    <Alert
       v-if="copyFeedback"
-      role="status"
-      class="px-3.5 py-2.5 text-xs font-bold"
-      :class="copyFeedback.ok ? 'cb-alert-success' : 'cb-alert-warn'"
+      :tone="copyFeedback.ok ? 'success' : 'warn'"
+      class="text-xs font-bold"
     >
       {{ copyFeedback.text }}
-    </div>
+    </Alert>
 
     <div class="cb-dialog p-5 sm:p-6">
       <div class="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div class="flex flex-wrap items-center gap-2">
-            <span class="cb-badge cb-badge-cyan">
+            <Badge variant="info">
               {{ t(`room.mode.${room.mode}`) }}
-            </span>
-            <span
-              class="cb-badge"
-              :class="room.networkMode === 'public' ? 'cb-badge-amber' : 'cb-badge-emerald'"
-            >
+            </Badge>
+            <Badge :variant="room.networkMode === 'public' ? 'warn' : 'primary'">
               <Globe v-if="room.networkMode === 'public'" class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
               <Wifi v-else class="h-3.5 w-3.5" :stroke-width="2.25" aria-hidden="true" />
               <span>
@@ -261,43 +253,43 @@ onBeforeUnmount(() => {
                     : t('room.network.lanOnlyBadge')
                 }}
               </span>
-            </span>
+            </Badge>
           </div>
 
-          <h1 class="mt-2 text-xl font-extrabold text-[var(--cb-px-text)] sm:text-2xl">{{ room.quizTitle }}</h1>
+          <h1 class="mt-2 text-xl font-extrabold text-[var(--cb-text)] sm:text-2xl">{{ room.quizTitle }}</h1>
 
           <div class="mt-3 flex flex-wrap items-center gap-3">
-            <div class="cb-panel-muted px-4 py-2">
-              <span class="cb-hud block text-[10px] font-bold uppercase tracking-wider text-[var(--cb-px-dim)]">
+            <div class="cb-panel-recessed px-4 py-2">
+              <span class="cb-mono block text-[10px] font-bold uppercase tracking-wider text-[var(--cb-dim)]">
                 {{ t('room.lobby.codeLabel') }}
               </span>
-              <span class="cb-hud text-2xl font-extrabold tracking-[0.18em] text-[var(--cb-px-amber)] sm:text-3xl">
+              <span class="cb-mono text-2xl font-extrabold tracking-[0.18em] text-[var(--cb-warn-fg)] sm:text-3xl">
                 {{ room.code }}
               </span>
             </div>
 
-            <button
-              type="button"
+            <Button
               data-test="copy-share-btn"
-              class="cb-btn cb-btn-secondary min-h-11"
+              variant="secondary"
+              class="min-h-11"
               @click="copyShareLink"
             >
-              <Check v-if="copiedKey === 'share'" class="h-4 w-4 text-[var(--cb-px-emerald)]" :stroke-width="2.25" aria-hidden="true" />
+              <Check v-if="copiedKey === 'share'" class="h-4 w-4 text-[var(--cb-primary-fg)]" :stroke-width="2.25" aria-hidden="true" />
               <Copy v-else class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
               <span>{{ copiedKey === 'share' ? t('room.lobby.copiedLink') : t('room.lobby.copyLinkBtn') }}</span>
-            </button>
+            </Button>
 
-            <button type="button" class="cb-btn cb-btn-cyan min-h-11" @click="playSelect(); showQrModal = true">
+            <Button variant="info" class="min-h-11" @click="playSelect(); showQrModal = true">
               <QrCode class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
               <span>{{ t('room.lobby.qrBtn') }}</span>
-            </button>
+            </Button>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
           <template v-if="isHost">
             <label
-              class="cb-panel-muted flex min-h-11 items-center gap-2 px-3 py-1.5 text-xs font-bold text-[var(--cb-px-text)]"
+              class="cb-panel-recessed flex min-h-11 items-center gap-2 px-3 py-1.5 text-xs font-bold text-[var(--cb-text)]"
               :class="lobbyWanToggleDisabled ? 'cursor-not-allowed opacity-65' : 'cursor-pointer'"
               :title="lobbyWanToggleReason ?? undefined"
             >
@@ -306,115 +298,115 @@ onBeforeUnmount(() => {
                 type="checkbox"
                 :checked="room.networkMode === 'public'"
                 :disabled="lobbyWanToggleDisabled"
-                class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                class="h-4 w-4 accent-[var(--cb-info-solid)]"
                 @change="handleToggleWanMode"
               />
               <span>{{ t('room.lobby.allowWanToggle') }}</span>
             </label>
 
-            <button type="button" class="cb-btn cb-btn-secondary min-h-11" @click="handleToggleLock">
+            <Button variant="secondary" class="min-h-11" @click="handleToggleLock">
               <Unlock v-if="room.isLocked" class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
               <Lock v-else class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
               <span>{{ room.isLocked ? t('room.lobby.unlockRoom') : t('room.lobby.lockRoom') }}</span>
-            </button>
+            </Button>
 
-            <button
+            <Button
               v-if="room.mode !== 'one_vs_one'"
-              type="button"
-              class="cb-btn min-h-11"
-              :class="room.allowLateJoin ? 'cb-btn-cyan' : 'cb-btn-ghost'"
+              :variant="room.allowLateJoin ? 'info' : 'ghost'"
+              class="min-h-11"
               @click="handleToggleLateJoin"
             >
               {{ t('room.lobby.allowLateJoin') }}: {{ room.allowLateJoin ? t('room.lobby.on') : t('room.lobby.off') }}
-            </button>
+            </Button>
 
-            <button
-              type="button"
+            <Button
+              variant="primary"
               :disabled="busyAction || cannotStart1v1 || contestantsCount === 0"
-              class="cb-btn cb-btn-primary min-h-11 px-5 text-base"
+              class="min-h-11 px-5 text-base"
               @click="handleStart"
             >
               <Play class="h-4 w-4" :stroke-width="2.5" aria-hidden="true" />
               <span>{{ t('room.lobby.startBtn') }}</span>
-            </button>
+            </Button>
           </template>
 
-          <button type="button" class="cb-btn cb-btn-ghost min-h-11" @click="handleLeave">
+          <Button variant="ghost" class="min-h-11" @click="handleLeave">
             {{ t('room.lobby.leaveBtn') }}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <p v-if="cannotStart1v1" class="cb-alert-warn mt-4 p-3 text-sm font-medium">
-        <ShieldAlert class="mr-1.5 inline h-4 w-4" aria-hidden="true" />
+      <Alert v-if="cannotStart1v1" tone="warn" class="mt-4 text-sm font-medium">
         {{ t('room.lobby.needTwoFor1v1') }}
-      </p>
-      <p v-else-if="!isHost" class="mt-4 text-sm font-medium text-[var(--cb-px-muted)]">
+      </Alert>
+      <p v-else-if="!isHost" class="mt-4 text-sm font-medium text-[var(--cb-muted)]">
         {{ t('room.lobby.waitForHost') }}
       </p>
     </div>
 
     <div v-if="isTeamCoop" class="cb-panel space-y-4 p-5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="flex items-center gap-2 text-lg font-extrabold text-[var(--cb-px-text)]">
-          <Users class="h-5 w-5 text-[var(--cb-px-cyan)]" :stroke-width="2.25" aria-hidden="true" />
+        <h2 class="flex items-center gap-2 text-lg font-extrabold text-[var(--cb-text)]">
+          <Users class="h-5 w-5 text-[var(--cb-info-solid)]" :stroke-width="2.25" aria-hidden="true" />
           <span>{{ t('room.lobby.teamsTitle') }}</span>
         </h2>
 
         <div v-if="isHost" class="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            class="cb-btn cb-btn-secondary min-h-10 px-3 text-xs"
+          <Button
+            variant="secondary"
+            size="xs"
+            class="min-h-10 px-3 text-xs"
             @click="handleManageTeams({ action: 'create' })"
           >
             <Plus class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ t('room.lobby.createTeamBtn') }}</span>
-          </button>
-          <button
-            type="button"
-            class="cb-btn cb-btn-cyan min-h-10 px-3 text-xs"
+          </Button>
+          <Button
+            variant="info"
+            size="xs"
+            class="min-h-10 px-3 text-xs"
             @click="handleManageTeams({ action: 'auto_assign' })"
           >
             <Shuffle class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ t('room.lobby.autoAssignBtn') }}</span>
-          </button>
-          <button
-            type="button"
-            class="cb-btn min-h-10 px-3 text-xs"
-            :class="room.teamsLocked ? 'cb-btn-amber' : 'cb-btn-ghost'"
+          </Button>
+          <Button
+            :variant="room.teamsLocked ? 'warn' : 'ghost'"
+            size="xs"
+            class="min-h-10 px-3 text-xs"
             @click="handleToggleTeamsLock"
           >
             {{ t('room.lobby.lockTeams') }}: {{ room.teamsLocked ? t('room.lobby.on') : t('room.lobby.off') }}
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div class="grid max-h-[420px] gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="cb-scroll grid max-h-[420px] gap-4 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4">
         <div
           v-for="tm in snap.teams"
           :key="tm.id"
-          class="cb-panel-muted p-3.5"
-          :style="{ borderTopWidth: '4px', borderTopColor: tm.color || 'var(--cb-px-cyan)' }"
+          class="cb-panel-recessed p-3.5"
+          :style="{ borderTopWidth: '4px', borderTopColor: tm.color || 'var(--cb-info-solid)' }"
         >
           <div class="mb-2 flex items-center justify-between gap-2">
-            <h3 class="text-base font-extrabold text-[var(--cb-px-text)]">{{ translateTeamName(tm.name) }}</h3>
-            <span class="cb-badge cb-badge-neutral cb-hud">{{ teamMembers(tm.id).length }}</span>
+            <h3 class="text-base font-extrabold text-[var(--cb-text)]">{{ translateTeamName(tm.name) }}</h3>
+            <Badge variant="neutral" class="cb-mono">{{ teamMembers(tm.id).length }}</Badge>
           </div>
 
           <ul class="mb-3 space-y-1.5 text-sm">
             <li
               v-for="m in teamMembers(tm.id)"
               :key="m.id"
-              class="flex items-center justify-between gap-1.5 border border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-2 py-1"
+              class="flex items-center justify-between gap-1.5 border border-[var(--cb-border-steel)] bg-[var(--cb-bg-panel)] px-2 py-1"
             >
-              <span class="flex min-w-0 items-center gap-1 font-semibold text-[var(--cb-px-text)]">
-                <Crown v-if="tm.captainMemberId === m.id" class="h-3.5 w-3.5 shrink-0 text-[var(--cb-px-amber)]" aria-hidden="true" />
+              <span class="flex min-w-0 items-center gap-1 font-semibold text-[var(--cb-text)]">
+                <Crown v-if="tm.captainMemberId === m.id" class="h-3.5 w-3.5 shrink-0 text-[var(--cb-warn-fg)]" aria-hidden="true" />
                 <span class="truncate">{{ m.displayName }}</span>
               </span>
               <button
                 v-if="isHost && tm.captainMemberId !== m.id"
                 type="button"
-                class="shrink-0 text-[11px] font-bold text-[var(--cb-px-cyan)] hover:underline"
+                class="shrink-0 text-[11px] font-bold text-[var(--cb-info-fg)] hover:underline"
                 @click="handleManageTeams({ action: 'set_captain', teamId: tm.id, memberId: m.id })"
               >
                 {{ t('room.lobby.setCaptainBtn') }}
@@ -422,70 +414,73 @@ onBeforeUnmount(() => {
             </li>
           </ul>
 
-          <button
+          <Button
             v-if="(!room.teamsLocked || isHost) && snap.currentMember?.teamId !== tm.id && (snap.currentMember?.role !== 'host' || room.hostParticipates)"
-            type="button"
-            class="cb-btn cb-btn-secondary min-h-10 w-full text-xs"
+            variant="secondary"
+            size="xs"
+            block
+            class="min-h-10 text-xs"
             @click="handleManageTeams({ action: 'join', teamId: tm.id })"
           >
             {{ t('room.lobby.joinTeamBtn') }}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
 
     <div class="cb-panel p-5">
-      <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-[var(--cb-px-text)]">
-        <PixelIcon name="scroll" size="sm" />
+      <h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-[var(--cb-text)]">
+        <PixelIcon name="scroll" :size="16" />
         <span>{{ t('room.lobby.membersTitle', { count: activeMembers.length }) }}</span>
       </h2>
 
       <div
         data-testid="lobby-members-scroll"
-        class="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 md:grid-cols-3"
+        class="cb-scroll grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2 md:grid-cols-3"
       >
         <div
           v-for="m in activeMembers"
           :key="m.id"
-          class="cb-panel-muted flex items-center justify-between gap-2 p-3"
+          class="cb-panel-recessed flex items-center justify-between gap-2 p-3"
         >
           <div class="min-w-0">
             <div class="flex items-center gap-2">
               <span
-                class="inline-block h-2.5 w-2.5 shrink-0 border border-[var(--cb-px-border-lo)]"
-                :class="m.online ? 'bg-[var(--cb-px-emerald)]' : 'bg-[var(--cb-px-dim)]'"
+                class="inline-block h-2.5 w-2.5 shrink-0 border border-[var(--cb-border-lo)]"
+                :class="m.online ? 'bg-[var(--cb-primary-solid)]' : 'bg-[var(--cb-dim)]'"
                 :title="m.online ? t('room.lobby.online') : t('room.lobby.offline')"
               />
-              <span class="truncate font-bold text-[var(--cb-px-text)]">{{ m.displayName }}</span>
+              <span class="truncate font-bold text-[var(--cb-text)]">{{ m.displayName }}</span>
             </div>
             <div class="mt-1 flex flex-wrap gap-1">
-              <span v-if="m.role === 'host'" class="cb-badge cb-badge-amber">
+              <Badge v-if="m.role === 'host'" variant="warn">
                 {{ t('room.lobby.roleHost') }}
-              </span>
-              <span v-if="m.role === 'host' && !room.hostParticipates" class="cb-badge cb-badge-cyan">
+              </Badge>
+              <Badge v-if="m.role === 'host' && !room.hostParticipates" variant="info">
                 {{ t('room.lobby.spectatorBadge') }}
-              </span>
+              </Badge>
             </div>
           </div>
 
-          <button
+          <Button
             v-if="isHost && m.role !== 'host'"
-            type="button"
             :data-test="`kick-member-${m.id}`"
-            class="cb-btn cb-btn-danger min-h-10 px-2.5 text-xs"
+            variant="danger"
+            size="xs"
+            class="min-h-10 px-2.5 text-xs"
             @click="kickTarget = m; playSelect()"
           >
             <UserX class="h-3.5 w-3.5" aria-hidden="true" />
             <span>{{ t('room.lobby.kickBtn') }}</span>
-          </button>
+          </Button>
         </div>
       </div>
     </div>
 
-    <CyberModal
+    <Modal
       :open="showQrModal"
       :title="t('room.lobby.qrTitle')"
-      max-width="sm"
+      size="sm"
       @update:open="showQrModal = $event"
     >
       <div class="space-y-4 text-center">
@@ -493,7 +488,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="cb-tab flex-1"
-            :class="qrTab === 'wan' ? 'cb-tab-active' : 'cb-tab-inactive'"
+            :class="qrTab === 'wan' ? 'cb-tab-active' : ''"
             @click="playSelect(); qrTab = 'wan'"
           >
             {{ t('room.lobby.qrTabWan') }}
@@ -501,61 +496,62 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="cb-tab flex-1"
-            :class="qrTab === 'lan' ? 'cb-tab-active' : 'cb-tab-inactive'"
+            :class="qrTab === 'lan' ? 'cb-tab-active' : ''"
             @click="playSelect(); qrTab = 'lan'"
           >
             {{ t('room.lobby.qrTabLan') }}
           </button>
         </div>
 
-        <p v-if="room.networkMode === 'lan'" class="cb-alert-success px-3 py-2 text-left text-xs font-semibold">
+        <Alert v-if="room.networkMode === 'lan'" tone="success" class="text-left text-xs font-semibold">
           {{ t('room.lobby.qrLanOnlyHint') }}
-        </p>
+        </Alert>
 
-        <div
+        <Alert
           v-if="(room.networkMode === 'lan' || qrTab === 'lan') && snap.networkInfo.needsHostIpConfirmation"
-          class="cb-alert-warn p-3 text-left text-xs"
+          tone="warn"
+          class="text-left text-xs"
         >
-          <AlertTriangle class="mr-1 inline h-4 w-4" aria-hidden="true" />
-          <span>{{ t('room.lobby.qrLanWarning') }}</span>
-        </div>
+          {{ t('room.lobby.qrLanWarning') }}
+        </Alert>
 
         <div v-if="room.networkMode === 'lan' || qrTab === 'lan'" class="text-left">
-          <label for="lan-override" class="mb-1 block text-xs font-bold text-[var(--cb-px-text)]">
+          <label for="lan-override" class="mb-1 block text-xs font-bold text-[var(--cb-text)]">
             {{ t('room.lobby.qrIpOverrideLabel') }}
           </label>
-          <input
+          <Input
             id="lan-override"
             v-model="customLanOrigin"
             type="text"
+            mono
             :placeholder="effectiveShareUrl"
-            class="cb-input font-mono text-xs"
+            class="text-xs"
           />
         </div>
 
-        <div class="mx-auto w-56 bg-[var(--cb-px-text)] p-2 shadow-[3px_3px_0_var(--cb-px-border-lo)]">
+        <div class="cb-qr-bg mx-auto w-56 border-2 border-[var(--cb-border-steel)] p-2 shadow-[3px_3px_0_var(--cb-border-lo)]">
           <QrMatrixSvg :value="effectiveShareUrl" :aria-label="t('room.lobby.qrTitle')" />
         </div>
 
-        <p class="cb-panel-muted cb-hud break-all px-3 py-1.5 text-xs text-[var(--cb-px-text)]">
+        <p class="cb-panel-recessed cb-mono break-all px-3 py-1.5 text-xs text-[var(--cb-text)]">
           {{ effectiveShareUrl }}
         </p>
       </div>
 
       <template #footer>
-        <button type="button" class="cb-btn cb-btn-cyan min-h-11 w-full" @click="showQrModal = false">
+        <Button variant="info" block class="min-h-11" @click="showQrModal = false">
           {{ t('room.lobby.qrCloseBtn') }}
-        </button>
+        </Button>
       </template>
-    </CyberModal>
+    </Modal>
 
-    <CyberConfirmModal
+    <ConfirmModal
       :open="Boolean(kickTarget)"
       :title="t('room.lobby.confirmKickTitle')"
       :message="t('room.lobby.confirmKickMessage', { name: kickTarget?.displayName ?? '' })"
       :confirm-label="t('room.lobby.kickBtn')"
       :cancel-label="t('common.cancel')"
-      :busy="kicking"
+      :loading="kicking"
       danger
       @update:open="(val) => { if (!val) kickTarget = null }"
       @confirm="confirmKickMember"

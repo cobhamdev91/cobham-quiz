@@ -309,7 +309,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     expect(wrapper.text()).toContain(t('room.lobby.confirmKickTitle'))
     expect(wrapper.text()).toContain('PlayerRed2')
 
-    await wrapper.get('[data-testid="confirm-modal-submit"]').trigger('click')
+    await wrapper.get('[data-testid="cb-confirm-ok"]').trigger('click')
     await flushPromises()
     expect(kickSpy).toHaveBeenCalledWith('room-1', 'm-2')
     wrapper.unmount()
@@ -411,7 +411,7 @@ describe('Phase 4 Multiplayer Room Views & Components', () => {
     }
     await flushPromises()
     expect(wrapper.text()).toContain('Bạn đã khóa đáp án')
-    expect(wrapper.find('.cb-badge-crimson').text()).toContain('(LOẠI)')
+    expect(wrapper.find('.cb-badge-danger').text()).toContain('(LOẠI)')
     expect(wrapper.findAll('button').find((b) => b.text().includes('Chốt đáp án chung'))).toBeUndefined()
     wrapper.unmount()
   })

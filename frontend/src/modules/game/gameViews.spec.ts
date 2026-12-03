@@ -752,7 +752,7 @@ describe('Game UI Components & Views (Cyber Arcade Grid)', () => {
     // Open Finish CyberConfirmModal & confirm
     await wrapper.get('[data-test="game-finish-btn"]').trigger('click')
     await flushPromises()
-    await wrapper.get('[data-testid="confirm-modal-submit"]').trigger('click')
+    await wrapper.get('[data-testid="cb-confirm-ok"]').trigger('click')
     await flushPromises()
     expect(postSpy).toHaveBeenCalledWith('/sessions/sess-fs/finish', {}, undefined)
     expect(router.currentRoute.value.path).toBe('/sessions/sess-fs/result')

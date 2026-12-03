@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { Alert, Badge, Button, Card, EmptyState, PixelIcon } from '@cobham/ui-vue'
 import { ArrowRight, Play, Radio, Trophy } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberEmptyState from '@/shared/components/CyberEmptyState.vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { buildRoomPath } from '@/shared/constants/routes'
 import { useGameStore } from '@/shared/stores/gameStore'
@@ -75,12 +74,12 @@ onMounted(async () => {
     <section class="cb-dialog flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
       <div class="space-y-1">
         <div class="flex items-center gap-2.5">
-          <PixelIcon name="scroll" size="md" />
-          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-px-text)] sm:text-2xl">
+          <PixelIcon name="scroll" :size="24" />
+          <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-text)] sm:text-2xl">
             {{ t('game.history.title') }}
           </h1>
         </div>
-        <p class="text-xs leading-relaxed text-[var(--cb-px-muted)]">{{ t('game.history.subtitle') }}</p>
+        <p class="text-xs leading-relaxed text-[var(--cb-muted)]">{{ t('game.history.subtitle') }}</p>
       </div>
 
       <div role="tablist" class="flex flex-wrap gap-2">
@@ -112,7 +111,7 @@ onMounted(async () => {
 
     <template v-if="activeTab === 'solo'">
       <div class="flex flex-wrap gap-2">
-        <button
+        <Button
           v-for="opt in [
             { id: '', label: t('game.history.filterAll') },
             { id: 'classic', label: t('game.mode.classic.name') },
@@ -121,52 +120,45 @@ onMounted(async () => {
             { id: 'survival', label: t('game.mode.survival.name') },
           ]"
           :key="opt.id"
-          type="button"
-          class="cb-btn text-xs"
-          :class="selectedMode === opt.id ? 'cb-btn-cyan' : 'cb-btn-secondary'"
+          :variant="selectedMode === opt.id ? 'info' : 'secondary'"
+          size="xs"
+          class="text-xs"
           @click="handleFilter(opt.id)"
         >
           {{ opt.label }}
-        </button>
+        </Button>
       </div>
 
-      <div v-if="gameStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+      <Alert v-if="gameStore.errorMessage" tone="danger" class="text-sm font-medium">
         {{ gameStore.errorMessage }}
-      </div>
+      </Alert>
 
-      <CyberEmptyState
+      <EmptyState
         v-if="!gameStore.loading && gameStore.historyItems.length === 0"
         :title="t('game.history.empty')"
+        description=""
         icon="scroll"
       />
 
       <div v-else class="space-y-3">
-        <article
+        <Card
           v-for="item in gameStore.historyItems"
           :key="item.sessionId"
-          class="cb-card flex flex-wrap items-center justify-between gap-4 p-4"
+          flush
+          class="flex flex-wrap items-center justify-between gap-4 p-4"
         >
           <div class="space-y-1.5">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="cb-badge cb-badge-cyan">{{ t(`game.mode.${item.mode}.name`) }}</span>
-              <span
-                class="cb-badge"
-                :class="
-                  item.status === 'completed'
-                    ? 'cb-badge-emerald'
-                    : item.status === 'paused'
-                      ? 'cb-badge-amber'
-                      : 'cb-badge-neutral'
-                "
-              >
+              <Badge variant="info">{{ t(`game.mode.${item.mode}.name`) }}</Badge>
+              <Badge :variant="item.status === 'completed' ? 'primary' : item.status === 'paused' ? 'warn' : 'neutral'">
                 {{ t(`game.history.status.${item.status}`) }}
-              </span>
-              <span v-if="item.rank" class="cb-badge cb-badge-amber">
+              </Badge>
+              <Badge v-if="item.rank" variant="warn">
                 {{ t('game.result.rankLabel', { rank: item.rank }) }} · {{ item.accuracyPercent }}%
-              </span>
+              </Badge>
             </div>
-            <h2 class="text-base font-bold text-[var(--cb-px-text)]">{{ item.quizTitle }}</h2>
-            <p class="cb-hud text-xs text-[var(--cb-px-muted)]">
+            <h2 class="text-base font-bold text-[var(--cb-text)]">{{ item.quizTitle }}</h2>
+            <p class="cb-mono text-xs text-[var(--cb-muted)]">
               {{
                 t('game.history.metaSummary', {
                   correct: item.correctCount,
@@ -190,19 +182,19 @@ onMounted(async () => {
           <RouterLink
             v-else
             :to="`/sessions/${item.sessionId}`"
-            class="cb-btn cb-btn-amber text-xs"
+            class="cb-btn cb-btn-warn text-xs"
             @click="playNav"
           >
             <Play class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
             <span>{{ t('game.history.resumeBtn') }}</span>
           </RouterLink>
-        </article>
+        </Card>
 
         <div
           v-if="gameStore.historyTotal > PAGE_SIZE || currentPage > 0"
-          class="cb-panel-muted flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-[var(--cb-px-text)]"
+          class="cb-panel-recessed flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-[var(--cb-text)]"
         >
-          <span class="cb-hud">
+          <span class="cb-mono">
             {{
               t('game.history.pageSummary', {
                 from: currentPage * PAGE_SIZE + 1,
@@ -212,60 +204,63 @@ onMounted(async () => {
             }}
           </span>
           <div class="flex gap-2">
-            <button
-              type="button"
+            <Button
               data-test="history-prev-btn"
+              variant="secondary"
+              size="xs"
               :disabled="currentPage === 0 || gameStore.loading"
-              class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs"
+              class="min-h-9 px-3 text-xs"
               @click="handlePage(-1)"
             >
               {{ t('game.history.prevPage') }}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
               data-test="history-next-btn"
+              variant="secondary"
+              size="xs"
               :disabled="(currentPage + 1) * PAGE_SIZE >= gameStore.historyTotal || gameStore.loading"
-              class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs"
+              class="min-h-9 px-3 text-xs"
               @click="handlePage(1)"
             >
               {{ t('game.history.nextPage') }}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
     </template>
 
     <template v-else>
-      <div v-if="roomStore.errorMessage" role="alert" class="cb-alert-error px-4 py-3 text-sm font-medium">
+      <Alert v-if="roomStore.errorMessage" tone="danger" class="text-sm font-medium">
         {{ roomStore.errorMessage }}
-      </div>
+      </Alert>
 
-      <CyberEmptyState
+      <EmptyState
         v-if="!roomStore.loading && roomStore.roomHistory.length === 0"
         :title="t('history.roomEmptyTitle')"
-        :subtitle="t('history.roomEmptySubtitle')"
+        :description="t('history.roomEmptySubtitle')"
         icon="trophy"
       />
 
       <div v-else class="space-y-3">
-        <article
+        <Card
           v-for="item in roomStore.roomHistory"
           :key="item.sessionId"
-          class="cb-card flex flex-wrap items-center justify-between gap-4 p-4"
+          flush
+          class="flex flex-wrap items-center justify-between gap-4 p-4"
         >
           <div class="space-y-1.5">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="cb-badge cb-badge-amber cb-hud">
+              <Badge variant="warn" class="cb-mono">
                 {{ t('history.roomCodeCol', { code: item.roomCode }) }}
-              </span>
-              <span class="cb-badge cb-badge-cyan">{{ t(`room.mode.${item.mode}`) }}</span>
-              <span class="cb-badge cb-badge-emerald cb-hud">
+              </Badge>
+              <Badge variant="info">{{ t(`room.mode.${item.mode}`) }}</Badge>
+              <Badge variant="primary" class="cb-mono">
                 <Trophy class="h-3 w-3" aria-hidden="true" />
                 {{ t('history.rankCol', { rank: item.rankPosition, total: item.totalPlayers }) }}
-              </span>
+              </Badge>
             </div>
-            <h2 class="text-base font-bold text-[var(--cb-px-text)]">{{ item.quizTitle }}</h2>
-            <p class="cb-hud text-xs text-[var(--cb-px-muted)]">
+            <h2 class="text-base font-bold text-[var(--cb-text)]">{{ item.quizTitle }}</h2>
+            <p class="cb-mono text-xs text-[var(--cb-muted)]">
               {{
                 t('game.history.metaSummary', {
                   correct: item.correctCount,
@@ -281,13 +276,13 @@ onMounted(async () => {
             <span>{{ t('game.history.viewResultBtn') }}</span>
             <ArrowRight class="h-4 w-4" aria-hidden="true" />
           </RouterLink>
-        </article>
+        </Card>
 
         <div
           v-if="roomStore.roomHistoryTotal > PAGE_SIZE || roomPage > 0"
-          class="cb-panel-muted flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-[var(--cb-px-text)]"
+          class="cb-panel-recessed flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs font-semibold text-[var(--cb-text)]"
         >
-          <span class="cb-hud">
+          <span class="cb-mono">
             {{
               t('game.history.pageSummary', {
                 from: roomPage * PAGE_SIZE + 1,
@@ -297,22 +292,24 @@ onMounted(async () => {
             }}
           </span>
           <div class="flex gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
               :disabled="roomPage === 0 || roomStore.loading"
-              class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs"
+              class="min-h-9 px-3 text-xs"
               @click="handleRoomPage(-1)"
             >
               {{ t('game.history.prevPage') }}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
               :disabled="(roomPage + 1) * PAGE_SIZE >= roomStore.roomHistoryTotal || roomStore.loading"
-              class="cb-btn cb-btn-secondary min-h-9 px-3 text-xs"
+              class="min-h-9 px-3 text-xs"
               @click="handleRoomPage(1)"
             >
               {{ t('game.history.nextPage') }}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

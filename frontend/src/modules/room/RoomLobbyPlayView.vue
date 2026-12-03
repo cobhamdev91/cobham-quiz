@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { KeyRound, ShieldAlert } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
-import CyberSkeleton from '@/shared/components/CyberSkeleton.vue'
+import { Alert, Button, Input, PixelIcon, Skeleton } from '@cobham/ui-vue'
+import { KeyRound } from 'lucide-vue-next'
 import RoomLobbyPanel from './components/RoomLobbyPanel.vue'
 import MultiplayerArenaPanel from './components/MultiplayerArenaPanel.vue'
 import RoomResultPanel from './components/RoomResultPanel.vue'
@@ -87,25 +86,29 @@ async function handleJoinDirect(): Promise<void> {
 
 <template>
   <section class="mx-auto max-w-6xl space-y-5">
-    <div
+    <Alert
       v-if="roomStore.kickedBanner"
-      role="alert"
-      class="cb-alert-error flex flex-wrap items-center justify-between gap-3 p-4 text-sm font-bold"
+      tone="danger"
+      class="text-sm font-bold"
     >
-      <div class="flex items-center gap-2">
-        <ShieldAlert class="h-5 w-5 shrink-0" aria-hidden="true" />
-        <span>{{ roomStore.kickedBanner }}</span>
-      </div>
-      <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-secondary min-h-10 text-xs">
-        {{ t('room.result.backToDirectory') }}
-      </RouterLink>
+      {{ roomStore.kickedBanner }}
+      <template #actions>
+        <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-secondary min-h-10 text-xs">
+          {{ t('room.result.backToDirectory') }}
+        </RouterLink>
+      </template>
+    </Alert>
+
+    <div v-if="initialLoading && !snap" class="cb-panel space-y-3 p-4" aria-hidden="true">
+      <Skeleton width="35%" height="1rem" />
+      <Skeleton width="90%" height="0.75rem" />
+      <Skeleton width="80%" height="0.75rem" />
+      <Skeleton width="65%" height="0.75rem" />
     </div>
 
-    <CyberSkeleton v-if="initialLoading && !snap" :rows="4" />
-
     <div v-else-if="!snap && roomStore.errorMessage" role="alert" class="cb-dialog space-y-4 p-6 text-center">
-      <p class="font-bold text-[var(--cb-px-crimson)]">{{ roomStore.errorMessage }}</p>
-      <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-cyan min-h-11">
+      <p class="font-bold text-[var(--cb-danger-fg)]">{{ roomStore.errorMessage }}</p>
+      <RouterLink :to="ROUTE_PATHS.ROOM_DIRECTORY" class="cb-btn cb-btn-info min-h-11">
         {{ t('room.result.backToDirectory') }}
       </RouterLink>
     </div>
@@ -114,58 +117,56 @@ async function handleJoinDirect(): Promise<void> {
       <div class="cb-dialog space-y-4 p-6">
         <div class="flex items-center gap-3">
           <span
-            class="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[var(--cb-px-amber)] bg-[var(--cb-px-bg-header)]"
+            class="flex h-11 w-11 shrink-0 items-center justify-center border-2 border-[var(--cb-warn-border)] bg-[var(--cb-bg-header)]"
           >
-            <PixelIcon name="bolt" size="md" />
+            <PixelIcon name="bolt" :size="24" />
           </span>
           <div>
-            <h1 class="text-xl font-extrabold text-[var(--cb-px-text)]">
+            <h1 class="text-xl font-extrabold text-[var(--cb-text)]">
               {{ t('room.lobby.joinGateTitle', { code: snap.room.code }) }}
             </h1>
-            <p class="text-xs text-[var(--cb-px-muted)]">
+            <p class="text-xs text-[var(--cb-muted)]">
               {{ t('room.lobby.joinGateSubtitle', { quiz: snap.room.quizTitle, mode: t(`room.mode.${snap.room.mode}`) }) }}
             </p>
           </div>
         </div>
 
-        <div v-if="joinError" role="alert" class="cb-alert-error p-3 text-sm font-medium">
+        <Alert v-if="joinError" tone="danger" class="text-sm font-medium">
           {{ joinError }}
-        </div>
+        </Alert>
 
         <form class="space-y-3.5" @submit.prevent="handleJoinDirect">
           <div>
-            <label for="gate-nick" class="mb-1 block text-xs font-bold text-[var(--cb-px-text)]">
+            <label for="gate-nick" class="mb-1 block text-xs font-bold text-[var(--cb-text)]">
               {{ t('room.directory.nicknameLabel') }}
             </label>
-            <input
+            <Input
               id="gate-nick"
               v-model="nickname"
               type="text"
               maxlength="50"
               :required="!authStore.isAuthenticated || authStore.isGuest"
               :placeholder="t('room.directory.nicknamePlaceholder')"
-              class="cb-input"
             />
           </div>
 
           <div v-if="snap.requiresPasscode || snap.room.hasPasscode">
-            <label for="gate-pass" class="mb-1 block text-xs font-bold text-[var(--cb-px-text)]">
+            <label for="gate-pass" class="mb-1 block text-xs font-bold text-[var(--cb-text)]">
               <KeyRound class="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />
               {{ t('room.directory.passcodeLabel') }}
             </label>
-            <input
+            <Input
               id="gate-pass"
               v-model="passcode"
               type="password"
               required
               maxlength="32"
-              class="cb-input"
             />
           </div>
 
-          <button type="submit" :disabled="joinBusy" class="cb-btn cb-btn-amber min-h-11 w-full">
+          <Button type="submit" variant="warn" block :disabled="joinBusy" class="min-h-11">
             {{ joinBusy ? t('auth.guestLoading') : t('room.directory.joinSubmit') }}
-          </button>
+          </Button>
         </form>
       </div>
     </div>
