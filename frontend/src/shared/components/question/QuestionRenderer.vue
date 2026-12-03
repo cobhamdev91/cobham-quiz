@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { Alert, PixelIcon } from '@cobham/ui-vue'
 import SingleChoiceRenderer from './SingleChoiceRenderer.vue'
 import MultipleChoiceRenderer from './MultipleChoiceRenderer.vue'
 import TrueFalseRenderer from './TrueFalseRenderer.vue'
@@ -55,14 +55,14 @@ function forwardUpdate(value: QuestionSubmission): void {
           v-if="getMediaKind(item.type) === 'image'"
           :src="item.url"
           :alt="item.alt || ''"
-          class="max-h-64 border-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-deep)] object-contain shadow-[3px_3px_0_var(--cb-px-border-lo)]"
+          class="max-h-64 border-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-deep)] object-contain shadow-[3px_3px_0_var(--cb-border-lo)]"
         />
         <audio v-else-if="getMediaKind(item.type) === 'audio'" controls :src="item.url" class="w-full max-w-md" />
         <video
           v-else-if="getMediaKind(item.type) === 'video'"
           controls
           :src="item.url"
-          class="max-h-72 border-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-border-lo)] shadow-[3px_3px_0_var(--cb-px-border-lo)]"
+          class="max-h-72 border-2 border-[var(--cb-border-steel)] bg-[var(--cb-border-lo)] shadow-[3px_3px_0_var(--cb-border-lo)]"
         />
       </template>
     </div>
@@ -76,27 +76,20 @@ function forwardUpdate(value: QuestionSubmission): void {
       @update:model-value="forwardUpdate"
     />
 
-    <div v-else class="cb-alert-warn px-4 py-3 text-sm font-medium">
+    <Alert v-else tone="warn" class="text-sm font-medium">
       {{ t('question.renderer.unsupported', { type: question.type }) }}
-    </div>
+    </Alert>
 
-    <div
+    <Alert
       v-if="result"
       data-test="question-feedback"
-      role="status"
-      class="space-y-1.5 px-4 py-3 text-sm"
-      :class="
-        result.isCorrect
-          ? 'cb-alert-success'
-          : result.correctnessRatio > 0
-            ? 'cb-alert-warn'
-            : 'cb-alert-error'
-      "
+      :tone="result.isCorrect ? 'success' : result.correctnessRatio > 0 ? 'warn' : 'danger'"
+      class="space-y-1.5 text-sm"
     >
       <div class="flex items-center gap-2 font-bold">
-        <PixelIcon v-if="result.isCorrect" name="coin" size="sm" />
-        <PixelIcon v-else-if="result.correctnessRatio > 0" name="star" size="sm" />
-        <PixelIcon v-else name="heart" size="sm" />
+        <PixelIcon v-if="result.isCorrect" name="coin" :size="16" />
+        <PixelIcon v-else-if="result.correctnessRatio > 0" name="star" :size="16" />
+        <PixelIcon v-else name="heart" :size="16" />
         <span>
           {{
             result.isCorrect
@@ -108,7 +101,7 @@ function forwardUpdate(value: QuestionSubmission): void {
         </span>
       </div>
       <p v-if="explanation" class="text-xs leading-relaxed">{{ explanation }}</p>
-    </div>
+    </Alert>
   </div>
 </template>
 

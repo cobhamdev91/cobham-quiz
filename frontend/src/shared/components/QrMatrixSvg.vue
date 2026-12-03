@@ -45,7 +45,7 @@ const geometry = computed(() => {
     shape-rendering="crispEdges"
     role="img"
     :aria-label="ariaLabel || value"
-    class="h-full w-full block border-2 border-[var(--cb-px-border-steel)]"
+    class="h-full w-full block border-2 border-[var(--cb-border-steel)]"
   >
     <rect width="100%" height="100%" class="cb-qr-bg" />
     <path :d="geometry.pathData" class="cb-qr-fg" />

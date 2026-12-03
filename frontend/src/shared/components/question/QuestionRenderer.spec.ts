@@ -179,7 +179,11 @@ describe('blankTokens utility and QuestionRenderer', () => {
     await wrapper.findAll('button[role="radio"]')[1]!.trigger('click')
     expect(wrapper.emitted('update:modelValue')).toBeUndefined()
     expect(wrapper.find('[data-test="question-feedback"]').exists()).toBe(true)
-    expect(wrapper.find('svg').exists()).toBe(true)
+    expect(wrapper.get('[data-test="question-feedback"]').classes()).toContain('cb-alert')
+    const iconSvg = wrapper.get('[data-test="question-feedback"] svg')
+    expect(iconSvg.attributes('viewBox')).toBe('0 0 16 16')
+    expect(iconSvg.attributes('shape-rendering')).toBe('crispEdges')
+    expect(wrapper.html()).not.toContain('--cb-px-')
   })
 
   it('renders active pixel cursor marker on checked multiple_choice option and partial-credit cb-alert-warn banner', () => {

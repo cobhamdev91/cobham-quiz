@@ -55,3 +55,4 @@ export const QUIZ_THEME_OPTIONS: readonly QuizThemePresetOption[] = Object.value
 export function getThemePresetLabelKey(presetId: ThemePresetId): string {
   return PRESET_LABEL_KEYS[presetId] ?? presetId
 }
+

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import CyberModal from '@/shared/components/CyberModal.vue'
+import { Alert, Button, Input, Modal } from '@cobham/ui-vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useRoomStore } from '@/shared/stores/roomStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
@@ -168,22 +168,21 @@ function handleOpenChange(nextOpen: boolean): void {
 </script>
 
 <template>
-  <CyberModal
+  <Modal
     :open="Boolean(open && quiz)"
     :title="t('room.hostModal.title')"
     :description="quiz ? t('room.hostModal.quizLabel', { title: quiz.title }) : undefined"
-    :close-label="t('room.hostModal.cancel')"
-    max-width="lg"
+    size="lg"
     @update:open="handleOpenChange"
   >
     <div v-if="quiz" class="space-y-4">
-      <div v-if="localError" role="alert" class="cb-alert-error p-3 text-sm font-medium">
+      <Alert v-if="localError" tone="danger" class="text-sm font-medium">
         {{ localError }}
-      </div>
+      </Alert>
 
       <form class="space-y-4" @submit.prevent="handleCreate">
         <div>
-          <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-[var(--cb-px-muted)]">
+          <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-[var(--cb-muted)]">
             {{ t('room.hostModal.modeLabel') }}
           </label>
           <div class="grid gap-2 sm:grid-cols-2">
@@ -194,15 +193,15 @@ function handleOpenChange(nextOpen: boolean): void {
               class="min-h-11 border-2 p-3 text-left transition-colors"
               :class="
                 mode === m
-                  ? 'border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)] text-[var(--cb-px-text)] shadow-[2px_2px_0_var(--cb-px-border-lo)]'
-                  : 'border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-card)] text-[var(--cb-px-text)] hover:bg-[var(--cb-px-bg-hover)]'
+                  ? 'border-[var(--cb-info-border)] bg-[var(--cb-info-bg)] text-[var(--cb-text)] shadow-[2px_2px_0_var(--cb-border-lo)]'
+                  : 'border-[var(--cb-border-steel)] bg-[var(--cb-bg-card)] text-[var(--cb-text)] hover:bg-[var(--cb-bg-hover)]'
               "
               @click="playSelect(); mode = m"
             >
-              <span class="block text-sm font-extrabold text-[var(--cb-px-text)]">
+              <span class="block text-sm font-extrabold text-[var(--cb-text)]">
                 {{ t(`room.mode.${m}`) }}
               </span>
-              <span class="mt-0.5 block text-xs text-[var(--cb-px-muted)]">
+              <span class="mt-0.5 block text-xs text-[var(--cb-muted)]">
                 {{ t(`room.mode.${m}Desc`) }}
               </span>
             </button>
@@ -211,7 +210,7 @@ function handleOpenChange(nextOpen: boolean): void {
 
         <div class="grid gap-3 sm:grid-cols-3">
           <div>
-            <label for="host-time-limit" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="host-time-limit" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('room.hostModal.timeLimitLabel') }}
             </label>
             <input
@@ -220,11 +219,11 @@ function handleOpenChange(nextOpen: boolean): void {
               type="number"
               :min="mode === 'live_quiz' ? 0 : 5"
               max="300"
-              class="cb-input cb-hud"
+              class="cb-input cb-mono"
             />
           </div>
           <div>
-            <label for="host-max-lives" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="host-max-lives" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('room.hostModal.maxLivesLabel') }}
             </label>
             <input
@@ -233,11 +232,11 @@ function handleOpenChange(nextOpen: boolean): void {
               type="number"
               min="0"
               max="10"
-              class="cb-input cb-hud"
+              class="cb-input cb-mono"
             />
           </div>
           <div>
-            <label for="host-max-players" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+            <label for="host-max-players" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
               {{ t('room.hostModal.maxPlayersLabel') }}
             </label>
             <input
@@ -247,42 +246,41 @@ function handleOpenChange(nextOpen: boolean): void {
               min="2"
               max="200"
               :disabled="isOneVsOne"
-              class="cb-input cb-hud"
+              class="cb-input cb-mono"
             />
           </div>
         </div>
 
         <div>
-          <label for="host-passcode" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+          <label for="host-passcode" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
             {{ t('room.hostModal.passcodeLabel') }}
           </label>
-          <input
+          <Input
             id="host-passcode"
             v-model="passcode"
             type="text"
             maxlength="32"
             :placeholder="t('room.directory.passcodePlaceholder')"
-            class="cb-input"
           />
         </div>
 
-        <div class="cb-panel-muted space-y-2.5 p-3">
-          <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium text-[var(--cb-px-text)]">
-            <input v-model="hostParticipates" type="checkbox" class="h-4 w-4 accent-[var(--cb-px-cyan)]" />
+        <div class="cb-panel-recessed space-y-2.5 p-3">
+          <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium text-[var(--cb-text)]">
+            <input v-model="hostParticipates" type="checkbox" class="h-4 w-4 accent-[var(--cb-info-solid)]" />
             <span>{{ t('room.hostModal.hostParticipatesLabel') }}</span>
           </label>
-          <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium text-[var(--cb-px-text)]">
+          <label class="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-medium text-[var(--cb-text)]">
             <input
               v-model="allowLateJoin"
               type="checkbox"
               :disabled="isOneVsOne"
-              class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+              class="h-4 w-4 accent-[var(--cb-info-solid)]"
             />
             <span>{{ t('room.hostModal.allowLateJoinLabel') }}</span>
           </label>
-          <div class="border-t border-[var(--cb-px-border-steel)] pt-2">
+          <div class="border-t border-[var(--cb-border-steel)] pt-2">
             <label
-              class="flex min-h-10 items-center gap-2 text-sm font-semibold text-[var(--cb-px-text)]"
+              class="flex min-h-10 items-center gap-2 text-sm font-semibold text-[var(--cb-text)]"
               :class="wanToggleDisabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'"
             >
               <input
@@ -290,20 +288,20 @@ function handleOpenChange(nextOpen: boolean): void {
                 name="allowWanRoom"
                 type="checkbox"
                 :disabled="wanToggleDisabled"
-                class="h-4 w-4 accent-[var(--cb-px-cyan)]"
+                class="h-4 w-4 accent-[var(--cb-info-solid)]"
               />
               <span>{{ t('room.hostModal.allowWanLabel') }}</span>
             </label>
-            <p class="mt-1 pl-6 text-xs text-[var(--cb-px-muted)]">
+            <p class="mt-1 pl-6 text-xs text-[var(--cb-muted)]">
               {{ wanDisabledReason ?? (allowWan ? t('room.hostModal.allowWanHintOn') : t('room.hostModal.allowWanHintOff')) }}
             </p>
           </div>
         </div>
 
-        <div v-if="isTeamCoop" class="cb-panel-muted space-y-3 border-[var(--cb-px-cyan-border)] p-3.5">
+        <div v-if="isTeamCoop" class="cb-panel-recessed space-y-3 border-[var(--cb-info-border)] p-3.5">
           <div class="grid gap-3 sm:grid-cols-2">
             <div>
-              <label for="team-policy" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+              <label for="team-policy" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                 {{ t('room.hostModal.teamPolicyLabel') }}
               </label>
               <select id="team-policy" v-model="teamAnswerPolicy" class="cb-select">
@@ -313,7 +311,7 @@ function handleOpenChange(nextOpen: boolean): void {
             </div>
 
             <div v-if="teamAnswerPolicy === 'consensus_coop'">
-              <label for="consensus-rule" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+              <label for="consensus-rule" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                 {{ t('room.hostModal.consensusRuleLabel') }}
               </label>
               <select id="consensus-rule" v-model="consensusRule" class="cb-select">
@@ -323,7 +321,7 @@ function handleOpenChange(nextOpen: boolean): void {
             </div>
 
             <div v-else>
-              <label for="team-agg" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+              <label for="team-agg" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                 {{ t('room.hostModal.teamAggLabel') }}
               </label>
               <select id="team-agg" v-model="teamAggregation" class="cb-select">
@@ -335,7 +333,7 @@ function handleOpenChange(nextOpen: boolean): void {
 
           <div class="grid gap-3 sm:grid-cols-2">
             <div>
-              <label for="coop-target" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+              <label for="coop-target" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                 {{ t('room.hostModal.targetScoreLabel') }}
               </label>
               <input
@@ -344,11 +342,11 @@ function handleOpenChange(nextOpen: boolean): void {
                 type="number"
                 min="0"
                 max="100000"
-                class="cb-input cb-hud"
+                class="cb-input cb-mono"
               />
             </div>
             <div>
-              <label for="coop-target-accuracy" class="mb-1 block text-xs font-bold text-[var(--cb-px-muted)]">
+              <label for="coop-target-accuracy" class="mb-1 block text-xs font-bold text-[var(--cb-muted)]">
                 {{ t('room.hostModal.targetAccuracyLabel') }}
               </label>
               <input
@@ -357,21 +355,21 @@ function handleOpenChange(nextOpen: boolean): void {
                 type="number"
                 min="0"
                 max="100"
-                class="cb-input cb-hud"
+                class="cb-input cb-mono"
               />
             </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap justify-end gap-2 border-t-2 border-[var(--cb-px-border-steel)] pt-3">
-          <button type="button" class="cb-btn cb-btn-ghost min-h-11" @click="emit('close')">
+        <div class="flex flex-wrap justify-end gap-2 border-t-2 border-[var(--cb-border-steel)] pt-3">
+          <Button type="button" variant="ghost" class="min-h-11" @click="emit('close')">
             {{ t('room.hostModal.cancel') }}
-          </button>
-          <button type="submit" :disabled="creating || cannotCreateDueToWanPolicy" class="cb-btn cb-btn-amber min-h-11">
+          </Button>
+          <Button type="submit" variant="warn" :disabled="creating || cannotCreateDueToWanPolicy" class="min-h-11">
             {{ creating ? t('room.hostModal.creatingBtn') : t('room.hostModal.createBtn') }}
-          </button>
+          </Button>
         </div>
       </form>
     </div>
-  </CyberModal>
+  </Modal>
 </template>
