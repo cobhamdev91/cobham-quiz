@@ -5,11 +5,11 @@ import { t } from '@/shared/i18n/vi'
 <template>
   <div
     data-testid="builder-shell"
-    class="cb-bg-grid flex min-h-screen flex-col text-[var(--cb-px-text)] lg:h-screen lg:overflow-hidden"
+    class="cb-stage flex min-h-screen flex-col text-[var(--cb-text)] lg:h-screen lg:overflow-hidden"
   >
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 cb-btn cb-btn-cyan"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 cb-btn cb-btn-info"
     >
       {{ t('nav.skipToMain') }}
     </a>
@@ -19,4 +19,3 @@ import { t } from '@/shared/i18n/vi'
     </main>
   </div>
 </template>
-

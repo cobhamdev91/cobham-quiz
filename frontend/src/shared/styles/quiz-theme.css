@@ -1,0 +1,34 @@
+/* Cobham Quiz — App-specific animation & QR utilities atop @cobham/ui-core */
+
+@layer components {
+  /* Temporary monospace alias during module migration; removed in final cleanup. */
+  .cb-hud {
+    font-family: var(--cb-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Scan-safe high contrast QR matrix fills across both light & dark theme presets */
+  .cb-qr-bg {
+    fill: #ffffff;
+  }
+
+  .cb-qr-fg {
+    fill: #080d17;
+  }
+
+  /* Arcade selection cursor blink */
+  @keyframes cb-cursor-step {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0.3;
+    }
+  }
+
+  .cb-cursor-blink {
+    animation: cb-cursor-step 0.85s steps(1, end) infinite;
+  }
+}

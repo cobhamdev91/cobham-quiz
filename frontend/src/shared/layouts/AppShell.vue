@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   BookOpen,
@@ -19,9 +19,10 @@ import {
   VolumeX,
   X,
 } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { Badge, Button, Input, PixelIcon, Select, THEME_CTX_KEY } from '@cobham/ui-vue'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { buildRoomPath, ROUTE_PATHS } from '@/shared/constants/routes'
+import { QUIZ_THEME_OPTIONS } from '@/shared/constants/theme'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
 import { t } from '@/shared/i18n/vi'
@@ -30,6 +31,7 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const systemStore = useSystemStore()
+const themeCtx = inject(THEME_CTX_KEY, null)
 const { isMuted, toggleMute, playNav, playSelect } = useRetroSfx()
 
 const mobileDrawerOpen = ref(false)
@@ -40,12 +42,18 @@ const canCreateQuiz = computed(() => authStore.isAdmin || authStore.hasCapabilit
 const hasWorkspaceLinks = computed(() => canCreateQuiz.value || isRegistered.value)
 const identityLabel = computed(() => authStore.user?.username || authStore.user?.guestName || '')
 const roleBadgeLabel = computed(() => (authStore.user ? t(`nav.role.${authStore.user.role}`) : ''))
-const roleBadgeClass = computed(() => {
-  if (authStore.isAdmin) return 'cb-badge-amber'
-  if (authStore.hasCapability('can_create_quiz')) return 'cb-badge-cyan'
-  if (authStore.isGuest) return 'cb-badge-neutral'
-  return 'cb-badge-emerald'
+const roleBadgeVariant = computed<'warn' | 'info' | 'neutral' | 'primary'>(() => {
+  if (authStore.isAdmin) return 'warn'
+  if (authStore.hasCapability('can_create_quiz')) return 'info'
+  if (authStore.isGuest) return 'neutral'
+  return 'primary'
 })
+const themeOptions = computed(() =>
+  QUIZ_THEME_OPTIONS.map((opt) => ({
+    value: opt.value,
+    label: t(opt.labelKey),
+  })),
+)
 
 function isActivePath(path: string): boolean {
   if (path === '/') {
@@ -74,39 +82,41 @@ async function handleLogout(): Promise<void> {
 </script>
 
 <template>
-  <div class="cb-bg-grid flex min-h-screen flex-col text-[var(--cb-px-text)] md:h-screen md:overflow-hidden">
+  <div class="cb-stage flex min-h-screen flex-col text-[var(--cb-text)] md:h-screen md:overflow-hidden">
     <a
       href="#main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 cb-btn cb-btn-cyan"
+      class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 cb-btn cb-btn-info"
     >
       {{ t('nav.skipToMain') }}
     </a>
 
     <!-- Compact Top Arcade Header (56px / <= 64px) -->
-    <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] px-3 sm:px-5">
+    <header class="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-panel)] px-3 sm:px-5">
       <div class="flex min-w-0 items-center gap-2.5">
-        <button
-          type="button"
-          class="cb-btn cb-btn-ghost min-h-10 min-w-10 px-2 md:hidden"
+        <Button
+          variant="ghost"
+          size="sm"
+          class="min-h-10 min-w-10 px-2 md:hidden"
           :aria-label="mobileDrawerOpen ? t('nav.closeMenu') : t('nav.openMenu')"
           :aria-expanded="mobileDrawerOpen"
           @click="mobileDrawerOpen = !mobileDrawerOpen"
         >
           <X v-if="mobileDrawerOpen" class="h-4 w-4" aria-hidden="true" />
           <Menu v-else class="h-4 w-4" aria-hidden="true" />
-        </button>
+        </Button>
 
-        <RouterLink to="/" class="flex items-center gap-2 font-extrabold tracking-tight text-[var(--cb-px-text)]">
-          <PixelIcon name="controller" size="sm" />
+        <RouterLink to="/" class="flex items-center gap-2 font-extrabold tracking-tight text-[var(--cb-text)]">
+          <PixelIcon name="controller" :size="16" />
           <span class="truncate text-sm sm:text-base">{{ t('app.name') }}</span>
         </RouterLink>
 
-        <span
+        <Badge
           v-if="systemStore.networkInfo?.joinBaseUrl"
-          class="cb-badge cb-badge-neutral hidden md:inline-flex"
+          variant="neutral"
+          class="hidden md:inline-flex"
         >
           {{ systemStore.networkInfo.joinBaseUrl }}
-        </span>
+        </Badge>
       </div>
 
       <div class="flex items-center gap-2">
@@ -115,34 +125,45 @@ async function handleLogout(): Promise<void> {
           class="hidden items-center gap-1.5 sm:flex"
           @submit.prevent="submitQuickJoin"
         >
-          <input
+          <Input
             v-model="quickRoomCode"
             data-testid="quick-join-input"
             type="text"
             maxlength="12"
+            mono
             :aria-label="t('nav.quickJoinPlaceholder')"
             :placeholder="t('nav.quickJoinPlaceholder')"
-            class="cb-input cb-hud h-9 min-h-9 w-28 uppercase"
+            class="h-9 min-h-9 w-28 uppercase"
           />
-          <button type="submit" class="cb-btn cb-btn-cyan h-9 min-h-9 px-3 text-xs">
+          <Button type="submit" variant="info" size="sm" class="h-9 min-h-9 px-3 text-xs">
             {{ t('nav.quickJoinSubmit') }}
-          </button>
+          </Button>
         </form>
 
-        <button
-          type="button"
+        <Select
+          v-if="themeCtx"
+          data-testid="theme-preset-select"
+          :model-value="themeCtx.state.value.theme"
+          :options="themeOptions"
+          :aria-label="t('theme.label')"
+          class="hidden w-36 lg:inline-block"
+          @update:model-value="(val) => themeCtx?.setTheme(val)"
+        />
+
+        <Button
           data-testid="sfx-toggle"
+          :variant="isMuted ? 'ghost' : 'warn'"
+          size="sm"
           :aria-pressed="!isMuted"
           :aria-label="isMuted ? t('nav.soundOff') : t('nav.soundOn')"
           :data-sfx-state="isMuted ? 'muted' : 'active'"
-          class="cb-btn h-9 min-h-9 px-2.5 text-xs"
-          :class="isMuted ? 'cb-btn-ghost' : 'cb-btn-amber'"
+          class="h-9 min-h-9 px-2.5 text-xs"
           @click="toggleMute"
         >
           <VolumeX v-if="isMuted" class="h-4 w-4" aria-hidden="true" />
           <Volume2 v-else class="h-4 w-4" aria-hidden="true" />
-          <span class="cb-hud hidden sm:inline">{{ t('nav.soundShort') }}</span>
-        </button>
+          <span class="cb-mono hidden sm:inline">{{ t('nav.soundShort') }}</span>
+        </Button>
 
         <RouterLink
           v-if="!authStore.isAuthenticated"
@@ -158,47 +179,48 @@ async function handleLogout(): Promise<void> {
     <!-- Mobile Navigation Slide Drawer -->
     <div
       v-if="mobileDrawerOpen"
-      class="fixed inset-x-0 bottom-14 top-14 z-40 overflow-y-auto border-b-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] p-4 md:hidden"
+      class="cb-scroll fixed inset-x-0 bottom-14 top-14 z-40 overflow-y-auto border-b-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-panel)] p-4 md:hidden"
     >
       <form class="mb-4 flex gap-2" @submit.prevent="submitQuickJoin">
-        <input
+        <Input
           v-model="quickRoomCode"
           type="text"
           maxlength="12"
+          mono
           :placeholder="t('nav.quickJoinPlaceholder')"
-          class="cb-input cb-hud uppercase"
+          class="uppercase"
         />
-        <button type="submit" class="cb-btn cb-btn-cyan shrink-0">
+        <Button type="submit" variant="info" class="shrink-0">
           {{ t('nav.quickJoinSubmit') }}
-        </button>
+        </Button>
       </form>
 
       <nav class="space-y-1.5" :aria-label="t('app.name')">
-        <RouterLink to="/" class="cb-btn w-full justify-start" :class="isActivePath('/') ? 'cb-btn-cyan' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink to="/" class="cb-btn w-full justify-start" :class="isActivePath('/') ? 'cb-btn-info' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <Home class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.home') }}</span>
         </RouterLink>
-        <RouterLink to="/explore" class="cb-btn w-full justify-start" :class="isActivePath('/explore') ? 'cb-btn-cyan' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink to="/explore" class="cb-btn w-full justify-start" :class="isActivePath('/explore') ? 'cb-btn-info' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <Compass class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.explore') }}</span>
         </RouterLink>
-        <RouterLink to="/rooms" class="cb-btn w-full justify-start" :class="isActivePath('/rooms') ? 'cb-btn-cyan' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink to="/rooms" class="cb-btn w-full justify-start" :class="isActivePath('/rooms') ? 'cb-btn-info' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <Radio class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.rooms') }}</span>
         </RouterLink>
-        <RouterLink to="/join" class="cb-btn w-full justify-start" :class="isActivePath('/join') ? 'cb-btn-cyan' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink to="/join" class="cb-btn w-full justify-start" :class="isActivePath('/join') ? 'cb-btn-info' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <KeyRound class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.join') }}</span>
         </RouterLink>
-        <RouterLink v-if="canCreateQuiz" to="/library" class="cb-btn w-full justify-start" :class="isActivePath('/library') ? 'cb-btn-cyan' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink v-if="canCreateQuiz" to="/library" class="cb-btn w-full justify-start" :class="isActivePath('/library') ? 'cb-btn-info' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <FolderKanban class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.library') }}</span>
         </RouterLink>
-        <RouterLink v-if="isRegistered" to="/history" class="cb-btn w-full justify-start" :class="isActivePath('/history') ? 'cb-btn-cyan' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink v-if="isRegistered" to="/history" class="cb-btn w-full justify-start" :class="isActivePath('/history') ? 'cb-btn-info' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <History class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.history') }}</span>
         </RouterLink>
-        <RouterLink v-if="authStore.isAdmin" to="/admin" class="cb-btn w-full justify-start" :class="isActivePath('/admin') ? 'cb-btn-amber' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
+        <RouterLink v-if="authStore.isAdmin" to="/admin" class="cb-btn w-full justify-start" :class="isActivePath('/admin') ? 'cb-btn-warn' : 'cb-btn-ghost'" @click="mobileDrawerOpen = false">
           <Shield class="h-4 w-4" aria-hidden="true" />
           <span>{{ t('nav.admin') }}</span>
         </RouterLink>
@@ -209,36 +231,36 @@ async function handleLogout(): Promise<void> {
       <!-- Desktop Left Cyber Rail (232px) -->
       <aside
         data-testid="cyber-sidebar"
-        class="hidden w-[232px] shrink-0 flex-col justify-between border-r-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] md:flex md:h-full md:overflow-hidden"
+        class="hidden w-[232px] shrink-0 flex-col justify-between border-r-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-panel)] md:flex md:h-full md:overflow-hidden"
       >
         <div
           data-testid="sidebar-nav-scroll"
-          class="min-h-0 flex-1 space-y-5 overflow-y-auto p-3"
+          class="cb-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-3"
         >
           <div class="space-y-1">
-            <p class="cb-hud px-2 text-[11px] font-bold tracking-wider text-[var(--cb-px-dim)]">
+            <p class="cb-mono px-2 text-[11px] font-bold tracking-wider text-[var(--cb-dim)]">
               {{ t('nav.section.discover') }}
             </p>
-            <RouterLink to="/" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/') ? 'cb-btn-cyan' : 'cb-btn-ghost'">
+            <RouterLink to="/" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/') ? 'cb-btn-info' : 'cb-btn-ghost'">
               <Home class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.home') }}</span>
             </RouterLink>
-            <RouterLink to="/explore" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/explore') ? 'cb-btn-cyan' : 'cb-btn-ghost'">
+            <RouterLink to="/explore" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/explore') ? 'cb-btn-info' : 'cb-btn-ghost'">
               <Compass class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.explore') }}</span>
             </RouterLink>
-            <RouterLink to="/rooms" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/rooms') ? 'cb-btn-cyan' : 'cb-btn-ghost'">
+            <RouterLink to="/rooms" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/rooms') ? 'cb-btn-info' : 'cb-btn-ghost'">
               <Radio class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.rooms') }}</span>
             </RouterLink>
-            <RouterLink to="/join" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/join') ? 'cb-btn-cyan' : 'cb-btn-ghost'">
+            <RouterLink to="/join" class="cb-btn w-full justify-start text-xs" :class="isActivePath('/join') ? 'cb-btn-info' : 'cb-btn-ghost'">
               <KeyRound class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.join') }}</span>
             </RouterLink>
           </div>
 
           <div v-if="hasWorkspaceLinks" class="space-y-1">
-            <p class="cb-hud px-2 text-[11px] font-bold tracking-wider text-[var(--cb-px-dim)]">
+            <p class="cb-mono px-2 text-[11px] font-bold tracking-wider text-[var(--cb-dim)]">
               {{ t('nav.section.workspace') }}
             </p>
             <RouterLink
@@ -253,7 +275,7 @@ async function handleLogout(): Promise<void> {
               v-if="canCreateQuiz"
               to="/library"
               class="cb-btn w-full justify-start text-xs"
-              :class="isActivePath('/library') ? 'cb-btn-cyan' : 'cb-btn-ghost'"
+              :class="isActivePath('/library') ? 'cb-btn-info' : 'cb-btn-ghost'"
             >
               <BookOpen class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.library') }}</span>
@@ -262,7 +284,7 @@ async function handleLogout(): Promise<void> {
               v-if="isRegistered"
               to="/history"
               class="cb-btn w-full justify-start text-xs"
-              :class="isActivePath('/history') ? 'cb-btn-cyan' : 'cb-btn-ghost'"
+              :class="isActivePath('/history') ? 'cb-btn-info' : 'cb-btn-ghost'"
             >
               <History class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.history') }}</span>
@@ -270,13 +292,13 @@ async function handleLogout(): Promise<void> {
           </div>
 
           <div v-if="authStore.isAdmin" class="space-y-1">
-            <p class="cb-hud px-2 text-[11px] font-bold tracking-wider text-[var(--cb-px-dim)]">
+            <p class="cb-mono px-2 text-[11px] font-bold tracking-wider text-[var(--cb-dim)]">
               {{ t('nav.section.admin') }}
             </p>
             <RouterLink
               to="/admin"
               class="cb-btn w-full justify-start text-xs"
-              :class="isActivePath('/admin') ? 'cb-btn-amber' : 'cb-btn-ghost'"
+              :class="isActivePath('/admin') ? 'cb-btn-warn' : 'cb-btn-ghost'"
             >
               <Shield class="h-4 w-4" aria-hidden="true" />
               <span>{{ t('nav.admin') }}</span>
@@ -284,21 +306,23 @@ async function handleLogout(): Promise<void> {
           </div>
         </div>
 
-        <div class="shrink-0 border-t-2 border-[var(--cb-px-border-steel)] p-3">
-          <div class="cb-panel-muted space-y-2.5 p-3">
+        <div class="shrink-0 border-t-2 border-[var(--cb-border-steel)] p-3">
+          <div class="cb-panel-recessed space-y-2.5 p-3">
             <template v-if="authStore.isAuthenticated && authStore.user">
               <div class="space-y-1">
-                <p class="truncate text-xs font-extrabold text-[var(--cb-px-text)]">{{ identityLabel }}</p>
-                <span class="cb-badge" :class="roleBadgeClass">{{ roleBadgeLabel }}</span>
+                <p class="truncate text-xs font-extrabold text-[var(--cb-text)]">{{ identityLabel }}</p>
+                <Badge :variant="roleBadgeVariant">{{ roleBadgeLabel }}</Badge>
               </div>
-              <button
-                type="button"
-                class="cb-btn cb-btn-danger min-h-9 w-full justify-center text-xs"
+              <Button
+                variant="danger"
+                size="sm"
+                block
+                class="min-h-9 text-xs"
                 @click="handleLogout"
               >
                 <LogOut class="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{{ t('nav.logout') }}</span>
-              </button>
+              </Button>
             </template>
 
             <template v-else>
@@ -317,7 +341,7 @@ async function handleLogout(): Promise<void> {
 
       <main
         id="main-content"
-        class="min-h-0 min-w-0 flex-1 px-4 py-5 pb-20 sm:px-6 md:overflow-y-auto md:px-8 md:pb-8"
+        class="cb-scroll min-h-0 min-w-0 flex-1 px-4 py-5 pb-20 sm:px-6 md:overflow-y-auto md:px-8 md:pb-8"
       >
         <div class="mx-auto max-w-6xl">
           <slot />
@@ -328,13 +352,13 @@ async function handleLogout(): Promise<void> {
     <!-- Mobile Bottom Bar (<= 56px height, max 4 actions) -->
     <nav
       data-testid="mobile-bottom-nav"
-      class="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t-2 border-[var(--cb-px-border-steel)] bg-[var(--cb-px-bg-panel)] md:hidden"
+      class="fixed inset-x-0 bottom-0 z-30 flex h-14 items-center justify-around border-t-2 border-[var(--cb-border-steel)] bg-[var(--cb-bg-panel)] md:hidden"
       :aria-label="t('app.name')"
     >
       <RouterLink
         to="/"
         class="flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold"
-        :class="isActivePath('/') ? 'text-[var(--cb-px-cyan)]' : 'text-[var(--cb-px-muted)]'"
+        :class="isActivePath('/') ? 'text-[var(--cb-info-fg)]' : 'text-[var(--cb-muted)]'"
       >
         <Home class="h-4 w-4" aria-hidden="true" />
         <span>{{ t('nav.home') }}</span>
@@ -342,7 +366,7 @@ async function handleLogout(): Promise<void> {
       <RouterLink
         to="/explore"
         class="flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold"
-        :class="isActivePath('/explore') ? 'text-[var(--cb-px-cyan)]' : 'text-[var(--cb-px-muted)]'"
+        :class="isActivePath('/explore') ? 'text-[var(--cb-info-fg)]' : 'text-[var(--cb-muted)]'"
       >
         <Compass class="h-4 w-4" aria-hidden="true" />
         <span>{{ t('nav.exploreShort') }}</span>
@@ -350,7 +374,7 @@ async function handleLogout(): Promise<void> {
       <RouterLink
         to="/join"
         class="flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold"
-        :class="isActivePath('/join') ? 'text-[var(--cb-px-cyan)]' : 'text-[var(--cb-px-muted)]'"
+        :class="isActivePath('/join') ? 'text-[var(--cb-info-fg)]' : 'text-[var(--cb-muted)]'"
       >
         <KeyRound class="h-4 w-4" aria-hidden="true" />
         <span>{{ t('nav.joinShort') }}</span>
@@ -358,7 +382,7 @@ async function handleLogout(): Promise<void> {
       <RouterLink
         :to="canCreateQuiz ? '/library' : '/rooms'"
         class="flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold"
-        :class="isActivePath(canCreateQuiz ? '/library' : '/rooms') ? 'text-[var(--cb-px-cyan)]' : 'text-[var(--cb-px-muted)]'"
+        :class="isActivePath(canCreateQuiz ? '/library' : '/rooms') ? 'text-[var(--cb-info-fg)]' : 'text-[var(--cb-muted)]'"
       >
         <FolderKanban v-if="canCreateQuiz" class="h-4 w-4" aria-hidden="true" />
         <Radio v-else class="h-4 w-4" aria-hidden="true" />
