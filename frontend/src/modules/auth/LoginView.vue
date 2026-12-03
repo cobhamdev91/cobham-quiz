@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { ShieldAlert, UserPlus, Users } from 'lucide-vue-next'
-import PixelIcon from '@/shared/components/PixelIcon.vue'
+import { Alert, Button, Input, PixelIcon } from '@cobham/ui-vue'
+import { UserPlus, Users } from 'lucide-vue-next'
 import { useRetroSfx } from '@/shared/audio/useRetroSfx'
 import { useAuthStore } from '@/shared/stores/authStore'
 import { useSystemStore } from '@/shared/stores/systemStore'
@@ -33,35 +33,30 @@ async function handleSubmit(): Promise<void> {
 
 <template>
   <section class="cb-dialog p-6 sm:p-7">
-    <div class="mb-6 flex items-center gap-3 border-b-2 border-[var(--cb-px-border-steel)] pb-4">
-      <div class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-px-cyan)] bg-[var(--cb-px-cyan-bg)]">
-        <PixelIcon name="controller" size="md" />
+    <div class="mb-6 flex items-center gap-3 border-b-2 border-[var(--cb-border-steel)] pb-4">
+      <div class="flex h-12 w-12 shrink-0 items-center justify-center border-2 border-[var(--cb-info-border)] bg-[var(--cb-info-bg)]">
+        <PixelIcon name="controller" :size="24" />
       </div>
       <div class="min-w-0">
-        <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-px-text)]">
+        <h1 class="text-xl font-extrabold tracking-tight text-[var(--cb-text)]">
           {{ t('auth.loginTitle') }}
         </h1>
-        <p class="mt-0.5 text-xs leading-relaxed text-[var(--cb-px-muted)]">
+        <p class="mt-0.5 text-xs leading-relaxed text-[var(--cb-muted)]">
           {{ t('auth.loginSubtitle') }}
         </p>
       </div>
     </div>
 
-    <div
-      v-if="authStore.errorMessage"
-      role="alert"
-      class="cb-alert-error mb-5 flex items-start gap-2.5 p-3.5 text-sm font-medium"
-    >
-      <ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-[var(--cb-px-crimson)]" :stroke-width="2.25" aria-hidden="true" />
-      <span>{{ authStore.errorMessage }}</span>
-    </div>
+    <Alert v-if="authStore.errorMessage" tone="danger" class="mb-5 text-sm font-medium">
+      {{ authStore.errorMessage }}
+    </Alert>
 
     <form class="space-y-4" @submit.prevent="handleSubmit">
       <div>
-        <label for="login-identifier" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--cb-px-muted)]">
+        <label for="login-identifier" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--cb-muted)]">
           {{ t('auth.identifierLabel') }}
         </label>
-        <input
+        <Input
           id="login-identifier"
           v-model="identifier"
           name="identifier"
@@ -69,15 +64,14 @@ async function handleSubmit(): Promise<void> {
           autocomplete="username"
           required
           :placeholder="t('auth.identifierPlaceholder')"
-          class="cb-input"
         />
       </div>
 
       <div>
-        <label for="login-password" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--cb-px-muted)]">
+        <label for="login-password" class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-[var(--cb-muted)]">
           {{ t('auth.passwordLabel') }}
         </label>
-        <input
+        <Input
           id="login-password"
           v-model="password"
           name="password"
@@ -85,28 +79,29 @@ async function handleSubmit(): Promise<void> {
           autocomplete="current-password"
           required
           :placeholder="t('auth.passwordPlaceholder')"
-          class="cb-input"
         />
       </div>
 
-      <button
+      <Button
         type="submit"
+        variant="primary"
+        block
         :disabled="authStore.loading"
-        class="cb-btn cb-btn-primary min-h-11 w-full text-sm font-extrabold"
+        class="min-h-11 text-sm font-extrabold"
       >
         {{ authStore.loading ? t('auth.loginLoading') : t('auth.loginSubmit') }}
-      </button>
+      </Button>
     </form>
 
-    <div class="mt-6 space-y-3 border-t-2 border-[var(--cb-px-border-steel)] pt-4 text-xs">
+    <div class="mt-6 space-y-3 border-t-2 border-[var(--cb-border-steel)] pt-4 text-xs">
       <p
         v-if="systemStore.capabilities.registrationMode !== 'closed'"
-        class="flex items-center justify-between gap-2 text-[var(--cb-px-muted)]"
+        class="flex items-center justify-between gap-2 text-[var(--cb-muted)]"
       >
         <span>{{ t('auth.noAccount') }}</span>
         <RouterLink
           to="/register"
-          class="inline-flex min-h-10 items-center gap-1.5 font-bold text-[var(--cb-px-cyan)] hover:underline"
+          class="inline-flex min-h-10 items-center gap-1.5 font-bold text-[var(--cb-info-fg)] hover:underline"
           @click="playNav"
         >
           <UserPlus class="h-4 w-4" :stroke-width="2.25" aria-hidden="true" />
@@ -120,7 +115,7 @@ async function handleSubmit(): Promise<void> {
         class="cb-btn cb-btn-secondary min-h-11 w-full"
         @click="playNav"
       >
-        <Users class="h-4 w-4 text-[var(--cb-px-amber)]" :stroke-width="2.25" aria-hidden="true" />
+        <Users class="h-4 w-4 text-[var(--cb-warn-fg)]" :stroke-width="2.25" aria-hidden="true" />
         <span>{{ t('auth.orGuest') }}</span>
       </RouterLink>
     </div>

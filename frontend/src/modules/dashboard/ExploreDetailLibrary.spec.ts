@@ -180,7 +180,7 @@ describe('Explore, QuizDetail, Library, JoinGame, and NotFound views', () => {
     await wrapper.get('[data-testid="library-delete-q-draft"]').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
 
-    await wrapper.get('[data-testid="confirm-modal-submit"]').trigger('click')
+    await wrapper.get('[data-testid="cb-confirm-ok"]').trigger('click')
     await flushPromises()
     expect(deleteSpy).toHaveBeenCalledWith('q-draft')
     wrapper.unmount()
