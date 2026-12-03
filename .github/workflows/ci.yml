@@ -77,6 +77,7 @@ jobs:
       - name: Lint, typecheck, test, and build
         working-directory: frontend
         run: |
+          bun run verify:ui-kit
           bun run lint:strict
           bun run typecheck
           CI=true bun run test

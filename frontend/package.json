@@ -1,7 +1,7 @@
 {
   "name": "cobham-quiz-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,9 +10,13 @@
     "test": "vitest run",
     "lint": "eslint . && node scripts/lint-static.mjs",
     "lint:strict": "eslint . --max-warnings=0 && node scripts/lint-static.mjs --strict",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "sync:ui-kit": "node scripts/sync-ui-kit.mjs",
+    "verify:ui-kit": "node scripts/sync-ui-kit.mjs --verify"
   },
   "dependencies": {
+    "@cobham/ui-core": "file:./vendor/packages/cobham-ui-core-0.1.0.tgz",
+    "@cobham/ui-vue": "file:./vendor/packages/cobham-ui-vue-0.1.0.tgz",
     "@fontsource/be-vietnam-pro": "^5.2.5",
     "@fontsource/handjet": "^5.3.1",
     "@fontsource/noto-sans": "^5.2.5",
@@ -22,6 +26,9 @@
     "sortablejs": "^1.15.7",
     "vue": "^3.5.13",
     "vue-router": "^4.5.0"
+  },
+  "overrides": {
+    "@cobham/ui-core": "file:./vendor/packages/cobham-ui-core-0.1.0.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
